@@ -247,7 +247,7 @@
     }
     if(p.removed||v.y<H+42&&v.x>-130&&v.x<W+130)return;
     p.removed=true;Composite.remove(world,p.body);
-    event('splash',Math.max(22,Math.min(W-22,v.x)),H-69,id);
+    event('splash',Math.max(22,Math.min(W-22,v.x)),level.waterline||H-69,id);
    });
    updateWalk();
    if(state==='blocked'&&plan.kind!=='obstacle'&&(level.requiredPieces||[]).some(function(id){return pieces[id].removed;})){

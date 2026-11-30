@@ -46,6 +46,23 @@ for(const [index,level] of levels.entries()){
 assert.notEqual(run(levels[6],[['leaf-short',140]]).state,'won','cutting the short tether drops the support');
 assert.notEqual(run(levels[14],[['crate',130]]).state,'won','the crate is not the counterweight');
 assert.notEqual(run(levels[20],[['near',110],['far',200],['tow',1200]]).state,'won','the pieces need the ferry under them first');
+const poweredFerry=levels[21];
+for(const l of levels.slice(18,24)){
+ for(const float of l.machines.filter(m=>m.kind==='raft')){
+  for(const x of [float.x,float.toX]){
+   assert.ok(x-float.w/2>=l.shore[0]&&x+float.w/2<=l.shore[1],'the hull stays in the channel');
+  }
+  assert.ok(float.y-float.h/2<l.waterline&&float.y+float.h/2>l.waterline,'the hull straddles the waterline');
+ }
+}
+for(const action of ['load','tow']){
+ const w=run(poweredFerry,[[action,120]]),float=w.machines[0];
+ assert.equal(float.start,null,'the winch needs both power and release');
+ assert.equal(float.body.position.x,float.spec.x);
+}
+const ferried=run(poweredFerry,poweredFerry.demo);
+assert.equal(ferried.machines[0].body.position.x,ferried.machines[0].spec.toX);
+assert.equal(ferried.walker.x,poweredFerry.finish.x);
 assert.notEqual(run(levels[24],[['lower',110],['stay',190],['runner',1350]]).state,'won','the same plank has to serve as the slope first');
 for(const id of [3,10,14,24]){
  const level=levels[id-1];
@@ -149,7 +166,7 @@ fs.mkdirSync(output,{recursive:true});
    }else await page.touchscreen.tap(x,y);
    assert.equal((await state()).ropes.find(r=>r.id===id).cut,true,'touch cut on '+s.level+' '+id);
   }
-  const picked=[1,2,3,5,6,7,10,11,12,13,16,17,18,19,21,24,25,28,30];
+  const picked=[1,2,3,5,6,7,10,11,12,13,16,17,18,19,21,22,24,25,28,30];
   for(const id of picked){
    await choose(id);
    if(id===1){
@@ -198,6 +215,7 @@ fs.mkdirSync(output,{recursive:true});
     await game.locator('#retry').tap();
     assert.ok((await state()).ropes.every(r=>!r.cut));
    }
+   if(id===22)await page.screenshot({path:path.join(output,engine+'-powered-ferry-ready.png')});
    for(const [i,[rope,time]] of levels[id-1].demo.entries()){
     await progress(time);await cut(rope,i%2===1||id===1);
    }
@@ -215,7 +233,7 @@ fs.mkdirSync(output,{recursive:true});
    if((await state()).state==='playing')await page.clock.runFor(4200);
    assert.equal((await state()).state,'won','play using the visible ropes in level '+id);
    assert.deepEqual((await state()).walker,level.finish);
-   if([1,7,19,30].includes(id))await page.screenshot({path:path.join(output,engine+'-level-'+id+'.png')});
+   if([1,7,19,22,30].includes(id))await page.screenshot({path:path.join(output,engine+'-level-'+id+'.png')});
   }
   await game.locator('#next').tap();assert.equal((await state()).level,1);
   await page.reload();game=await gameFor(page);

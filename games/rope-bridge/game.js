@@ -4,7 +4,7 @@
  var levels=data.levels,W=P.W,H=P.H,canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
  var $=function(id){return document.getElementById(id);};
  var palette={coral:'#b95745',mint:'#347c70',purple:'#806197'};
- var names=['brook','mill','lantern','beaver','rabbit','duck','plank','weight','ball','raft','bolt','post','flag','crate','bank'];
+ var names=['brook','mill','lantern','beaver','rabbit','duck','plank','weight','ball','log-raft','winch','bolt','post','flag','crate','bank'];
  var art={},world=null,ready=false,index=0,done={},slow=false,sound=true,paused=false;
  var scale=1,offsetX=0,offsetY=0,dpr=1,frame=0,last=0,acc=0,clock=0,changed=0,winAt=0,blockedAt=0;
  var gesture=null,frays=[],effects=[],ropeButtons={},buttons=[],panels=[];
@@ -91,12 +91,12 @@
   ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
   for(var i=1;i<points.length;i++)ctx.lineTo(points[i].x,points[i].y);
  }
- function thread(points,color,width,opacity){
+ function thread(points,color,width,opacity,dashOffset){
   if(points.length<2)return;
   ctx.save();ctx.globalAlpha=opacity===undefined?1:opacity;ctx.lineCap='round';ctx.lineJoin='round';
   path(points);ctx.strokeStyle='#594a36a6';ctx.lineWidth=width+3;ctx.stroke();
   ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
-  ctx.strokeStyle='#fff3ca';ctx.lineWidth=1.3;ctx.setLineDash([2,6]);ctx.stroke();
+  ctx.strokeStyle='#fff3ca';ctx.lineWidth=1.3;ctx.setLineDash([2,6]);ctx.lineDashOffset=dashOffset||0;ctx.stroke();
   ctx.restore();
  }
  function friendly(name,x,feet,height,tilt){
@@ -147,6 +147,7 @@
  }
  function drawTargets(l){
   l.machines.forEach(function(m){
+   if(m.kind==='raft')return;
    var x=m.toX===undefined?m.x:m.toX,y=m.toY===undefined?m.y:m.toY;
    if(x===m.x&&y===m.y)return;
    ctx.save();ctx.strokeStyle='#416f6680';ctx.lineWidth=2.5;ctx.setLineDash([7,8]);
@@ -168,6 +169,13 @@
   l.sensors.forEach(function(s){
    var m=l.machines.find(function(m){return m.by===s.id||Array.isArray(m.by)&&m.by.indexOf(s.id)!==-1;});
    if(!m)return;
+   if(m.kind==='raft'){
+    var winch=drivePoint(m,l),floor=l.shore[3]+7;
+    ctx.save();ctx.strokeStyle=world.facts[s.id]!==undefined?'#d7ae49':'#67544b';ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(s.x,s.y+8);ctx.lineTo(s.x,floor);
+    ctx.lineTo(winch.x+26,floor);ctx.lineTo(winch.x+26,winch.base-11);ctx.stroke();ctx.restore();
+    return;
+   }
    var low=Math.max(s.y,m.y)+37;
    ctx.save();ctx.lineWidth=2.5;ctx.strokeStyle=world.facts[s.id]!==undefined?'#3f8e72a8':'#ad8065a4';
    ctx.setLineDash([4,7]);ctx.beginPath();ctx.moveTo(s.x,s.y);
@@ -205,7 +213,7 @@
   });
  }
  function drawTerrain(l){
-  var shore=l.shore,waterline=H-69;
+  var shore=l.shore,waterline=l.waterline||H-69;
   var bottom=H+offsetY/scale,edge=offsetX/scale;
   var river=art[l.theme],width=shore[1]-shore[0];
   var sourceY=l.theme==='brook'?.93:l.theme==='mill'?.56:.83;
@@ -217,12 +225,82 @@
   ctx.fillStyle='#a3cbd3';ctx.fillRect(shore[0],waterline-12,width,bottom-waterline+12);
   if(river)ctx.drawImage(river,river.width*.35,river.height*sourceY,river.width*.3,
    river.height*Math.min(.22,1-sourceY),shore[0],waterline-12,width,bottom-waterline+12);
+  if(l.waterline){
+   ctx.fillStyle='#245d8024';ctx.fillRect(shore[0],waterline-12,width,bottom-waterline+12);
+  }
   ctx.restore();
   l.solids.forEach(function(s){
+   if(s.dockSide)return;
    if(s.kind!=='bank'){box(s.kind,s.x,s.y,s.w,s.h,s.angle);return;}
    var left=s.x<W/2,inner=shore[left?0:1],outer=left?-edge-3:W+edge+3,top=s.y-s.h/2;
    sprite('bank',Math.min(inner,outer),top,Math.abs(inner-outer),bottom-top+8);
   });
+  l.solids.forEach(function(s){
+   if(!s.dockSide)return;
+   var side=s.dockSide,bank=shore[side>0?1:0];
+   box('post',bank+side*13,s.y+22,10,61,-side*.76);
+   box('plank',s.x,s.y,s.w,s.h);
+  });
+ }
+ function drivePoint(s,l){
+  var side=s.toX>s.x?1:-1,bank=l.shore[side>0?1:0];
+  if(s.sharedWinch)return {x:W/2,base:l.shore[2]+5,side:side};
+  return {x:bank+side*110,base:l.shore[side>0?3:2],side:side,guide:bank-side*4};
+ }
+ function drawHaulLine(m,l){
+  var s=m.spec,g=drivePoint(s,l),b=m.body.position;
+  var points=[{x:b.x+g.side*(s.w/2-9),y:l.waterline-9}];
+  if(g.guide!==undefined)points.push({x:g.guide,y:l.waterline-9});
+  points.push({x:g.x,y:g.base-32});
+  thread(points,'#a98358',3,.92,-Math.abs(b.x-s.x));
+  if(g.guide!==undefined)box('bolt',g.guide,l.waterline-9,14,14);
+ }
+ function drawWinch(m,l){
+  var s=m.spec,g=drivePoint(s,l);
+  if(s.sharedWinch&&s.id!=='west')return;
+  if(s.sharedWinch)box('post',g.x,g.base+55,27,113);
+  else{
+   box('plank',g.x+24,g.base-2,30,6);
+   ctx.save();ctx.fillStyle='#487067';ctx.fillRect(g.x+12,g.base-19,25,14);
+   ctx.fillStyle='#71958a';ctx.fillRect(g.x+12,g.base-19,25,4);
+   ctx.fillStyle=m.start!==null||world.facts.press!==undefined?'#f6d66e':'#b4c8a5';
+   ctx.beginPath();ctx.arc(g.x+32,g.base-12,2.7,0,Math.PI*2);ctx.fill();ctx.restore();
+  }
+  sprite('winch',g.x-26,g.base-51,60,52);
+  var travel=m.body.position.x-s.x;
+  if(s.sharedWinch){
+   var other=world.machines[1];travel+=Math.abs(other.body.position.x-other.spec.x);
+  }
+  if(travel){
+   ctx.save();ctx.translate(g.x,g.base-32);
+   ctx.beginPath();ctx.arc(0,0,16,0,Math.PI*2);ctx.clip();
+   ctx.rotate(travel/13);sprite('winch',-26,-19,60,52);ctx.restore();
+  }
+ }
+ function drawRaft(m,l){
+  var s=m.spec,b=m.body.position,x=b.x-s.w/2,top=b.y-s.h/2,y=l.waterline;
+  ctx.save();
+  ctx.beginPath();ctx.rect(x,top,s.w,y-top);ctx.clip();
+  sprite('log-raft',x,top,s.w,s.h);
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath();ctx.rect(x,y,s.w,top+s.h-y);ctx.clip();
+  ctx.globalAlpha=.49;sprite('log-raft',x,top,s.w,s.h);
+  ctx.restore();
+  var direction=s.toX>s.x?1:-1;
+  box('bolt',b.x+direction*(s.w/2-9),y-9,11,11);
+  ctx.save();ctx.strokeStyle='#e1f7ed';ctx.lineCap='round';ctx.lineWidth=2;
+  ctx.globalAlpha=.83;
+  for(var i=0;i<3;i++){
+   var a=x+s.w*(.04+i*.33),w=s.w*.23;
+   ctx.beginPath();ctx.moveTo(a,y+1);ctx.quadraticCurveTo(a+w*.52,y+4,a+w,y);ctx.stroke();
+  }
+  if(m.start!==null&&!m.done){
+   var wake=direction>0?x:x+s.w,dir=-direction;
+   ctx.globalAlpha=.6;
+   ctx.beginPath();ctx.moveTo(wake,y+3);ctx.quadraticCurveTo(wake+dir*15,y+7,wake+dir*30,y+6);ctx.stroke();
+  }
+  ctx.restore();
  }
  function draw(){
   ctx.setTransform(1,0,0,1,0,0);
@@ -236,9 +314,11 @@
   drawTerrain(l);
   drawTargets(l);drawCords(l);
   sprite('flag',l.finish.x-14,l.finish.y-58,39,57);
+  world.machines.forEach(function(m){if(m.spec.kind==='raft')drawHaulLine(m,l);});
   world.machines.forEach(function(m){
    var s=m.spec,b=m.body;
-   box(s.kind==='lift'?'plank':s.kind,b.position.x,b.position.y,s.w,s.h,b.angle);
+   if(s.kind==='raft'){drawWinch(m,l);drawRaft(m,l);}
+   else box(s.kind==='lift'?'plank':s.kind,b.position.x,b.position.y,s.w,s.h,b.angle);
    if(m.rim)box('post',m.rim.position.x,m.rim.position.y,10,26,m.rim.angle);
   });
   l.sensors.forEach(function(s){
@@ -254,6 +334,10 @@
   var hint=world.canCut()&&!gesture&&clock-changed>=10000&&clock-changed<13600;
   world.ropes.forEach(function(r){
    var s=r.spec;
+   if(s.mooring){
+    var ground=l.shore[s.x<W/2?2:3];
+    box('post',s.x,(s.y+ground)/2,20,ground-s.y+12);
+   }
    box('bolt',s.x,s.y,24,24,0);
    if(r.cut)return;
    var line=P.ropePath(r);

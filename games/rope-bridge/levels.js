@@ -49,6 +49,7 @@
     if(p.toX!==undefined)p.toX=W-p.toX;
     if(p.dx&&k==='ropes')p.dx=-p.dx;
     if(p.angle)p.angle=-p.angle;
+    if(p.dockSide)p.dockSide=-p.dockSide;
    });
   });
   return l;
@@ -189,20 +190,31 @@
   if(opts.block!==false)blockBank(l,undefined,opts.dual?'far':false);
   return l;
  }
- function boat(l,id,x,w,to,y,by,duration){
-  return bridgeLift(l,id,x,y,w,by,{toX:to,endY:y,kind:'raft',duration:duration||1550});
+ function boat(l,id,x,w,to,by,duration){
+  var top=l.shore[2],h=43,y=top+h/2;
+  var m=bridgeLift(l,id,x,y,w,by,{toX:to,endY:y,kind:'raft',duration:duration||1550});
+  m.h=h;l.waterline=top+21;
+  return m;
  }
- function moor(l,m,id,x,y,dx,tone){
-  tie(l,id,m,x,y,dx,-8,tone||'mint');
+ function moor(l,m,id,side,offset,tone){
+  var bank=l.shore[side>0?1:0],x=bank+side*offset;
+  var ropeY=l.shore[2]-(offset>55?100:62);
+  tie(l,id,m,x,ropeY,side*(m.w/2-12),-m.h/2+7,tone||'mint');
+  l.ropes[l.ropes.length-1].mooring=true;
+ }
+ function landing(l,side,tip){
+  var s=l.shore,bank=s[side>0?1:0],land=bank+side*36;
+  var plank=rect(side>0?'east-dock':'west-dock',(tip+land)/2,s[2]-13,Math.abs(tip-land),14,'plank');
+  plank.walk=true;plank.dockSide=side;l.solids.push(plank);
  }
  function ferry(opts){
   opts=opts||{};
   var l=layout(opts.left||294,opts.right||666,opts.top||421),s=l.shore;
-  var home=480,y=s[2]+10,w=opts.seams?172:s[1]-s[0]+5;
-  var by=opts.two?['cut-tow','cut-lock']:'cut-tow',start=opts.start||155;
-  var m=boat(l,'raft',start,w,home,y,by);
-  moor(l,m,'tow',start-73,y-110,-w/2+19);
-  if(opts.two)moor(l,m,'lock',start+124,y-189,w/2-23,'coral');
+  var home=(s[0]+s[1])/2,w=opts.seams?172:224;
+  var by=opts.two?['cut-tow','cut-lock']:'cut-tow';
+  var m=boat(l,'raft',s[0]+w/2+7,w,home,by);
+  moor(l,m,'tow',-1,22);
+  if(opts.two)moor(l,m,'lock',-1,85,'coral');
   if(opts.press){
    weight(l,'load',828,185,75,53);
    pressureTray(l,'press',828,s[3]-1,'load');
@@ -215,15 +227,19 @@
    var b=fallingBoard(l,'far',home+w/2-7,s[1]+10,225,73,'mint');
    l.demo.push(['near',2470],['far',3200]);
    preview(l,a,a.x,s[2]-11);preview(l,b,b.x,s[3]-11);
+  }else{
+   landing(l,-1,home-w/2+3);landing(l,1,home+w/2-3);
   }
   return l;
  }
  function twoBoats(){
-  var l=layout(284,676,422),s=l.shore,y=s[2]+10;
-  var a=boat(l,'west',119,198,382,y,'cut-west-tow',1500);
-  var b=boat(l,'east',842,198,578,y,'cut-east-tow',1700);
-  moor(l,a,'west-tow',94,241,-75);
-  moor(l,b,'east-tow',843,226,72,'coral');
+  var l=layout(284,676,422),s=l.shore;
+  var a=boat(l,'west',s[0]+75,144,408,'cut-west-tow',1500);
+  var b=boat(l,'east',s[1]-75,144,552,'cut-east-tow',1700);
+  a.sharedWinch=b.sharedWinch=true;
+  moor(l,a,'west-tow',-1,22);
+  moor(l,b,'east-tow',1,22,'coral');
+  landing(l,-1,339);landing(l,1,621);
   blockBank(l);
   l.demo=[['west-tow',120],['east-tow',790]];return l;
  }
@@ -288,12 +304,12 @@
  add('把桥墩送到中间','先把托板送到中间，再让左右桥板落下来。留住岸上的箱子。',liftMode({pier:480}));
  add('偏在一边的桥墩','两份重量抬起偏心桥墩，再给两侧补上长度不同的桥板。',liftMode({dual:true,pier:429,left:272,right:685}));
 
- add('把船停成一座桥','解除系船绳，等船停在两岸中间。岸上的箱子别放下来。',ferry({}));
- add('船从对岸来','船向左靠到两岸之间，另一边的箱子要留在高处。',mirror(ferry({left:310,right:650,block:'far'})));
- add('先让船接住桥板','等船到中间再放两边的板。下面还没东西撑着时，板会翻进水里。',ferry({seams:true,start:148}));
- add('系船绳和配重','托盘负责拉动船，系绳负责让它停住。两处都处理好，船才走。',ferry({press:true,left:300,right:660,block:'far'}));
- add('船头船尾都系住了','两根系绳都管用。放船以后记得给它补齐两边的接板。',mirror(ferry({two:true,seams:true,start:156})));
- add('两条船拼在中间','两只船各自靠到一半。它们碰在一起以后，才成为过河的路。',twoBoats());
+ add('把浮桥拉到中间','剪开系船绳，绞盘会把浮桥拉到两个码头之间。岸上的箱子别放下来。',ferry({}));
+ add('浮桥从对岸来','绞盘从左岸收绳，把浮桥拉到两个码头之间。',mirror(ferry({left:310,right:650,block:'far'})));
+ add('先让浮桥接住桥板','等浮桥到中间再放两边的板。下面还没东西撑着时，板会翻进水里。',ferry({seams:true}));
+ add('给浮桥的绞盘通电','配重压下开关，给岸上的绞盘通电。解开系船绳后，绞盘收绳，把浮桥拉到两个码头之间。',ferry({press:true,left:300,right:660,block:'far'}));
+ add('两道系绳扣住浮桥','两根系绳都要解开。等浮桥就位，再给它补齐两边的接板。',mirror(ferry({two:true,seams:true})));
+ add('两段浮桥拼在中间','桥墩上的绞盘把两段浮桥拉到一起，贴紧后才能走过去。',twoBoats());
 
  add('先当斜坡，再当桥板','让木球先沿斜板去开门，再剪短绳，让同一片板落平。',changing({}));
  add('向另一边放球','先让板朝左送球，等门打开，再把那片板落平。',mirror(changing({runnerX:421,crate:true})));

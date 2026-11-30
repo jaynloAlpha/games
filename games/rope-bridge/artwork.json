@@ -38,5 +38,15 @@
     "asset": "bank",
     "prompt": "Genuinely transparent RGBA isolated game sprite for the side profile of a child-friendly sewn wool felt river bank. One single wide short rectangle of light moss-green felt turf on top of layered warm golden brown and tan cut-felt earth. Clearly flat straight level top edge all across so it can be a platform in a side view puzzle game. Hand stitched dashed cream seam across the green top. Simple and readable pastel plush felt texture, crisp cut silhouette with only slightly rounded corners, orthographic side-on view, width about 4 times height. No shadows outside the object, no scene, no letters, no other items, full alpha zero on the background including corners, all grass and dirt inside the horizontal rectangular outline.",
     "tool": "built-in image generation"
+  },
+  {
+    "asset": "log-raft",
+    "prompt": "An isolated preschool wool-felt game sprite of a real log pontoon footbridge in side profile. One flat honey-brown board deck, thick lashed wooden logs below it, visible round log ends and two cream rope lashings. Long low silhouette, matte felt and embroidery, alpha background. Water drawn separately. No scenery, figures, text or surrounding shadow.",
+    "tool": "built-in image generation"
+  },
+  {
+    "asset": "winch",
+    "prompt": "An isolated small wooden dock winch in profile for a preschool wool-felt picture book. Big circular terracotta reel with light wooden spokes, central hub, axle, side handle and a low A-frame stand on a flat foot. Matte stitched felt, transparent background. No loose cables, scenery or lettering.",
+    "tool": "built-in image generation"
   }
 ]
