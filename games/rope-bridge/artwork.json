@@ -1,0 +1,42 @@
+[
+  {
+    "asset": "brook",
+    "prompt": "Playful original preschool picture book game rendered as real cut wool felt, visibly fuzzy fibers, softly embroidered seams, and gentle handmade layered pastel fabric. Clean side-on game view, warm light, flat readable silhouette and an uncluttered central playfield. No text, letters, numbers, UI, ropes, prompts, or branding. Wide landscape 16:9 opening level background, mint and willow green forest brook, sandy grass banks left and right with a short gap at the bottom center suggesting a stream. Soft powder blue water at the bottom, an empty pale pistachio sky and pale meadow from 12% to 74% of image. Tiny reeds and stones only at the lower edges, trees cropped at extreme left/right. No bridge, platforms, characters or heavy horizon in the playfield.",
+    "tool": "built-in image generation"
+  },
+  {
+    "asset": "mill",
+    "prompt": "Playful original preschool picture book game rendered as real cut wool felt, visibly fuzzy fibers, softly embroidered seams, and gentle handmade layered pastel fabric. Clean side-on game view, warm light, flat readable silhouette and an uncluttered central playfield. No text, letters, numbers, UI, ropes, prompts, or branding. Wide landscape 16:9 second game background, pastel dusty blue mill pond in a birch grove. Cropped tiny old rust-red felt mill at far upper right only, soft ivory blue sky, a still blue pool across the lower center and golden grass shore at lower edges. Keep center very empty for interactive bridge structures. No actual bridge, no objects or characters in the center.",
+    "tool": "built-in image generation"
+  },
+  {
+    "asset": "lantern",
+    "prompt": "Playful original preschool picture book game rendered as real cut wool felt, visibly fuzzy fibers, softly embroidered seams, and gentle handmade layered pastel fabric. Clean side-on game view, warm light, flat readable silhouette and an uncluttered central playfield. No text, letters, numbers, UI, ropes, prompts, or branding. Wide landscape 16:9 twilight forest creek. Gentle pale lavender-to-peach light, soft lavender trees collected at far edges, a few warm fireflies high and near the corners, cloth water at lower center and mossy bank on the sides. Cozy early evening, bright enough for children, plain empty central playfield, no bridge and no characters.",
+    "tool": "built-in image generation"
+  },
+  {
+    "asset": "friends",
+    "prompt": "Playful original preschool picture book game rendered as real cut wool felt, visibly fuzzy fibers, softly embroidered seams, and gentle handmade layered pastel fabric. Clean side-on game view, warm light, flat readable silhouette and an uncluttered central playfield. No text, letters, numbers, UI, ropes, prompts, or branding. Transparent RGBA game sprite sheet with exactly THREE isolated full-body toy animals in one strictly even horizontal row: left third a friendly small tawny brown beaver wearing a teal neckerchief with big flat crosshatched beaver tail; middle third a small cream bunny with coral scarf; right third a yellow duckling with tiny lilac cap. All three face right in three-quarter profile, smiling and taking one step, have their own independent silhouette, are completely separated with generous empty gutters and alpha around each. No turf, no feet shadow, no contact between sprites. No grid lines. Wide 3:1 sheet.",
+    "tool": "built-in image generation"
+  },
+  {
+    "asset": "props",
+    "prompt": "Playful original preschool picture book game rendered as real cut wool felt, visibly fuzzy fibers, softly embroidered seams, and gentle handmade layered pastel fabric. Clean side-on game view, warm light, flat readable silhouette and an uncluttered central playfield. No text, letters, numbers, UI, ropes, prompts, or branding. A wide horizontal transparent RGBA game sprite atlas, STRICTLY 4 equal columns by 2 equal rows. Eight distinct isolated objects centered in their own cell and contained with generous transparent space all around, no overlaps, no ground shadows. Flat side-on orthographic. Reading order top row: very wide slim brown stitched wooden plank; purple felt round-bottomed hanging beanbag weight with a little loop; coral red circular stuffed wooden marble with spiral stitch; wide low teal stitched pontoon raft. Bottom row: circular honey gold button with dark sewn central hole; tan vertical rectangular rounded stitched wooden bridge pillar; aqua triangular pennant on a small pole; orange square stuffed wooden crate with a stitched X. Transparent interiors where applicable. No words, lines, digits, board, or watermark.",
+    "tool": "built-in image generation"
+  },
+  {
+    "asset": "props_alpha",
+    "prompt": "Remove the entire off-white background and all drop shadow from this existing eight-object felt sprite atlas. The final image must be genuine transparent background fully transparent RGBA (alpha 0) in all gutters, corners, and outside every object silhouette, with each object itself opaque. Keep the EXACT same 4 column by 2 row layout, eight original objects unchanged, no resizing/cropping an object. In particular there must be clear fully transparent pixels all around the brown plank, purple weight, red ball, teal raft, golden button, tan post, teal flag, and orange crate. It should look like eight paper cutouts floating independently, no backdrop, no grid, no shadows.",
+    "tool": "built-in image generation"
+  },
+  {
+    "asset": "cover",
+    "prompt": "Landscape 16:9 cover art for a completely original small preschool felt craft video game about repairing a forest bridge with hanging ropes. Warm handmade wool felts, visible fibers, sewn edges, pastel mint meadow and sky blue brook. In the foreground a joyful small tawny brown beaver with a broad brown crosshatched tail and teal scarf is walking on a narrow brown felt plank bridge over the creek. Small cream rabbit with a coral scarf watches from beside the plank. One thick short remaining coral yarn rope dangles from a simple overhead felt branch toward the bridge. Cozy wide simple child-friendly composition, three big readable shapes, soft sun, no words, text, numbers, symbols, stars, no frames or UI. An original felt storybook toy diorama.",
+    "tool": "built-in image generation"
+  },
+  {
+    "asset": "bank",
+    "prompt": "Genuinely transparent RGBA isolated game sprite for the side profile of a child-friendly sewn wool felt river bank. One single wide short rectangle of light moss-green felt turf on top of layered warm golden brown and tan cut-felt earth. Clearly flat straight level top edge all across so it can be a platform in a side view puzzle game. Hand stitched dashed cream seam across the green top. Simple and readable pastel plush felt texture, crisp cut silhouette with only slightly rounded corners, orthographic side-on view, width about 4 times height. No shadows outside the object, no scene, no letters, no other items, full alpha zero on the background including corners, all grass and dirt inside the horizontal rectangular outline.",
+    "tool": "built-in image generation"
+  }
+]

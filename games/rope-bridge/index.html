@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+ <meta name="theme-color" content="#e1eacb">
+ <title>咔嚓修桥队</title>
+ <link rel="stylesheet" href="game.css">
+</head>
+<body>
+<main id="game" data-scene="brook">
+ <canvas id="scene" aria-label="点绳子或者用手指划过绳子来剪断它"></canvas>
+ <p id="status" class="sr" role="status" aria-live="polite"></p>
+ <div id="rope-controls" class="accessible-ropes" aria-label="剪绳"></div>
+ <button id="pause" type="button" aria-label="暂停" class="felt pause"><span aria-hidden="true">Ⅱ</span></button>
+ <button id="retry" type="button" aria-label="重新修桥" class="felt retry" hidden><span aria-hidden="true">↶</span></button>
+ <button id="next" type="button" aria-label="下一关" class="felt next" hidden><span aria-hidden="true">➜</span></button>
+ <div id="shade" hidden>
+  <section class="menu" role="dialog" aria-modal="true" aria-labelledby="title">
+   <header><div><p id="progress"></p><h1 id="title"></h1></div>
+    <button id="resume" class="felt resume" type="button" aria-label="继续游戏"><span aria-hidden="true">▶</span></button>
+   </header>
+   <p id="hint"></p>
+   <div class="options">
+    <button id="slow" type="button" aria-pressed="false">慢速 关</button>
+    <button id="sound" type="button" aria-pressed="true">声音 开</button>
+    <button id="restart" type="button">重新修桥</button>
+   </div>
+   <div id="chapters" aria-label="选择关卡"></div>
+  </section>
+ </div>
+</main>
+<script src="../draw-road/vendor/matter-0.20.0.min.js"></script>
+<script src="crossing.js?v=3"></script>
+<script src="physics.js?v=4"></script>
+<script src="levels.js?v=2"></script>
+<script src="sound.js?v=3"></script>
+<script src="game.js?v=5"></script>
+</body>
+</html>
