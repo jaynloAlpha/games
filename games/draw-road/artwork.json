@@ -78,5 +78,10 @@
     "asset": "lift-platform",
     "prompt": "Single isolated transparent RGBA side-view game sprite: one wide mint-green toy paper lift platform for a handcrafted cardboard science workshop. Low and wide horizontal tray, front side completely flat with one large yellow chevron motif pointing up and corrugated cardboard underneath. Top edge straight horizontal so a rolling marble can sit on it. Warm crayon texture, hand-cut construction paper, cute preschool clear chunky silhouette, about 6:1 aspect. No rails or balls, no people, no typography, no background, no cast shadows outside.",
     "tool": "built-in image generation"
+  },
+  {
+    "asset": "magnet",
+    "prompt": "A single chunky horseshoe magnet toy cutout sprite for a preschool wax crayon illustrated cardboard workshop physics game. Clean straight-on orthographic profile. U-shaped horseshoe rounded on the bottom, open upright at the top. Warm coral red wax crayon painted two-thirds of the horseshoe, its two stubby pale slate-blue silver ends neatly painted, brown layered corrugated cardboard edge and warm golden paper highlights. Broad smooth visible U opening, compact symmetric silhouette centered in frame, no marks or letters, no symbols, no other objects, zero ground or cast shadow, genuine transparent RGBA around and inside the object. Match hand-cut layered craft paper, playful texture. Render the full object with margin.",
+    "tool": "built-in image generation"
   }
 ]

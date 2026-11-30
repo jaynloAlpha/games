@@ -4,6 +4,7 @@ const fs=require('node:fs');
 const P=require('../games/draw-road/physics.js');
 const {levels,groups}=require('../games/draw-road/levels.js');
 const {Body}=require('../games/draw-road/vendor/matter-0.20.0.min.js');
+const {handwritingCases}=require('./draw-road-handwriting.cjs');
 
 function strokes(level,paths){
  const result=[];
@@ -16,27 +17,29 @@ function strokes(level,paths){
 }
 function run(level,ink){
  const simulation=P.create(level,ink);
- for(let step=0;step<1350&&simulation.step()==='running';step++){
+ const limit=Math.ceil((level.duration||10800)/P.STEP)+2;
+ for(let step=0;step<limit&&simulation.step()==='running';step++){
   for(const {body} of simulation.balls)
    assert.ok(Number.isFinite(body.position.x)&&Number.isFinite(body.position.y),'finite motion at '+level.id);
  }
  return simulation;
 }
 
-assert.equal(levels.length,50);
-assert.equal(groups.length,10);
+assert.equal(levels.length,200);
+assert.equal(groups.length,25);
 let maxRun=0;
 const expectedRuns={};
 for(const [index,level] of levels.entries()){
  assert.equal(level.id,index+1);
- assert.equal(level.group,Math.floor(index/5));
+ assert.equal(level.group,index<50?Math.floor(index/5):10+Math.floor((index-50)/10));
  assert.ok(level.demo.length>0&&level.demo.length<=level.budget);
  for(const cup of level.cups){
   assert.ok(level.balls.some(ball=>ball.cup===cup.id),'each basket is a real goal for a ball in level '+level.id);
  }
  if(level.sheets)for(const stroke of level.demo){
+  const margin=8*(level.physicsScale||1);
   assert.ok(level.sheets.some(sheet=>stroke.every(([x,y])=>
-   x>=sheet.x+8&&x<=sheet.x+sheet.w-8&&y>=sheet.y+8&&y<=sheet.y+sheet.h-8)),
+   x>=sheet.x+margin-1e-6&&x<=sheet.x+sheet.w-margin+1e-6&&y>=sheet.y+margin-1e-6&&y<=sheet.y+sheet.h-margin+1e-6)),
   'leave room for touch rounding around drawings in level '+level.id);
  }
  const solved=run(level,strokes(level,level.demo));
@@ -58,6 +61,26 @@ for(const level of levels.filter(level=>level.id<=5||[11,12,15,18,28,35,44,48].i
   assert.equal(run(level,strokes(level,handDrawn)).verdict,'won','a small touch offset still works at '+level.id);
  }
 }
+const handwritingWins=[0,0,0];
+for(const level of levels){
+ const settings=level.id<=50?[[0,8,20,24],[1,15,17,24]]:[[2,8*level.physicsScale,8,12]];
+ for(const [i,amount,minWins,count] of settings){
+  const variants=handwritingCases(level,amount,count);
+  let won=0;
+  for(const drawing of variants){
+   const ink=[];
+   for(const stroke of drawing){
+    const draft=P.draft(level,stroke,ink);
+    if(draft.error)break;
+    ink.push(draft);
+   }
+   if(ink.length===drawing.length&&run(level,ink).verdict==='won')won++;
+  }
+  assert.ok(won>=minWins,'freehand tolerance in level '+level.id+' ('+won+'/'+variants.length+' at '+amount+')');
+  handwritingWins[i]+=won;
+ }
+}
+console.log('PASS freehand tolerance in 200 levels ('+handwritingWins.join(', ')+' successes in groups of 1200, 1200, and 1800)');
 const concave=P.shape([[360,145],[440,145],[437,261],[400,205],[362,259],[360,145]]);
 assert.ok(concave.closed&&concave.triangles.length===3,'closed concave crayon art has a solid fixture');
 const large=P.shape([[300,100],[410,100],[410,195],[300,195],[300,100]]);
@@ -110,7 +133,19 @@ for(const id of [28,44]){
 }
 const final=run(levels[49],strokes(levels[49],levels[49].demo));
 assert.ok(final.pressed.finalBell>final.pressed.start,'the celebration bell follows the opening switch');
-console.log('PASS 50 solutions, 50 blank-sheet failures, finite motion, masses, concave shapes, pivot and finale ('+Math.round(maxRun)+'ms max)');
+const dock=levels[110],fired=run(dock,strokes(dock,dock.demo));
+assert.ok(fired.events.find(e=>e.kind==='spring-fire').time>fired.pressed['a-ready']);
+assert.equal(run({...dock,launchers:[],requires:[]},strokes(dock,dock.demo)).verdict,'retry','waiting on the dock needs a physical shove');
+const iron=levels[130];
+assert.equal(run({...iron,magnets:[],requires:[]},strokes(iron,iron.demo)).verdict,'retry','an iron ball cannot cross the gap without the field');
+const substitute=levels[97];
+assert.equal(run(substitute,strokes(substitute,[substitute.demo[0]])).verdict,'won','the other room can supply the missing key');
+const waiting=levels[90],crossing=run(waiting,strokes(waiting,waiting.demo));
+assert.ok(crossing.events.filter(e=>e.kind==='gate-open').at(-1).time>crossing.pressed['a-delivery0']);
+const handoff=levels[79];
+const unplugged={...handoff,gates:handoff.gates.map(g=>g.x>512?{...g,by:'unplugged'}:g)};
+assert.equal(run(unplugged,strokes(handoff,handoff.demo)).verdict,'retry','the late gate actually blocks the slope without the first room');
+console.log('PASS 200 solutions and blank-sheet rejections, physical spring, magnet and signal routing ('+Math.round(maxRun)+'ms max)');
 
 const picturedSlope=[[135,286],[144,181],[151,137],[214,190],[302,260],[442,353]];
 const boxLevel=levels[7];
@@ -118,7 +153,8 @@ assert.equal(P.draft(boxLevel,picturedSlope,[]).error,'sheet');
 assert.equal(P.draft({...boxLevel,sheets:[]},picturedSlope,[]).error,'solid','the box physically blocks the high route');
 assert.equal(P.draft({...boxLevel,sheets:[]},[[179,58],[336,58],[336,254],[179,254],[179,58]],[]).error,'solid','a filled shape cannot enclose the box either');
 
-const separateJobs=new Set([4,9,10,15,20,27,29,30,35,36,38,39,42,46,47,48,49,50]);
+const separateJobs=new Set([4,9,10,15,20,27,29,30,35,36,38,39,42,46,47,48,49,50,
+ 60,70,80,90,100,110,111,120,131,140,150,160,170,180,190,200]);
 for(const id of separateJobs){
  const level=levels[id-1];
  for(const i of level.demo.keys()){
@@ -128,6 +164,9 @@ for(const id of separateJobs){
 }
 const delayed=run(levels[39],strokes(levels[39],levels[39].demo));
 assert.ok(delayed.events.find(event=>event.kind==='gate-open').time>delayed.pressed.ring,'the red bell opens the blue ball gate');
+const twoBridges=levels[46];
+const olderDrawing=twoBridges.demo.slice(0,2).concat([[[485,374],[682,374]]]);
+assert.equal(run(twoBridges,strokes(twoBridges,olderDrawing)).verdict,'won','the older raised bridge still fits after lowering its supports');
 const full=run(levels[48],strokes(levels[48],levels[48].demo));
 assert.ok(full.events.find(event=>event.kind==='gate-open').time>Math.max(full.pressed.start,full.pressed.ring),'the late relay gate waits for both signals');
 const locked=run(levels[19],[]);
@@ -144,7 +183,7 @@ assert.ok(final.events.find(event=>event.kind==='gate-open'&&event.x===509).time
 // Drag variants of the same ramp and hooked ramp across every layout.
 // The first bridge and a few other simple layouts intentionally permit a single ramp.
 let audited=0;
-for(const level of levels){
+for(const level of levels.slice(0,50)){
  const first=level.balls[0];
  const bound=(n,min,max)=>Math.max(min,Math.min(n,max));
  for(const side of [-1,1])for(const offset of [21,45,100])
@@ -189,7 +228,10 @@ const url=process.env.DRAW_GAME_URL||'http://127.0.0.1:8787/play/draw-road';
   const state=()=>game.evaluate(()=>DrawRoad.getState());
   async function pick(id){
    await game.locator('#pause').tap();
-   await game.locator('[data-level="'+id+'"]').click();
+   const button=game.locator('[data-level="'+id+'"]');
+   const chapter=button.locator('xpath=ancestor::details');
+   if(await chapter.getAttribute('open')===null)await chapter.locator('summary').tap();
+   await button.click();
    assert.equal((await state()).level,id);
   }
   async function trace(points){
@@ -200,7 +242,8 @@ const url=process.env.DRAW_GAME_URL||'http://127.0.0.1:8787/play/draw-road';
    for(const p of points.slice(1))await page.mouse.move(...client(p),{steps:5});
    await page.mouse.up();
   }
-  const played=[1,4,5,7,8,12,13,15,16,17,18,20,26,28,33,34,35,40,42,43,44,46,48,49,50];
+  const freehandTrials={5:0,15:0,26:3,28:3,32:2,39:1,44:4,46:2,47:0,50:1};
+  const played=[1,5,8,15,18,28,32,44,50,51,60,70,80,91,100,111,120,131,140,151,160,171,190,200];
   for(const id of played){
    await pick(id);
    const level=levels[id-1];
@@ -220,12 +263,13 @@ const url=process.env.DRAW_GAME_URL||'http://127.0.0.1:8787/play/draw-road';
     assert.equal((await state()).draft.length,0,'the pictured high line is rejected through real input');
     await page.screenshot({path:path.join(shots,engine+'-under-box.png')});
    }
-   const drawing=id===18?stackedWeights:level.demo;
+   const trial=freehandTrials[id];
+   const drawing=id===18?stackedWeights:trial===undefined?level.demo:handwritingCases(level,8)[trial];
    for(const line of drawing)await trace(line);
    assert.equal((await state()).draft.length,drawing.length,'register all strokes at '+id);
    if(id===16)assert.equal((await state()).draft[0].closed,true);
    if(id===26)assert.equal((await state()).draft[0].pinned,true);
-   if([1,8,12,13,15,28,33,44,46,48,50].includes(id))await page.screenshot({path:path.join(shots,engine+'-level-'+id+'.png')});
+   if([1,8,28,51,91,111,131,140,200].includes(id))await page.screenshot({path:path.join(shots,engine+'-level-'+id+'.png')});
    await game.locator('#release').tap();
    if(id===1){
     await page.clock.runFor(600);
@@ -236,7 +280,7 @@ const url=process.env.DRAW_GAME_URL||'http://127.0.0.1:8787/play/draw-road';
     await game.locator('#resume').tap();
    }
    await page.clock.runFor(Math.ceil(expectedRuns[id]+750));
-   if((await state()).phase==='playing')await page.clock.runFor(Math.ceil(11800-expectedRuns[id]));
+   if((await state()).phase==='playing')await page.clock.runFor(Math.max(0,Math.ceil((level.duration||10800)+1000-expectedRuns[id])));
    assert.equal((await state()).phase,'won','play the reference by drawing on the canvas at '+id);
   }
   assert.equal((await state()).completed,played.length);

@@ -1,7 +1,7 @@
 (function(root,factory){
- if(typeof module==='object'&&module.exports)module.exports=factory();
- else root.DrawRoadLevels=factory();
-}(typeof window==='undefined'?this:window,function(){
+ if(typeof module==='object'&&module.exports)module.exports=factory(require('./workshop-levels.js'));
+ else root.DrawRoadLevels=factory(root.DrawRoadWorkshop);
+}(typeof window==='undefined'?this:window,function(workshop){
  'use strict';
  var groups=['画出来的形状','看清路线','弹起来','用重量开门','快一点慢一点','绕轴转动','运过去','两颗球的分工','一笔多用','玩具工坊'];
  var levels=[];
@@ -82,7 +82,7 @@
  function zigzag(){
   var d=slope({});
   d.beams.pop();
-  d.beams.push(floor(287,325,479),floor(568,600,405),rail(160,395,315,360));
+  d.beams.push(floor(259,325,479),floor(568,611,405),rail(160,395,315,360));
   d.cups=[Object.assign(target(218,529,160),{h:46})];
   d.walls=[wall(129,454,17,161)];
   d.balls[0].y=140;d.balls[0].vx=1.4;
@@ -91,7 +91,7 @@
  }
  function cradle(){
   return {beams:[floor(193,850,425)],cups:[openTarget(645,425,160)],
-   balls:[ball(303,117,7.5)],demo:[[[570,310],[586,409],[706,409],[724,307]]]};
+   balls:[ball(348,117,7.5)],demo:[[[570,310],[586,409],[706,409],[724,307]]]};
  }
  function brake(opts){
   opts=opts||{};
@@ -113,8 +113,9 @@
    cups:[target(877,493,176)],balls:[ball(477,238,3.1)],
    gates:[{x:659,y:302,w:22,h:104,by:require}],demo:[]};
   if(opts.rolling){
-   d.beams[0]=rail(sx-192,sy-111,sx+84,sy+36,opts.felt?'felt':'wood');
-   d.switches[0].y=sy-17;
+   d.beams[0]=rail(sx-192,sy-116,sx+84,sy+48,opts.felt?'felt':'wood');
+   d.switches[0].y=sy-7;
+   d.switches[0].h=26;
    var cx=sx-130,cy=sy-125,r=34;
    d.demo=[Array.from({length:13},function(_,i){return [cx+r*Math.cos(i*Math.PI/6),cy+r*Math.sin(i*Math.PI/6)];})];
   }else {
@@ -139,7 +140,8 @@
   opts=opts||{};
   var x=opts.x||307,y=opts.y||287,reach=opts.reach||176,left=opts.left||83;
   var d=pressure({sx:210,sy:449});
-  d.beams.shift();
+  // Leave a clear sweep around the pencil pivot, separate from the ball ramp.
+  d.beams=[rail(503,298,791,402)];
   d.pins=[{x:x,y:y}];
   d.switches=[switchAt('start',x+Math.round(reach*.69),y+Math.round(reach*.69),53,24)];
   d.demo=[[[x-left,y],[x+reach,y]]];
@@ -157,7 +159,7 @@
   d.beams[0]=rail(65,226,165,390);
   d.beams.push(floor(164,405,380));
   d.toys=[{x:224,y:325,w:20,h:108,density:.0012,pivot:true}];
-  d.switches=[switchAt('start',270,345,22,27,'toy')];
+  d.switches=[switchAt('start',270,345,38,27,'toy')];
   d.demo=[Array.from({length:13},function(_,i){
    return [137+36*Math.cos(i*Math.PI/6),221+36*Math.sin(i*Math.PI/6)];
   })];
@@ -167,15 +169,16 @@
   opts=opts||{};
   var x=opts.x||388,y=389;
   var d=pressure({sx:215,sy:440});
-  d.beams[0]=rail(62,233,x-48,y+3);
+  var launch=opts.double?27:0;
+  d.beams[0]=rail(62,233-launch,x-48-launch*.2,y+3);
   d.beams.push(floor(x-48,x+145,y));
-  d.switches=[switchAt('start',x+61,y-11,34,23,'toy')];
-  d.toys=[{id:'first',x:x,y:y-47,w:20,h:88,density:.0014}];
+  d.switches=[switchAt('start',x+61,y-11,50,29,'toy')];
+  d.toys=[{id:'first',x:x,y:y-47,w:20,h:88,density:opts.double ? .0011 : .00065}];
   var cx=x-(opts.double?188:176),cy=y-(opts.double?135:155),r=opts.double?34:43;
   d.demo=[Array.from({length:13},function(_,i){return [cx+r*Math.cos(i*Math.PI/6),cy+r*Math.sin(i*Math.PI/6)];})];
   if(opts.double){
-   d.toys.push({id:'second',x:x+35,y:y-47,w:20,h:88,density:.0014});
-   d.switches[0]=Object.assign(switchAt('start',x+66,y-27,34,23,'toy'),{actor:'second'});
+   d.toys.push({id:'second',x:x+27,y:y-47,w:20,h:88,density:.0011});
+   d.switches[0]=Object.assign(switchAt('start',x+58,y-27,38,33,'toy'),{actor:'second'});
   }
   return opts.flip?mirror(d):d;
  }
@@ -201,7 +204,8 @@
    demo:[[[308,329],[512,226],[716,329]]]};
   if(opts.bell){d.balls[0].cup=null;d.bells=[{id:'ring',x:275,y:359,r:28,ball:'red'}];d.requires=['ring'];d.cups.shift();}
   if(opts.narrow){
-   d.cups.forEach(function(c){c.w=120;});
+   d.cups.forEach(function(c){c.w=134;});
+   d.walls[0].x+=9;d.walls[1].x-=9;
    d.balls[0].x-=12;d.balls[1].x+=12;
   }
   return d;
@@ -215,6 +219,13 @@
   d.beams=d.beams.slice(0,opts.lever?0:1).concat(route.beams);
   d.walls=route.walls;d.cups=route.cups;d.balls=route.balls;
   d.gates=[{x:712,y:308,w:21,h:103,by:'start'}];
+  if(opts.two){
+   var middle=route.beams[2],exit=route.beams[3];
+   middle.x1-=24;middle.y2+=32;exit.y1+=32;exit.y2+=32;
+   route.demo[1].forEach(function(point){point[1]+=32;});
+   d.cups[0].y+=32;d.walls[0].y+=32;
+   d.gates[0].y=345;d.gates[0].h=160;
+  }
   d.demo=d.demo.concat(route.demo);
   return opts.flip?mirror(d):d;
  }
@@ -227,11 +238,13 @@
   d.gates=[{x:638,y:345,w:15,h:104,by:'start'}];
   d.demo.push([[sw-31,238],[sw+31,238],[sw+31,298],[sw-31,298],[sw-31,238]]);
   if(opts.ballGate){
-   d.switches=[switchAt('start',410,434,64,26,'ball')];
+   d.switches=[Object.assign(switchAt('start',424,435,74,40,'ball'),{actor:'red'})];
    d.beams.pop();
    d.demo.pop();
   }
   if(opts.final){
+   d.switches[0].y=324;
+   d.beams[d.beams.length-1]=floor(sw-48,sw+48,332);
    d.balls.push({id:'yellow',x:509,y:111,r:14,vx:0,cup:null});
    d.gates.push({x:509,y:159,w:71,h:14,by:'start',afterCups:true,slide:{x:64,y:0}});
    d.bells=[{id:'finalBell',x:509,y:202,r:20,ball:'yellow'}];
@@ -252,8 +265,11 @@
  }
  function bridgeLatch(){
   var d=bridge([[221,475]],{vx:5.3});
-  d.switches=[switchAt('bridgeReady',499,332,34,18)];
+  d.switches=[switchAt('bridgeReady',499,332,58,31)];
   d.gates=[{x:624,y:304,w:20,h:116,by:'bridgeReady'}];
+  d.beams[2].x1=467;
+  d.beams[2].y1=359;
+  d.demo[0][1][1]=339;
   return onPaper(d,[paper(162,291,377,83)]);
  }
  function rebound(){
@@ -278,6 +294,9 @@
  function reboundBell(){
   var d=rebound();
   d.beams[0].y2=442;
+  d.beams[1].x1=388;
+  d.demo[0][0][0]=368;
+  d.sheets[0]=paper(328,272,349,127);
   d.bells=[{id:'sky',x:328,y:185,r:23,ball:'red'}];
   d.requires.push('sky');
   return d;
@@ -293,20 +312,21 @@
  function feedRebound(){
   var d=rebound();
   d.balls[0].x=111;d.balls[0].y=91;
-  d.beams[1]=floor(335,365,390);
-  d.beams[2]=floor(591,631,427);
+  d.beams[0].x2=337;d.beams[0].y2=459.4;
+  d.beams[1]=floor(335,365,412);
+  d.beams[2]=floor(591,631,436);
   d.beams[3]=rail(620,449,786,474);
   d.cups[0].y=545;d.walls[0].y=502;
-  d.beams.push(floor(78,119,247),floor(162,187,262));
+  d.beams.push(floor(54,107,244),floor(159,190,259));
   d.sheets[0]=paper(301,348,376,87);
-  d.sheets.push(paper(45,192,170,103));
-  d.demo=[[[71,226],[186,252]],[[323,376],[632,417]]];
+  d.sheets.push(paper(43,187,219,115));
+  d.demo=[[[65,226],[194,245]],[[323,398],[632,426]]];
   return d;
  }
  function reboundBridge(){
   var d=reboundWall();
   d.beams.pop();
-  d.beams.push(rail(618,388,667,407),floor(786,818,434),rail(803,451,853,462));
+  d.beams.push(rail(618,388,686,414.4),floor(762,825,434),rail(803,451,853,462));
   d.cups=[target(912,526,132)];
   d.demo.push([[642,391],[821,419]]);
   d.sheets[0]=paper(347,274,298,101);
@@ -338,7 +358,7 @@
  function sweepLocks(twoEnds){
   var d=lever({x:274,y:275,reach:181,left:twoEnds?80:68,highGate:true});
   var first=twoEnds?[418,317]:[413,332],second=twoEnds?[223,231]:[401,386];
-  d.demo[0].forEach(function(point){point[1]+=twoEnds?10:7;});
+  d.demo[0].forEach(function(point){point[1]+=twoEnds?6:3;});
   d.switches=[
    Object.assign(switchAt('outer',first[0],first[1],41,23),{anchored:true}),
    Object.assign(switchAt('start',second[0],second[1],twoEnds?31:39,23),{anchored:true})
@@ -373,8 +393,8 @@
   d.walls=[wall(983,456,16,179)];
   if(usesLever){
    d.beams.pop();
-   d.beams.push(floor(589,612,286),floor(756,788,327),rail(786,355,838,393));
-   d.demo.push([[586,274],[797,317]]);
+   d.beams.push(floor(577,636,295),floor(732,788,331),rail(786,355,838,393));
+   d.demo.push([[586,283],[797,321]]);
   }
   return onPaper(d,usesLever?[paper(147,200,270,76),paper(552,253,270,134)]:
    isFerry?[paper(64,150,131,121)]:[paper(170,171,138,141)]);
@@ -389,6 +409,7 @@
   d.balls[0].id='blue';d.balls[0].cup='blueHome';d.cups[0].id='blueHome';
   d.balls.unshift(approach.balls[0]);d.cups.unshift(approach.cups[0]);
   d.beams=approach.beams.slice(0,2).concat([floor(768,797,384),floor(840,866,411)]);
+  d.walls.push(wall(500,431,15,102));
   d.switches=[Object.assign(switchAt('start',353,330,38,24,'ball'),{actor:'red'})];
   d.demo=[approach.demo[0],[[777,374],[852,401]]];
   return onPaper(d,[paper(85,240,325,157),paper(750,327,157,108)]);
@@ -449,7 +470,7 @@
  add('一笔接两颗',1,roof({narrow:true}));
 
  add('跳过纸箱再过桥',2,reboundBridge());
- add('压下翻板再过沟',3,onPaper(relay({lever:true,two:true}),[paper(311,122,305,70),paper(192,313,241,60),paper(472,363,246,80)]));
+ add('压下翻板再过沟',3,onPaper(relay({lever:true,two:true}),[paper(311,122,305,70),paper(192,313,241,60),paper(472,363,246,112)]));
  add('红球给蓝球叫小车',2,ferryRelay());
  var bellRoute=paired({bell:true});
  bellRoute.gates[0].by=['start','ring'];
@@ -499,5 +520,6 @@
   level.id=i+1;level.group=Math.floor(i/5);level.tip=specific[level.id]||tips[level.group];
   if(level.sheets&&level.sheets.length&&!specific[level.id])level.tip+=' 在蓝色纸面上画。';
  });
- return {levels:levels,groups:groups};
+ var extension=workshop(levels);
+ return {levels:levels.concat(extension.levels),groups:groups.concat(extension.groups)};
 }));

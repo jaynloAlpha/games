@@ -62,20 +62,21 @@
   }
   return true;
  }
- function shape(raw,maxLength){
+ function shape(raw,maxLength,scale){
+  scale=scale||1;
   if(!raw||raw.length<2)return null;
   var pts=raw.map(function(p){return Array.isArray(p)?{x:p[0],y:p[1]}:copy(p);});
   if(pts.some(function(p){return !Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<12||p.x>W-12||p.y<58||p.y>H-18;}))return null;
   var measured=length(pts);
-  if(measured<14||measured>(maxLength||740)+1)return null;
-  var near=pts.length>=4&&distance(pts[0],pts[pts.length-1])<=25&&measured>=100;
+  if(measured<14*scale||measured>(maxLength||740)+1)return null;
+  var near=pts.length>=4&&distance(pts[0],pts[pts.length-1])<=25*scale&&measured>=100*scale;
   if(near)pts[pts.length-1]=copy(pts[0]);
-  var tolerance=2.5;
+  var tolerance=2.5*scale;
   var outline=simplify(pts,tolerance);
   while(outline.length>27){tolerance+=1.8;outline=simplify(pts,tolerance);}
   var poly=near?outline.slice(0,-1):[];
-  var fill=poly.length>=3&&Math.abs(signedArea(poly))>=520&&simpleRing(poly)?triangulate(poly):[];
-  return {points:fill.length?poly:outline,triangles:fill,closed:!!fill.length,length:measured};
+  var fill=poly.length>=3&&Math.abs(signedArea(poly))>=520*scale*scale&&simpleRing(poly)?triangulate(poly):[];
+  return {points:fill.length?poly:outline,triangles:fill,closed:!!fill.length,length:measured,width:WIDTH*scale};
  }
 
  function filter(category,mask){return {category:category,mask:mask===undefined?15:mask};}
@@ -84,6 +85,7 @@
    Object.assign({angle:Math.atan2(b.y-a.y,b.x-a.x)},opts));
  }
  function strokeBody(stroke){
+  var width=stroke.width||WIDTH;
   var opts={collisionFilter:filter(layers.ink),friction:.57,frictionStatic:.72,
    frictionAir:.008,restitution:.025,density:.0019,slop:.045};
   var parts=[];
@@ -101,8 +103,8 @@
    }
   }else{
    stroke.points.forEach(function(p,i){
-    parts.push(Bodies.circle(p.x,p.y,WIDTH/2,opts,12));
-    if(i)parts.push(plank(stroke.points[i-1],p,WIDTH,opts));
+    parts.push(Bodies.circle(p.x,p.y,width/2,opts,12));
+    if(i)parts.push(plank(stroke.points[i-1],p,width,opts));
    });
   }
   var body=parts.length===1?parts[0]:Body.create(Object.assign({parts:parts},opts));
@@ -113,7 +115,7 @@
   return (pins||[]).find(function(pin){
    var p={x:pin.x,y:pin.y};
    return stroke.points.some(function(a,i){
-    return distance(p,a)<23||i>0&&segmentDistance(p,stroke.points[i-1],a)<18;
+    return distance(p,a)<23*(pin.scale||1)||i>0&&segmentDistance(p,stroke.points[i-1],a)<18*(pin.scale||1);
    });
   });
  }
@@ -155,7 +157,7 @@
  }
  function draft(level,raw,existing){
   if(existing.length>=level.budget)return {error:'budget'};
-  var s=shape(raw,level.ink);
+  var s=shape(raw,level.ink,level.physicsScale);
   if(!s)return {error:'shape'};
   var path=raw.map(function(p){return Array.isArray(p)?{x:p[0],y:p[1]}:p;});
   if(level.sheets&&level.sheets.length&&!level.sheets.some(function(sheet){
@@ -169,8 +171,9 @@
  }
 
  function create(level,strokes,onEvent){
+  var scale=level.physicsScale||1;
   var engine=Engine.create({positionIterations:10,velocityIterations:8,constraintIterations:5,enableSleeping:false});
-  engine.gravity.y=.98;
+  engine.gravity.y=.98*scale;
   var world=engine.world,things=[],balls=[],gates=[],movers=[],cups=[],switches=[],loadPads=[],bells=[],inks=[],pressed={},events=[];
   var elapsed=0,verdict='running',touches=[],settled={},removed={},held={},holdIds={};
   function add(body,role,spec){
@@ -198,9 +201,9 @@
    if(s.open)return;
    var cupMask=filter(layers.fixture,layers.ball|layers.ink|layers.mechanism);
    var base={collisionFilter:cupMask,restitution:.01,friction:.9};
-   staticRect(s.x,s.y+7,s.w,14,'cupPart',s,base);
-   staticRect(s.x-s.w/2+5,s.y-s.h/2,10,s.h,'cupPart',s,base);
-   staticRect(s.x+s.w/2-5,s.y-s.h/2,10,s.h,'cupPart',s,base);
+   staticRect(s.x,s.y+7*scale,s.w,14*scale,'cupPart',s,base);
+   staticRect(s.x-s.w/2+5*scale,s.y-s.h/2,10*scale,s.h,'cupPart',s,base);
+   staticRect(s.x+s.w/2-5*scale,s.y-s.h/2,10*scale,s.h,'cupPart',s,base);
   });
   (level.switches||[]).forEach(function(s){
    var b=staticRect(s.x,s.y,s.w,s.h,'switch',s,{isSensor:!s.load,collisionFilter:filter(layers.fixture,layers.ball|layers.ink|layers.mechanism)});
@@ -220,18 +223,18 @@
   (level.movers||[]).forEach(function(s){
    var options={friction:.58,frictionStatic:.8,collisionFilter:filter(layers.mechanism)};
    var deck=staticRect(s.x,s.y,s.w,s.h,'carrier',s,options);
-   var rim=s.rim?staticRect(s.x+s.rim*(s.w/2-6),s.y-s.h/2-11,12,22,'carrier-rim',s,options):null;
+   var rim=s.rim?staticRect(s.x+s.rim*(s.w/2-6*scale),s.y-s.h/2-11*scale,12*scale,22*scale,'carrier-rim',s,options):null;
    movers.push({body:deck,rim:rim,spec:s,progress:0,started:0,finished:false});
   });
   (level.toys||[]).forEach(function(s){
    var b=add(Bodies.rectangle(s.x,s.y,s.w,s.h,{density:s.density||.0022,friction:.42,restitution:.02,
     frictionAir:.012,collisionFilter:filter(layers.mechanism)}),'toy',s);
    if(s.pivot){
-    Composite.add(world,M.Constraint.create({pointA:{x:s.x,y:s.y-s.h/2+7},bodyB:b,pointB:{x:0,y:-s.h/2+7},length:0,stiffness:1,damping:.18}));
+    Composite.add(world,M.Constraint.create({pointA:{x:s.x,y:s.y-s.h/2+7*scale},bodyB:b,pointB:{x:0,y:-s.h/2+7*scale},length:0,stiffness:1,damping:.18}));
    }
   });
   level.balls.forEach(function(s){
-   var b=add(Bodies.circle(s.x,s.y,s.r||16,{density:.0023,restitution:.055,
+   var b=add(Bodies.circle(s.x,s.y,s.r||16,{density:s.density||.0023,restitution:.055,
     friction:.19,frictionStatic:.43,frictionAir:.001,collisionFilter:filter(layers.ball)}),'ball',s);
    var velocity={x:s.vx||0,y:s.vy||0};
    Body.setVelocity(b,velocity);
@@ -253,6 +256,11 @@
   function openSignal(requirement){
    if(Array.isArray(requirement))return requirement.every(openSignal);
    if(!requirement)return true;
+   if(typeof requirement==='object'){
+    if(requirement.clear)return !!pressed[requirement.clear]&&!held[requirement.clear];
+    if(requirement.any)return requirement.any.some(openSignal);
+    if(requirement.count)return requirement.signals.filter(openSignal).length>=requirement.count;
+   }
    return holdIds[requirement]?!!held[requirement]:!!pressed[requirement];
   }
   function weighPad(pad){
@@ -286,7 +294,10 @@
       trigger(a,s.id);
      }
     }else if(a.plugin.role==='bell'&&other.plugin.role==='ball'){
-     if(!s.ball||s.ball===other.plugin.spec.id)trigger(a,s.id);
+     if(!s.ball||s.ball===other.plugin.spec.id){
+      if(s.presence)held[s.id]=true;
+      trigger(a,s.id);
+     }
     }else if(a.plugin.role==='beam'&&s.material==='felt'&&other.plugin.role==='ball'){
      touches.push(other);
      if(s.signal)trigger(a,s.signal);
@@ -300,7 +311,7 @@
     if(a.isSensor||b.isSensor||a.isStatic&&b.isStatic)return;
     var rx=a.velocity.x-b.velocity.x,ry=a.velocity.y-b.velocity.y;
     var speed=Math.abs(rx*pair.collision.normal.x+ry*pair.collision.normal.y);
-    if(speed>3)[a,b].forEach(function(surface,i){
+    if(speed>3*scale)[a,b].forEach(function(surface,i){
      var other=i?a:b,s=surface.plugin.spec;
      if(surface.plugin.role==='beam'&&s.material==='bounce'&&other.plugin.role==='ball'){
       if(s.signal)trigger(surface,s.signal);
@@ -313,6 +324,35 @@
   M.Events.on(engine,'collisionActive',function(e){e.pairs.forEach(collision);});
 
   function out(body){return body.position.y>H+115||body.position.x<-140||body.position.x>W+140;}
+  function pushOnDock(){
+   (level.launchers||[]).forEach(function(s){
+    if(pressed[s.id]||!openSignal(s.by))return;
+    if(s.gate&&gates.some(function(g){return g.spec.id===s.gate&&g.progress<1;}))return;
+    var cargo=balls.find(function(ball){
+     return (!s.ball||ball.spec.id===s.ball)&&distance(ball.body.position,s)<s.r;
+    });
+    if(!cargo||cargo.body.speed>2.8*scale)return;
+    Body.setVelocity(cargo.body,{x:s.vx,y:s.vy});
+    pressed[s.id]=elapsed;
+    emit('spring-fire',cargo.body,.8);
+   });
+  }
+  function attractIron(){
+   (level.magnets||[]).forEach(function(s){
+    if(!openSignal(s.by)||s.release&&pressed[s.id])return;
+    balls.forEach(function(ball){
+     var b=ball.body,p=b.position;
+     if(!ball.spec.iron||s.ball&&s.ball!==ball.spec.id)return;
+     var dx=s.x-p.x,dy=s.y-p.y,dist=Math.hypot(dx,dy);
+     if(dist>=s.r||dist<1)return;
+     if(dist<s.r*.22&&!pressed[s.id]){
+      pressed[s.id]=elapsed;emit('magnet',b,.7);
+     }
+     var acceleration=(1-dist/s.r)*(s.force||.0021)*scale;
+     Body.applyForce(b,p,{x:dx/dist*acceleration*b.mass,y:dy/dist*acceleration*b.mass});
+    });
+   });
+  }
   function animateCarrier(m){
    var s=m.spec;
    if(m.finished)return;
@@ -325,7 +365,7 @@
    var x=s.x+(s.toX-s.x)*ease,y=s.y+(s.toY-s.y)*ease;
    Body.setPosition(m.body,{x:x,y:y},true);Body.setAngle(m.body,tilt,true);
    if(m.rim){
-    var localX=s.rim*(s.w/2-6),localY=-s.h/2-11,c=Math.cos(tilt),sin=Math.sin(tilt);
+    var localX=s.rim*(s.w/2-6*scale),localY=-s.h/2-11*scale,c=Math.cos(tilt),sin=Math.sin(tilt);
     Body.setPosition(m.rim,{x:x+localX*c-localY*sin,y:y+localX*sin+localY*c},true);
     Body.setAngle(m.rim,tilt,true);
    }
@@ -349,11 +389,13 @@
     if(!opening&&(!reversible||g.progress===0))return;
     if(opening&&g.progress===0)emit('gate-open',g.body,.7);
     g.progress=Math.max(0,Math.min(1,g.progress+(opening?1:-1)*STEP/365));
-    var slide=g.spec.slide||{x:0,y:-(g.spec.h+22)};
+    var slide=g.spec.slide||{x:0,y:-(g.spec.h+22*scale)};
     Body.setPosition(g.body,{x:g.spec.x+slide.x*g.progress,y:g.spec.y+slide.y*g.progress});
     if(!reversible&&g.progress===1)Composite.remove(world,g.body);
    });
    movers.forEach(animateCarrier);
+   if(level.launchers)pushOnDock();
+   if(level.magnets)attractIron();
    touches=[];
    held={};
    Engine.update(engine,STEP);
@@ -369,17 +411,19 @@
     if(!s.cup)return true;
     var cup=cups.find(function(c){return c.id===s.cup;});
     var r=s.r||16;
-    var inside=Math.abs(b.position.x-cup.x)<cup.w/2-r*.48&&b.position.y>=cup.y-cup.h-5&&b.position.y<=cup.y+3&&b.speed<2.1;
+    var inside=Math.abs(b.position.x-cup.x)<cup.w/2-r*.48&&b.position.y>=cup.y-cup.h-5*scale&&b.position.y<=cup.y+3*scale&&b.speed<2.1*scale;
     settled[s.id]=inside?(settled[s.id]||0)+STEP:0;
+    if(settled[s.id]>240&&s.delivery&&!pressed[s.delivery])trigger(b,s.delivery);
     return settled[s.id]>240;
    }).every(Boolean);
    var fulfilled=(level.requires||[]).every(function(id){return !!pressed[id];});
    if(all&&fulfilled){verdict='won';emit('win');}
-   else if(balls.some(function(o){return o.spec.cup&&out(o.body);})||elapsed>=10800)verdict='retry';
+   else if(balls.some(function(o){return o.spec.cup&&out(o.body);})||elapsed>=(level.duration||10800))verdict='retry';
    return verdict;
   }
   return {step:step,things:things,balls:balls,cups:cups,switches:switches,bells:bells,gates:gates,movers:movers,inks:inks,
-   pressed:pressed,events:events,isHeld:function(id){return !!held[id];},get elapsed(){return elapsed;},get verdict(){return verdict;}};
+   pressed:pressed,events:events,signalReady:openSignal,isHeld:function(id){return !!held[id];},
+   get elapsed(){return elapsed;},get verdict(){return verdict;}};
  }
  return {W:W,H:H,STEP:STEP,WIDTH:WIDTH,distance:distance,shape:shape,draft:draft,containingSheet:containingSheet,create:create};
 }));
