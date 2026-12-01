@@ -1,7 +1,7 @@
 (function(root,factory){
- if(typeof module==='object'&&module.exports)module.exports=factory();
- else root.RopeBridgeLevels=factory();
-}(typeof window==='undefined'?this:window,function(){
+ if(typeof module==='object'&&module.exports)module.exports=factory(require('./extra-levels.js'));
+ else root.RopeBridgeLevels=factory(root.RopeBridgeExtraLevels);
+}(typeof window==='undefined'?this:window,function(expand){
  'use strict';
  var W=960,levels=[];
  var chapters=['先看桥缺哪一段','有些绳子要留着','用旁边的机关修桥','船也是桥的一段','一块板做两件事'];
@@ -37,9 +37,9 @@
   var p=rect(id,x,y,w||48,h||58,'crate');p.density=.0026;
   suspend(l,p,id,top,'purple');return p;
  }
- function blockBank(l,x,far){
+ function blockBank(l,x,far,raised){
   var s=l.shore;
-  hazard(l,'crate',x===undefined?(far?s[1]+30:s[0]-31):x,Math.min(196,s[far?3:2]-101),69,51,59);
+  hazard(l,'crate',x===undefined?(far?s[1]+30:s[0]-31):x,Math.min(raised?137:196,s[far?3:2]-101),raised?51:69,51,59);
  }
  function mirror(l){
   var s=l.shore;l.shore=[W-s[1],W-s[0],s[3],s[2]];
@@ -54,7 +54,7 @@
   });
   return l;
  }
- function add(name,tip,l){
+ function add(name,tip,l,chapter,theme){
   var s=l.shore,id=levels.length+1;
   terrain(l,'near-bank',-8,s[0],s[2],true,'bank');
   terrain(l,'far-bank',s[1],968,s[3],true,'bank');
@@ -62,8 +62,8 @@
   l.finish={x:s[1]+74,y:s[3]};
   var colors=['coral','mint','purple'],offset=(id+Math.floor(id/4))%3;
   l.ropes.forEach(function(r){r.tone=colors[(colors.indexOf(r.tone)+offset)%3];});
-  l.id=id;l.name=name;l.tip=tip;l.chapter=Math.floor((id-1)/6);
-  l.theme=id<=12?'brook':id<=24?'mill':'lantern';
+  l.id=id;l.name=name;l.tip=tip;l.chapter=chapter===undefined?Math.floor((id-1)/6):chapter;
+  l.theme=theme||(id<=12?'brook':id<=24?'mill':'lantern');
   levels.push(l);
  }
  function flat(left,right,block){
@@ -95,7 +95,7 @@
   function x(a){return reverse?W-a:a;}
   var p=board(id,x(center),bodyY+edge*Math.sin(opening),w);p.angle=opening*sign;
   l.pieces.push(p);l.requiredPieces.push(id);
-  tie(l,id+'-short',p,x(axis),bodyY-19,-edge*sign,0,'mint');
+  tie(l,id+'-short',p,x(axis),bodyY-90,-edge*sign,0,'mint');
   tie(l,id+'-long',p,x(axis+edge*2*Math.cos(opening)),77,edge*sign,0,'coral');
   return {
    far:axis+(w-23)*Math.cos(theta),
@@ -108,16 +108,21 @@
   var l=layout(),left=opts.left||302,top=opts.top||282,width=opts.w||327,theta=opts.angle||.39;
   var f=swingLeaf(l,'leaf',left,top,width,theta);
   l.shore=[left,Math.round(f.far-11),top,f.y];
-  if(opts.block)blockBank(l,undefined,opts.block==='far');
+  if(opts.block){
+   var far=opts.block==='far';
+   blockBank(l,opts.clearance?l.shore[far?1:0]+(far?88:-48):undefined,far,opts.clearance);
+  }
   l.demo=[['leaf-long',125]];
   return l;
  }
- function centerSwing(){
-  var l=layout(),f=swingLeaf(l,'west',252,291,240,.46,false,-.55);
-  swingLeaf(l,'east',252,291,240,.46,true,-.55);
-  l.shore=[252,708,291,291];
+ function centerSwing(opts){
+  opts=opts||{};
+  var left=opts.left||252,top=opts.top||291,w=opts.width||240,theta=opts.angle||.46;
+  var l=layout(),f=swingLeaf(l,'west',left,top,w,theta,false,-.55);
+  swingLeaf(l,'east',left,top,w,theta,true,-.55);
+  l.shore=[left,W-left,top,top];
   terrain(l,'meeting',450,510,f.y-25,true);
-  blockBank(l,undefined,true);
+  blockBank(l,undefined,opts.block!=='near');
   l.demo=[['west-long',120],['east-long',850]];
   return l;
  }
@@ -199,7 +204,8 @@
  function moor(l,m,id,side,offset,tone){
   var bank=l.shore[side>0?1:0],x=bank+side*offset;
   var ropeY=l.shore[2]-(offset>55?100:62);
-  tie(l,id,m,x,ropeY,side*(m.w/2-12),-m.h/2+7,tone||'mint');
+  var attachment=offset>55?-side:side;
+  tie(l,id,m,x,ropeY,attachment*(m.w/2-12),-m.h/2+7,tone||'mint');
   l.ropes[l.ropes.length-1].mooring=true;
  }
  function landing(l,side,tip){
@@ -210,45 +216,56 @@
  function ferry(opts){
   opts=opts||{};
   var l=layout(opts.left||294,opts.right||666,opts.top||421),s=l.shore;
-  var home=(s[0]+s[1])/2,w=opts.seams?172:224;
+  var home=(s[0]+s[1])/2+(opts.shift||0),w=opts.width||(opts.seams?172:224);
   var by=opts.two?['cut-tow','cut-lock']:'cut-tow';
-  var m=boat(l,'raft',s[0]+w/2+7,w,home,by);
+  var m=boat(l,'raft',s[0]+w/2+7,w,home,by,opts.duration);
   moor(l,m,'tow',-1,22);
   if(opts.two)moor(l,m,'lock',-1,85,'coral');
   if(opts.press){
-   weight(l,'load',828,185,75,53);
-   pressureTray(l,'press',828,s[3]-1,'load');
-   m.by=['press','cut-tow'];
+   var loadX=opts.loadX||828;
+   weight(l,'load',loadX,185,75,53);
+   pressureTray(l,'press',loadX,s[3]-1,'load');
+   m.by=['press'].concat(by);
   }
-  blockBank(l,undefined,opts.block==='far');
-  l.demo=opts.two?[['tow',110],['lock',620]]:opts.press?[['load',100],['tow',780]]:[['tow',130]];
+  blockBank(l,undefined,opts.block==='far',opts.clearance);
+  l.demo=opts.two?[['tow',110],['lock',620]]:opts.press?[['tow',780]]:[['tow',130]];
+  if(opts.press)l.demo.unshift(['load',100]);
   if(opts.seams){
    var a=fallingBoard(l,'near',s[0]-10,home-w/2+7,230,87,'coral');
    var b=fallingBoard(l,'far',home+w/2-7,s[1]+10,225,73,'mint');
-   l.demo.push(['near',2470],['far',3200]);
+   l.demo.push(['near',2470+(opts.duration||1550)-1550],['far',3200+(opts.duration||1550)-1550]);
    preview(l,a,a.x,s[2]-11);preview(l,b,b.x,s[3]-11);
   }else{
    landing(l,-1,home-w/2+3);landing(l,1,home+w/2-3);
   }
   return l;
  }
- function twoBoats(){
-  var l=layout(284,676,422),s=l.shore;
-  var a=boat(l,'west',s[0]+75,144,408,'cut-west-tow',1500);
-  var b=boat(l,'east',s[1]-75,144,552,'cut-east-tow',1700);
+ function twoBoats(opts){
+  opts=opts||{};
+  var l=layout(opts.left||284,opts.right||676,opts.top||422),s=l.shore;
+  var aw=opts.west||144,bw=opts.east||144;
+  var a=boat(l,'west',s[0]+aw/2+3,aw,480-aw/2,'cut-west-tow',1500);
+  var b=boat(l,'east',s[1]-bw/2-3,bw,480+bw/2,'cut-east-tow',1700);
   a.sharedWinch=b.sharedWinch=true;
   moor(l,a,'west-tow',-1,22);
   moor(l,b,'east-tow',1,22,'coral');
-  landing(l,-1,339);landing(l,1,621);
-  blockBank(l);
-  l.demo=[['west-tow',120],['east-tow',790]];return l;
+  landing(l,-1,483-aw);landing(l,1,477+bw);
+  blockBank(l,undefined,opts.far);
+  l.demo=[['west-tow',120],['east-tow',790]];
+  if(opts.press){
+   var loadX=opts.press==='west'?118:842,drive=opts.press==='west'?a:b;
+   weight(l,'drive-load',loadX,185,65,56);
+   pressureTray(l,'drive-switch',loadX,s[2]-1,'drive-load');
+   drive.by=[drive.by,'drive-switch'];l.demo.unshift(['drive-load',50]);
+  }
+  return l;
  }
  function changing(opts){
   opts=opts||{};
   var l=layout(opts.left||304,opts.right||575,424),s=l.shore;
   var p=board('leaf',458,261,286),edge=130;
   l.pieces.push(p);l.requiredPieces.push(p.id);
-  tie(l,'stay',p,p.x-edge,237,-edge,0,'mint');
+  tie(l,'stay',p,p.x-edge,p.y-90,-edge,0,'mint');
   tie(l,'lower',p,p.x+edge,76,edge,0,'coral');
   terrain(l,'turn-stop',512,590,s[3]-1,true);
   suspend(l,ball('runner',opts.runnerX||413,150,16),'runner',55,'purple');
@@ -266,18 +283,111 @@
   if(opts.weight)l.demo.unshift(['load',90]);
   return l;
  }
- function storehouse(){
-  var l=changing({weight:true,crate:true,runnerX:405}),s=l.shore;
-  l.shore[1]=700;
+ function storehouse(opts){
+  opts=opts||{};
+  var l=changing({weight:true,crate:true,runnerX:opts.runnerX||405,left:opts.left}),s=l.shore;
+  var far=opts.far||700;
+  l.shore[1]=far;
   // First land the temporary slope on the pier. The lift connects the pier to the far bank.
   terrain(l,'mid-deck',536,607,s[3]-1,true);
-  var lift=bridgeLift(l,'last-piece',650,490,115,['bell','press'],{endY:s[3]+10});
+  var lift=bridgeLift(l,'last-piece',(600+far)/2,490,far-600+15,['bell','press'],{endY:s[3]+10});
   var bell=l.sensors.find(function(p){return p.id==='bell';});
   bell.x=562;bell.y=s[3]-20;bell.w=85;
   l.solids.find(function(p){return p.id==='bell-rim';}).x=836;
   l.machines=l.machines.filter(function(m){return m===lift;});
-  hazard(l,'far-box',746,198,79,49,60);
+  hazard(l,'far-box',far+46,198,79,49,60);
   l.demo=[['lower',110],['load',710],['runner',1060],['stay',3220]];
+  return l;
+ }
+
+ function bridges(points,tops){
+  var last=points.length-1,l=layout(points[0],points[last],tops[0],tops[last-1]);
+  for(var i=1;i<last;i++){
+   var x=points[i];
+   if(tops[i-1]===tops[i])terrain(l,'pier-'+i,x-24,x+24,tops[i],true);
+   else{
+    terrain(l,'west-step-'+i,x-27,x,tops[i-1],true);
+    terrain(l,'east-step-'+i,x,x+27,tops[i],true);
+   }
+  }
+  for(var j=0;j<last;j++){
+   var left=points[j]+(j===0?-14:3),right=points[j+1]+(j===last-1?14:-3);
+   var p=fallingBoard(l,'deck-'+j,left,right,198+j%2*49,70+j%3*15,j%2?'mint':'coral');
+   preview(l,p,p.x,tops[j]-11);
+   l.demo.push([p.id,160+j*710]);
+  }
+  return l;
+ }
+ function deny(l,zone){
+  if(zone==='near'||zone==='far')blockBank(l,undefined,zone==='far',true);
+  else if(zone==='center'){
+   var pier=l.solids.filter(function(s){return s.walk;})[0];
+   hazard(l,'cargo',pier?pier.x:(l.shore[0]+l.shore[1])/2,148,50,45,60);
+  }
+  return l;
+ }
+ function station(l,id,side,mode){
+  var near=side==='near',y=l.shore[near?2:3],sign=near?1:-1;
+  var transform=function(x){return near?x:W-x;};
+  var actor=id+'-actor';
+  if(mode==='ball'){
+   var run=74,angle=.33;
+   var ramp=rect(id+'-ramp',transform(64),y-47-run*Math.tan(angle)/2,run/Math.cos(angle),16,'plank');
+   ramp.angle=angle*sign;l.solids.push(ramp);
+   [41,90].forEach(function(x,i){
+    var top=ramp.y+(x-64)*Math.tan(angle)+8;
+    l.solids.push(rect(id+'-leg-'+i,transform(x),(top+y)/2,12,y-top,'post'));
+   });
+   suspend(l,ball(actor,transform(52),y-242,16),actor,y-324,'purple');
+   l.solids.push(rect(id+'-catch',transform(149),y-39,11,78,'post'));
+   l.sensors.push({id:id,actor:actor,x:transform(126),y:y-19,w:44,h:38});
+  }else{
+   var x=transform(mode==='heavy'?104:98),size=mode==='heavy'?64:50;
+   weight(l,actor,x,y-230,70,size,mode==='heavy'?.005:undefined);
+   pressureTray(l,id,x,y-1,actor);
+  }
+  return [actor,100];
+ }
+ function controls(l,modes,doors){
+  var prep=modes.map(function(mode,i){return station(l,'switch-'+i,i?'far':'near',mode);});
+  var signals=modes.map(function(_,i){return 'switch-'+i;});
+  var s=l.shore;
+  if(doors==='pair'){
+   gate(l,'entry',s[0]-35,s[2],signals[0]);
+   gate(l,'exit',s[1]+42,s[3],signals[signals.length-1]);
+  }else if(doors)gate(l,'exit',s[1]+42,s[3],signals.length===1?signals[0]:signals);
+  prep.forEach(function(a,i){a[1]=100+650*i;});
+  l.demo=prep.concat(l.demo.map(function(a){return [a[0],a[1]+prep.length*780];}));
+  return signals;
+ }
+ function raised(opts){
+  var s=[opts.left,opts.right,opts.top,opts.top],l=layout.apply(null,s);
+  var home=(s[0]+s[1])/2+(opts.shift||0),width=opts.width||136;
+  var signals=controls(l,opts.modes,opts.gate?'exit':false);
+  if(opts.drop){
+   var a=fallingBoard(l,'near-deck',s[0]-14,home-width/2+18,224,76,'coral');
+   var b=fallingBoard(l,'far-deck',home+width/2-18,s[1]+14,244,95,'mint');
+   preview(l,a,a.x,s[2]-11);preview(l,b,b.x,s[2]-11);
+   l.demo.push([a.id,2670+600*(opts.modes.length-1)],[b.id,3370+600*(opts.modes.length-1)]);
+  }else{
+   landing(l,-1,home-width/2+3);landing(l,1,home+width/2-3);
+  }
+  bridgeLift(l,'hoist',home,s[2]+87,width,signals,{endY:s[2]+10});
+  return deny(l,opts.block);
+ }
+ function poweredFerry(opts,modes,gateAtExit){
+  var l=ferry(opts),m=l.machines[0];
+  var signals=controls(l,modes,gateAtExit?'exit':false);
+  m.by=signals.concat(m.by);
+  return l;
+ }
+ function combinedRamp(opts){
+  var l=opts.hoist?storehouse(opts):changing(opts);
+  if(opts.crateFar){
+   if(opts.hoist){
+    l.pieces.find(function(p){return p.id==='far-box';}).y=159;
+   }else hazard(l,'cargo',l.shore[1]+54,167,56,47,48);
+  }
   return l;
  }
 
@@ -317,5 +427,13 @@
  add('桥做好了也要留出脚步','用斜板送球和配重一起开门，并给入口留一块空地。',mirror(changing({weight:true,crate:true,runnerX:416})));
  add('从大桥的另一端开始','先让岸边重量就位，再从斜板发球。两次剪板绳的作用不同。',changing({weight:true,crate:true,runnerX:431,left:300}));
  add('最后一段从河里升起来','先用斜板送球敲铃，再让板落平。球和配重把最后一段桥抬到对岸。',storehouse());
+ expand({
+  bridges:bridges,deny:deny,incline:incline,centerSwing:centerSwing,mirror:mirror,controls:controls,
+  raised:raised,ferry:ferry,twoBoats:twoBoats,poweredFerry:poweredFerry,ramp:combinedRamp
+ },function(name,theme,entries){
+  var chapter=chapters.length;
+  chapters.push(name);
+  entries.forEach(function(entry){add(entry[0],entry[1],entry[2],chapter,theme);});
+ });
  return {levels:levels,chapters:chapters};
 }));

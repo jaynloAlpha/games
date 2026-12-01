@@ -31,6 +31,7 @@
   for(var i=0;i<=12;i++){var t=i/12;points.push(vector(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t+4*t*(1-t)*sag));}
   return points;
  }
+ function cutRadius(scale,swipe){return Math.min(swipe?36:48,(swipe?15:22)/scale);}
  function hitRope(ropes,a,b,radius){
   var closest=null,limit=radius,first=Infinity;
   ropes.forEach(function(rope){
@@ -260,5 +261,5 @@
    get route(){return plan&&plan.path;},get blocker(){return plan&&plan.obstacle;},get stopKind(){return plan&&plan.kind;},
    get walker(){return plan&&state!=='playing'?C.pointAt(plan.path,walkX):level.start;}};
  }
- return {W:W,H:H,STEP:STEP,make:make,ropePath:ropePath,hitRope:hitRope};
+ return {W:W,H:H,STEP:STEP,make:make,ropePath:ropePath,hitRope:hitRope,cutRadius:cutRadius};
 }));

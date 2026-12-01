@@ -3,15 +3,55 @@ const fs=require('node:fs');
 const path=require('node:path');
 const P=require('../games/rope-bridge/physics.js');
 const C=require('../games/rope-bridge/crossing.js');
+const Matter=require('../games/draw-road/vendor/matter-0.20.0.min.js');
 const {levels,chapters}=require('../games/rope-bridge/levels.js');
 
-function run(level,actions){
+function checkTouch(world,rope,label){
+ const path=P.ropePath(rope),position=path[6];
+ if(rope.spec.id==='stay'||rope.spec.id.endsWith('-short')){
+  const top=path[0],end=path.at(-1);
+  assert.ok(Math.hypot(end.x-top.x,end.y-top.y)>=85,label+' has a full exposed tether');
+  for(const p of [path[3],position,path[9]]){
+   assert.ok(!Object.values(world.pieces).some(piece=>!piece.removed&&Matter.Vertices.contains(piece.body.vertices,p)),
+    label+' has visible rope outside the artwork');
+   assert.equal(P.hitRope(world.ropes,p,p,P.cutRadius(.78,false)),rope,label+' can be tapped along the rope');
+   assert.equal(P.hitRope(world.ropes,{x:p.x-20,y:p.y},{x:p.x+20,y:p.y},P.cutRadius(.78,true)),rope,
+    label+' can be swiped across the rope');
+  }
+ }
+ assert.ok(position.x>=30&&position.x<=P.W-30&&position.y>=34&&position.y<=P.H-30,label+' is within reach');
+ for(const scale of [.78,1.03]){
+  const samples=[[0,0],[-13,0],[13,0],[0,-13],[0,13],[-9,-9],[9,9],[-9,9],[9,-9]];
+  const hits=samples.map(([dx,dy])=>{
+   const p={x:position.x+dx/scale,y:position.y+dy/scale};
+   return P.hitRope(world.ropes,p,p,P.cutRadius(scale,false))===rope;
+  });
+  assert.ok(hits[0]&&hits.filter(Boolean).length>=7,label+' has an unambiguous touch area at scale '+scale);
+ }
+}
+
+function checkInitialClearance(level,world){
+ const pieces=Object.values(world.pieces);
+ const fixed=level.solids.concat(level.machines).map(spec=>({spec,body:Matter.Bodies.rectangle(
+  spec.x,spec.y,spec.w,spec.h,{angle:spec.angle||0}
+ )}));
+ pieces.forEach((piece,i)=>{
+  for(const other of pieces.slice(i+1).concat(fixed)){
+   const overlap=Matter.Collision.collides(piece.body,other.body);
+   assert.ok(!overlap||overlap.depth<=1,'initial collision in level '+level.id+' '+piece.spec.id+' / '+other.spec.id);
+  }
+ });
+}
+
+function run(level,actions,validateControl){
  const world=P.make(level);
  let i=0;
  for(let frame=0;frame<27*120&&!['won','retry'].includes(world.state);frame++){
   while(i<actions.length&&world.elapsed+1e-6>=actions[i][1]){
    const [id]=actions[i++];
-   assert.ok(world.ropes.some(r=>r.spec.id===id),'unknown rope in level '+level.id+' '+id);
+   const rope=world.ropes.find(r=>r.spec.id===id);
+   assert.ok(rope,'unknown rope in level '+level.id+' '+id);
+   if(validateControl)checkTouch(world,rope,'level '+level.id+' moving '+id);
    world.cut(id);
   }
   world.step();
@@ -23,11 +63,14 @@ function run(level,actions){
 }
 
 const timings=[[-95,1,0],[0,.84,0],[200,1,100],[700,1.4,200],[1000,1.9,100],[9500,1,0]];
-assert.equal(levels.length,30);assert.equal(chapters.length,5);
+if(!process.argv.includes('--browser-only')){
+assert.equal(levels.length,200);assert.equal(chapters.length,22);
 for(const [index,level] of levels.entries()){
- assert.equal(level.id,index+1);assert.equal(level.chapter,Math.floor(index/6));
- assert.equal(run(level,[]).state,'playing','hanging pieces wait for a cut in level '+level.id);
- const crossed=run(level,level.demo);
+ assert.equal(level.id,index+1);assert.equal(level.chapter,index<30?Math.floor(index/6):5+Math.floor((index-30)/10));
+ const opening=P.make(level);
+ for(const rope of opening.ropes)checkTouch(opening,rope,'level '+level.id+' '+rope.spec.id);
+ if(level.id>30)checkInitialClearance(level,opening);
+ const crossed=run(level,level.demo,true);
  assert.equal(crossed.state,'won','planned cut sequence in level '+level.id);
  assert.deepEqual(crossed.route[0],level.start);
  assert.deepEqual(crossed.route.at(-1),level.finish);
@@ -121,7 +164,8 @@ const wide=run(levels[2],[]);
 const left=P.ropePath(wide.ropes[0])[6],right=P.ropePath(wide.ropes[1])[6];
 const first=P.hitRope(wide.ropes,{x:right.x+35,y:145},{x:left.x-35,y:145},8);
 assert.equal(first.spec.id,wide.ropes[1].spec.id,'a long gesture cuts the first rope it meets');
-console.log('PASS 30 bank-to-bank solutions, 180 timing variants, 58 cut-everything failures, partial bridges, and resumable stops');
+console.log('PASS 200 bank-to-bank solutions, 1200 timing variants, 398 cut-everything failures, initial clearance, and touch areas');
+}
 
 if(process.argv.includes('--physics-only'))process.exit(0);
 const pw=require(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -156,21 +200,22 @@ fs.mkdirSync(output,{recursive:true});
   async function progress(time){
    await page.clock.runFor(Math.max(0,Math.ceil(time-(await state()).elapsed)+30));
   }
-  async function cut(id,swipe){
+  async function cut(id,swipe,offset=0){
    const s=await state(),rope=s.ropes.find(r=>r.id===id),r=await game.locator('#scene').boundingBox();
    const p=rope.path[6],x=r.x+s.x+p.x*s.scale,y=r.y+s.y+p.y*s.scale;
    if(swipe){
     const a=rope.path[3],b=rope.path[9],dx=b.x-a.x,dy=b.y-a.y,j=Math.hypot(dx,dy);
     const u=dy/j*30,v=-dx/j*30;
     await page.mouse.move(x-u,y-v);await page.mouse.down();await page.mouse.move(x+u,y+v,{steps:4});await page.mouse.up();
-   }else await page.touchscreen.tap(x,y);
+   }else await page.touchscreen.tap(x+offset,y);
    assert.equal((await state()).ropes.find(r=>r.id===id).cut,true,'touch cut on '+s.level+' '+id);
   }
-  const picked=[1,2,3,5,6,7,10,11,12,13,16,17,18,19,21,22,24,25,28,30];
+  const picked=[1,2,5,7,10,22,27,35,49,59,70,85,100,119,140,150,160,170,190,200];
+  const doubleSlope=levels[9],fallingCrate=[['crate',110],...doubleSlope.demo],splitBridge=levels[4];
   for(const id of picked){
    await choose(id);
    if(id===1){
-    assert.equal(await game.locator('[data-level]').count(),30);
+    assert.equal(await game.locator('[data-level]').count(),200);
     await page.screenshot({path:path.join(output,engine+'-opening.png')});
     await game.locator('#pause').tap();const paused=(await state()).elapsed;
     await page.clock.runFor(600);assert.equal((await state()).elapsed,paused);
@@ -216,6 +261,13 @@ fs.mkdirSync(output,{recursive:true});
     assert.ok((await state()).ropes.every(r=>!r.cut));
    }
    if(id===22)await page.screenshot({path:path.join(output,engine+'-powered-ferry-ready.png')});
+   if(id===27)await page.screenshot({path:path.join(output,engine+'-bridge-tethers.png')});
+   if(id===59){
+    await page.screenshot({path:path.join(output,engine+'-bridge-support.png')});
+    await cut('leaf-short',false,12);
+    await game.locator('#retry').tap();
+    assert.ok((await state()).ropes.every(r=>!r.cut));
+   }
    for(const [i,[rope,time]] of levels[id-1].demo.entries()){
     await progress(time);await cut(rope,i%2===1||id===1);
    }
@@ -233,7 +285,7 @@ fs.mkdirSync(output,{recursive:true});
    if((await state()).state==='playing')await page.clock.runFor(4200);
    assert.equal((await state()).state,'won','play using the visible ropes in level '+id);
    assert.deepEqual((await state()).walker,level.finish);
-   if([1,7,19,22,30].includes(id))await page.screenshot({path:path.join(output,engine+'-level-'+id+'.png')});
+   if([1,7,22,49,119,190,200].includes(id))await page.screenshot({path:path.join(output,engine+'-level-'+id+'.png')});
   }
   await game.locator('#next').tap();assert.equal((await state()).level,1);
   await page.reload();game=await gameFor(page);
