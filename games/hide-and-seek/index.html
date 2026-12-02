@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <title>谁藏在那儿？</title>
+ <link rel="stylesheet" href="game.css?v=5">
+</head>
+<body>
+ <main id="stage" class="stage" data-phase="meet" aria-label="捉迷藏小屋">
+  <img id="room" class="room" src="art/room.jpg" alt="" draggable="false">
+  <div id="spots" class="spots"></div>
+  <div id="reveal" class="reveal" hidden></div>
+  <div id="progress" class="progress" aria-hidden="true"></div>
+  <button id="pause" class="round pause" type="button" aria-label="暂停" hidden><span aria-hidden="true">Ⅱ</span></button>
+
+  <section id="meet" class="curtain meet">
+   <p id="level-label" class="level-label"></p>
+   <h1>谁藏在那儿？</h1>
+   <div id="cast" class="cast"></div>
+   <button id="start" class="play" type="button" disabled>开始躲藏 <span aria-hidden="true">▶</span></button>
+  </section>
+  <section id="countdown" class="curtain countdown" hidden aria-label="倒数"><b id="number">3</b></section>
+  <section id="guess" class="guess" hidden aria-labelledby="question">
+   <div class="swatch"><img id="sample" alt="刚才露出来的线索"></div>
+   <div class="answer-area">
+    <h2 id="question">躲在这里的是谁？</h2>
+    <div id="choices" class="choices"></div>
+   </div>
+   <button id="back" class="round close" type="button" aria-label="回到场景">×</button>
+  </section>
+  <section id="won" class="curtain meet" hidden>
+   <h2>都找到啦！</h2>
+   <div id="reunion" class="cast"></div>
+   <button id="next" class="play" type="button">再藏一次 <span aria-hidden="true">↻</span></button>
+  </section>
+  <section id="settings" class="curtain settings" hidden aria-labelledby="settings-title">
+   <div class="settings-card">
+    <h2 id="settings-title">选关</h2>
+    <div id="level-select" class="level-select"></div>
+    <button id="sound" class="small" type="button" aria-pressed="true">声音开</button>
+    <button id="resume" class="play" type="button">继续找 <span aria-hidden="true">▶</span></button>
+   </div>
+  </section>
+  <p id="status" class="sr-only" aria-live="polite"></p>
+ </main>
+ <nav id="paths" class="paths" aria-label="去另一个房间" hidden></nav>
+ <script src="rooms.js?v=3" defer></script>
+ <script src="levels.js?v=2" defer></script>
+ <script src="game.js?v=6" defer></script>
+</body>
+</html>
