@@ -1,0 +1,62 @@
+[
+  {
+    "asset": "cover.jpg",
+    "prompt": "Landscape 16:9 cover illustration for an original children's tactile coastal sand-table picture-book game about digging beach channels to guide little fish home to the sea. Top-down three-quarter miniature beach diorama made of real fine-grain warm golden sand, smooth colorful pebbles, frosted sea-glass, natural seashells, driftwood, and luminous transparent turquoise watercolor waves with warm sepia colored-pencil contours.",
+    "tool": "built-in image generation"
+  },
+  {
+    "asset": "bg-sunny.jpg",
+    "prompt": "Wide 16:9 top-down orthographic 2D game background of a sunny coastal beach streambed diorama in tactile handmade picture-book style: top sandstone tide-pool ledge, middle flat damp amber-tan wet sand streambed speckled with smooth pastel pebbles and crushed shells, bottom sparkling mint-turquoise watercolor ocean surf.",
+    "tool": "built-in image generation"
+  },
+  {
+    "asset": "bg-coral.jpg",
+    "prompt": "Wide 16:9 top-down orthographic 2D game background of a tropical coral reef cove streambed diorama in tactile handmade picture-book style: top pastel coral limestone ledge, middle damp warm-apricot wet sand streambed dotted with smooth sea-glass specks, bottom crystal aquamarine watercolor ocean waves.",
+    "tool": "built-in image generation"
+  },
+  {
+    "asset": "bg-sunset.jpg",
+    "prompt": "Wide 16:9 top-down orthographic 2D game background of a golden-hour sunset tide-pool shore diorama in tactile handmade picture-book style: top warm terracotta tide-rock rim, middle damp bronze-gold wet sand streambed with smooth lavender and teal pebbles, bottom glowing deep-teal and warm-peach sunset watercolor ocean surf.",
+    "tool": "built-in image generation"
+  },
+  {
+    "asset": "sand-dry.jpg",
+    "prompt": "Full-bleed 16:9 top-down flat surface texture of dry sunlit golden beach sand for a handmade children's coastal sand-table picture-book game, warm creamy butter-gold fine sand grains and subtle finger-smoothed ripples.",
+    "tool": "built-in image generation"
+  },
+  {
+    "asset": "sand-wet.jpg",
+    "prompt": "Full-bleed 16:9 top-down flat surface texture of freshly damp sculpted wet beach sand, rich warm cinnamon-ochre and caramel moist compacted sand grains.",
+    "tool": "built-in image generation"
+  },
+  {
+    "asset": "water-tex.jpg",
+    "prompt": "Full-bleed 1:1 square top-down tileable texture of sparkling shallow turquoise-mint seawater in handmade children's watercolor picture-book style with pale-cream sunlit water caustics ripples.",
+    "tool": "built-in image generation"
+  },
+  {
+    "asset": "fish-clown.png / fish-tang.png / fish-puffer.png / fish-gold.png",
+    "prompt": "2x2 grid sprite sheet of 4 right-facing top-down coastal picture-book fish (clownfish, blue tang, golden pufferfish, coral sea bream) in watercolor and gouache with closed warm sepia colored-pencil outlines, alpha extracted via border flood-fill.",
+    "tool": "built-in image generation"
+  },
+  {
+    "asset": "gate-closed.png / gate-open.png / crab-block.png / crab-happy.png",
+    "prompt": "2x2 grid sprite sheet of closed and opened pink-coral scallop-shell sluice gates in sandstone collars, plus blocking and pearl-hugging happy red beach crabs, alpha extracted.",
+    "tool": "built-in image generation"
+  },
+  {
+    "asset": "starfish.png / conch.png / anemone.png / sponge.png",
+    "prompt": "2x2 grid sprite sheet of coastal contraptions: coral cushion starfish bounce pad, seafoam-mint spiral conch booster horn, turquoise-lavender sea anemone bubble geyser, and honey-ochre porous sea sponge, alpha extracted.",
+    "tool": "built-in image generation"
+  },
+  {
+    "asset": "rock-1.png / rock-2.png / driftwood.png / pearl.png / seaglass-star.png / shovel-cursor.png",
+    "prompt": "3x2 grid sprite sheet of barnacle reef boulder, mossy tide-pool slate barrier, horizontal sun-bleached driftwood plank, pearl in pink clam dish, frosted turquoise sea-glass star, and wooden beach toy scoop shovel, alpha extracted.",
+    "tool": "built-in image generation"
+  },
+  {
+    "asset": "btn-wood.png / badge-shell-on.png / badge-shell-off.png / foam-puff.png",
+    "prompt": "Handcrafted sun-bleached driftwood button medallion, golden-coral and sandstone shell star badges, and lacy white gouache sea-foam bubble cluster.",
+    "tool": "built-in image generation"
+  }
+]

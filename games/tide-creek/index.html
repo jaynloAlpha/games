@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#f5e6c8">
+  <title>潮汐小溪：送鱼回家</title>
+  <meta name="description" content="在阳光海滩微缩沙盘上用手指挖渠引水，护送浅水洼里的小鱼冲浪回大海。">
+  <link rel="stylesheet" href="game.css?v=2">
+</head>
+<body>
+  <main id="app" class="app" data-scene="sunny">
+    <div id="stageBox" class="stage-box">
+      <canvas id="gameCanvas" width="1280" height="800" aria-label="潮汐小溪海滩沙盘：在沙滩上划出水道，点扇贝水闸放水送小鱼入海"></canvas>
+
+      <!-- Top HUD -->
+      <header class="hud" aria-label="关卡状态与操作">
+        <div class="hud-left">
+          <button id="levelBadgeBtn" class="level-pill" type="button" aria-label="打开关卡列表">
+            <span id="levelNum" class="level-num">第 1 关</span>
+            <h1 id="levelTitle" class="level-name">第一道潮沟</h1>
+          </button>
+          <div id="hudStars" class="hud-stars" aria-label="收集的海贝星章">
+            <img src="assets/badge-shell-off.png" alt="" draggable="false">
+            <img src="assets/badge-shell-off.png" alt="" draggable="false">
+            <img src="assets/badge-shell-off.png" alt="" draggable="false">
+          </div>
+        </div>
+
+        <p id="hintBanner" class="hint-banner" aria-live="polite"></p>
+
+        <div class="hud-right">
+          <button id="releaseBtn" class="wood-btn release-btn" type="button" aria-label="打开水闸放水" title="打开扇贝水闸放水">
+            <img class="wood-bg" src="assets/btn-wood.png" alt="" draggable="false">
+            <svg class="wood-ico" viewBox="0 0 32 32" aria-hidden="true">
+              <path d="M16 5C16 5 8.5 14.2 8.5 19.5a7.5 7.5 0 0 0 15 0C23.5 14.2 16 5 16 5Z" fill="#1ea7b8" stroke="#5b3d28" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M12.5 20.5c.4 2.1 2 3.3 4 3.4" fill="none" stroke="#fff9eb" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <span class="btn-tag">放水</span>
+          </button>
+
+          <button id="retryBtn" class="wood-btn" type="button" aria-label="重铺沙滩再试一次" title="重铺沙滩">
+            <img class="wood-bg" src="assets/btn-wood.png" alt="" draggable="false">
+            <svg class="wood-ico" viewBox="0 0 32 32" aria-hidden="true">
+              <path d="M9 11V6m0 5h5M9.5 11A8.5 8.5 0 1 1 8 18" fill="none" stroke="#c85a3b" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+
+          <button id="pauseBtn" class="wood-btn" type="button" aria-label="暂停与选关" title="暂停与选关">
+            <img class="wood-bg" src="assets/btn-wood.png" alt="" draggable="false">
+            <svg class="wood-ico" viewBox="0 0 32 32" aria-hidden="true">
+              <rect x="10.5" y="9" width="4" height="14" rx="2" fill="#1b8394" stroke="#5b3d28" stroke-width="1.6"/>
+              <rect x="17.5" y="9" width="4" height="14" rx="2" fill="#1b8394" stroke="#5b3d28" stroke-width="1.6"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Win Celebration Overlay -->
+      <section id="winOverlay" class="overlay win-overlay" hidden aria-modal="true" role="dialog" aria-labelledby="winHeading">
+        <div class="card win-card">
+          <p id="winSub" class="card-kicker">小鱼冲进大海啦！</p>
+          <h2 id="winHeading">回家成功！</h2>
+          <div id="winShells" class="win-shells" aria-label="本关星章">
+            <img src="assets/badge-shell-on.png" alt="" draggable="false">
+            <img src="assets/badge-shell-on.png" alt="" draggable="false">
+            <img src="assets/badge-shell-on.png" alt="" draggable="false">
+          </div>
+          <div class="win-actions">
+            <button id="winReplayBtn" class="pill-btn ghost" type="button">再挖一次</button>
+            <button id="winNextBtn" class="pill-btn primary" type="button">下一关 ➜</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause & 30-Level Select Overlay -->
+      <section id="menuOverlay" class="overlay menu-overlay" hidden aria-modal="true" role="dialog" aria-labelledby="menuTitle">
+        <div class="card menu-card">
+          <header class="menu-header">
+            <div>
+              <p id="menuProgress" class="card-kicker">晴日金沙滩 · 已收集 0 / 90 枚海贝</p>
+              <h2 id="menuTitle">潮汐小溪 · 选关沙盘</h2>
+            </div>
+            <button id="resumeBtn" class="pill-btn primary" type="button">继续玩 ▶</button>
+          </header>
+
+          <p id="menuHint" class="menu-hint"></p>
+
+          <div class="menu-toolbar">
+            <button id="soundToggleBtn" class="pill-btn ghost" type="button" aria-pressed="true">声音：开 🔊</button>
+            <button id="menuRestartBtn" class="pill-btn ghost" type="button">重铺本关沙滩</button>
+          </div>
+
+          <div id="chapterList" class="chapter-list" aria-label="全部 30 关"></div>
+        </div>
+      </section>
+
+      <p id="srStatus" class="sr-only" role="status" aria-live="polite"></p>
+    </div>
+  </main>
+
+  <script src="physics.js?v=2"></script>
+  <script src="levels.js?v=2"></script>
+  <script src="sound.js?v=2"></script>
+  <script src="game.js?v=2"></script>
+</body>
+</html>
