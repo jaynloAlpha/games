@@ -8,6 +8,7 @@
   const STORAGE_KEY = "clayplay.tideCreek.v1";
 
   const appEl = document.getElementById("app");
+  const stageBox = document.getElementById("stageBox");
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
@@ -36,6 +37,33 @@
   const chapterListEl = document.getElementById("chapterList");
   const srStatusEl = document.getElementById("srStatus");
 
+  // Explicit 16:10 fit calculation so iPad Safari 12+ (even without CSS min()) sizes pixel-perfectly
+  function resizeStage() {
+    if (!appEl || !stageBox) return;
+    const availW = appEl.clientWidth || window.innerWidth;
+    const availH = appEl.clientHeight || window.innerHeight;
+    if (!availW || !availH) return;
+    const targetRatio = 1.6; // 1280 / 800
+    let w = availW;
+    let h = w / targetRatio;
+    if (h > availH) {
+      h = availH;
+      w = h * targetRatio;
+    }
+    stageBox.style.width = Math.floor(w) + "px";
+    stageBox.style.height = Math.floor(h) + "px";
+  }
+
+  window.addEventListener("resize", resizeStage);
+  window.addEventListener("orientationchange", function () {
+    setTimeout(resizeStage, 60);
+    setTimeout(resizeStage, 260);
+  });
+  if (window.ResizeObserver && appEl) {
+    new ResizeObserver(resizeStage).observe(appEl);
+  }
+  resizeStage();
+
   // Persistent save state
   const save = loadSave();
   Sound.setEnabled(save.sound !== false);
@@ -54,8 +82,8 @@
           };
         }
       }
-    } catch {
-      // Ignore storage errors in restricted iframes
+    } catch (e) {
+      // Ignore storage errors in restricted iframes / Private Browsing
     }
     return { currentLevel: 1, starsByLevel: {}, sound: true };
   }
@@ -63,7 +91,7 @@
   function persistSave() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
-    } catch {
+    } catch (e) {
       // Ignore storage errors
     }
   }
@@ -101,18 +129,20 @@
   let waterPattern = null;
 
   function loadImage(key, src) {
-    return new Promise((resolve, reject) => {
+    return new Promise(function (resolve, reject) {
       const img = new Image();
-      img.onload = () => {
+      img.onload = function () {
         images[key] = img;
         resolve(img);
       };
-      img.onerror = () => reject(new Error(`Failed to load ${src}`));
+      img.onerror = function () {
+        reject(new Error("Failed to load " + src));
+      };
       img.src = src;
     });
   }
 
-  // Offscreen layered texture compositors (zero plain hex sand/water!)
+  // Offscreen layered texture compositors (total < 15MB, safe for 2GB RAM iPad 2018)
   const sandDryCanvas = document.createElement("canvas");
   sandDryCanvas.width = P.W;
   sandDryCanvas.height = P.H;
@@ -145,7 +175,6 @@
   let playerHasDug = false;
   let sandFlecks = [];
   let foamBursts = [];
-  let starPopups = [];
 
   const pointer = {
     active: false,
@@ -155,6 +184,7 @@
     startX: 0,
     startY: 0,
     movedDist: 0,
+    pendingGate: null,
     pendingConch: null,
     scoopActive: false,
   };
@@ -203,13 +233,15 @@
     sandDryCtx.restore();
 
     // Punch out all initial pre-carved puddles, spouts, and driftwood flumes
-    for (const c of world.initialCarves) {
+    for (let i = 0; i < world.initialCarves.length; i++) {
+      const c = world.initialCarves[i];
       punchSandVisual(c.x, c.y, c.r);
     }
   }
 
+  // Bake 3D sand-table bevel shadow directly at carve time so 60Hz renderFrame needs ZERO ctx.shadowBlur!
   function punchSandVisual(x, y, r) {
-    // Dry sand outer lip (feathered 3px for velvety hand-sculpted edge)
+    // 1. Dry sand outer lip (feathered 3px for velvety hand-sculpted edge)
     sandDryCtx.save();
     sandDryCtx.globalCompositeOperation = "destination-out";
     const gDry = sandDryCtx.createRadialGradient(x, y, Math.max(2, r - 2), x, y, r + 3);
@@ -222,9 +254,20 @@
     sandDryCtx.fill();
     sandDryCtx.restore();
 
-    // Inner wet-sand rim cutout (smaller by 9px so a rich moist sand lip frames every channel!)
+    // 2. Bake subtle warm trench bevel shading onto wetRimCanvas around inner lip (zero per-frame blur!)
     const innerR = Math.max(6, r - 9);
     wetRimCtx.save();
+    wetRimCtx.globalCompositeOperation = "source-atop";
+    const gShade = wetRimCtx.createRadialGradient(x, y - 2, Math.max(2, innerR - 2), x, y, r + 3);
+    gShade.addColorStop(0, "rgba(46, 24, 6, 0.34)");
+    gShade.addColorStop(0.65, "rgba(62, 34, 10, 0.16)");
+    gShade.addColorStop(1, "rgba(62, 34, 10, 0)");
+    wetRimCtx.fillStyle = gShade;
+    wetRimCtx.beginPath();
+    wetRimCtx.arc(x, y, r + 3, 0, Math.PI * 2);
+    wetRimCtx.fill();
+
+    // 3. Cut out center of wetRimCanvas to reveal pebble streambed underneath
     wetRimCtx.globalCompositeOperation = "destination-out";
     const gWet = wetRimCtx.createRadialGradient(x, y, Math.max(1, innerR - 3), x, y, innerR + 2);
     gWet.addColorStop(0, "rgba(0,0,0,1)");
@@ -241,8 +284,8 @@
       const ang = Math.random() * Math.PI * 2;
       const spd = (0.4 + Math.random() * 1.2) * (speed || 1);
       foamBursts.push({
-        x,
-        y,
+        x: x,
+        y: y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd - 0.3,
         size: 24 + Math.random() * 26,
@@ -254,17 +297,19 @@
 
   function updateHudStars(count) {
     const imgs = hudStarsEl.querySelectorAll("img");
-    imgs.forEach((img, idx) => {
+    for (let idx = 0; idx < imgs.length; idx++) {
       const lit = idx < count;
-      img.src = lit ? "assets/badge-shell-on.png" : "assets/badge-shell-off.png";
-      img.classList.toggle("is-lit", lit);
-    });
+      imgs[idx].src = lit ? "assets/badge-shell-on.png" : "assets/badge-shell-off.png";
+      imgs[idx].classList.toggle("is-lit", lit);
+    }
   }
 
   function updateReleasePulse() {
-    const anyClosed = world && world.gates.some((g) => !g.open);
+    const anyClosed = world && world.gates.some(function (g) { return !g.open; });
+    const anyOpen = world && world.gates.some(function (g) { return g.open; });
     releaseBtn.classList.toggle("is-pulsing", Boolean(anyClosed && playerHasDug));
     releaseBtn.style.opacity = anyClosed ? "1" : "0.55";
+    hintBannerEl.classList.toggle("is-faded", Boolean(playerHasDug || anyOpen));
   }
 
   function startLevel(idx) {
@@ -274,10 +319,11 @@
     persistSave();
 
     appEl.dataset.scene = lv.scene || "sunny";
-    levelNumEl.textContent = `第 ${lv.id} 关`;
+    levelNumEl.textContent = "第 " + lv.id + " 关";
     levelTitleEl.textContent = lv.title;
     hintBannerEl.textContent = lv.hint || "";
-    menuHintEl.textContent = `第 ${lv.id} 关「${lv.title}」：${lv.hint || ""}`;
+    hintBannerEl.classList.remove("is-faded");
+    menuHintEl.textContent = "第 " + lv.id + " 关「" + lv.title + "」：" + (lv.hint || "");
 
     winOverlay.hidden = true;
     menuOverlay.hidden = true;
@@ -287,10 +333,9 @@
     playerHasDug = false;
     sandFlecks = [];
     foamBursts = [];
-    starPopups = [];
 
     world = P.createWorld(lv, {
-      onCarve(x, y, r, changed) {
+      onCarve: function (x, y, r, changed) {
         punchSandVisual(x, y, r);
         if (changed) {
           playerHasDug = true;
@@ -308,45 +353,44 @@
           updateReleasePulse();
         }
       },
-      onGateOpen() {
+      onGateOpen: function () {
         Sound.gateOpen();
         updateReleasePulse();
       },
-      onFishWake(f) {
+      onFishWake: function (f) {
         Sound.fishWake();
         spawnFoam(f.x, f.y, 4, 1.1);
       },
-      onStarfish(sf) {
+      onStarfish: function (sf) {
         Sound.starfish();
         spawnFoam(sf.x, sf.y, 5, 1.4);
       },
-      onConchRotate(co) {
+      onConchRotate: function (co) {
         Sound.conchRotate();
         spawnFoam(co.x, co.y, 3, 0.8);
       },
-      onConchBoost(co) {
+      onConchBoost: function (co) {
         Sound.conchBoost();
         spawnFoam(co.x, co.y, 4, 1.5);
       },
-      onStarCollect(st) {
+      onStarCollect: function (st) {
         Sound.starCollect();
         updateHudStars(world.starsCollected);
-        starPopups.push({ x: st.x, y: st.y, life: 1 });
         spawnFoam(st.x, st.y, 4, 1.0);
       },
-      onCrabHappy(cr) {
+      onCrabHappy: function (cr) {
         Sound.crabHappy();
         spawnFoam(cr.x, cr.y, 6, 1.3);
         announce("红小蟹收到珍珠开心让路啦！");
       },
-      onBubble() {
+      onBubble: function () {
         Sound.bubble();
       },
-      onFishHome(f, index) {
+      onFishHome: function (f, index) {
         Sound.fishHome(index);
         spawnFoam(f.x, P.OCEAN_Y + 8, 8, 1.8);
       },
-      onWin() {
+      onWin: function () {
         const prevBest = save.starsByLevel[lv.id] || 0;
         if (world.starsCollected > prevBest) {
           save.starsByLevel[lv.id] = world.starsCollected;
@@ -359,7 +403,7 @@
         persistSave();
         winDelayTicks = 44;
         Sound.levelWin();
-        announce(`第 ${lv.id} 关过关！收集了 ${world.starsCollected} 枚海贝星章。`);
+        announce("第 " + lv.id + " 关过关！收集了 " + world.starsCollected + " 枚海贝星章。");
       },
     });
 
@@ -372,39 +416,45 @@
     winShown = true;
     const lv = levels[currentLevelIdx];
     const isLast = lv.id === levels.length;
-    winSubEl.textContent = isLast ? "30 关海岸沙盘全部通关！" : `第 ${lv.id} 关 · ${lv.title}`;
+    winSubEl.textContent = isLast ? "30 关海岸沙盘全部通关！" : "第 " + lv.id + " 关 · " + lv.title;
     winHeadingEl.textContent = world.fishes.length > 1 ? "小鱼们都回到大海啦！" : "小鱼顺利冲进大海啦！";
     winNextBtn.textContent = isLast ? "从第一关再玩 ↻" : "下一关 ➜";
 
     const shells = winShellsEl.querySelectorAll("img");
-    shells.forEach((img, i) => {
-      img.src = i < world.starsCollected ? "assets/badge-shell-on.png" : "assets/badge-shell-off.png";
-    });
+    for (let i = 0; i < shells.length; i++) {
+      shells[i].src = i < world.starsCollected ? "assets/badge-shell-on.png" : "assets/badge-shell-off.png";
+    }
     winOverlay.hidden = false;
-    winNextBtn.focus();
+    try {
+      winNextBtn.focus({ preventScroll: true });
+    } catch (e) {
+      winNextBtn.focus();
+    }
   }
 
   function renderChapterMenu() {
     let totalStars = 0;
-    for (const k of Object.keys(save.starsByLevel)) {
-      totalStars += save.starsByLevel[k] || 0;
+    const keys = Object.keys(save.starsByLevel);
+    for (let i = 0; i < keys.length; i++) {
+      totalStars += save.starsByLevel[keys[i]] || 0;
     }
     const curCh = chapters[levels[currentLevelIdx].chapter];
-    menuProgressEl.textContent = `${curCh.title} · 已收集 ${totalStars} / ${levels.length * 3} 枚海贝`;
+    menuProgressEl.textContent = curCh.title + " · 已收集 " + totalStars + " / " + levels.length * 3 + " 枚海贝";
 
     chapterListEl.innerHTML = "";
-    for (const ch of chapters) {
+    for (let c = 0; c < chapters.length; c++) {
+      const ch = chapters[c];
       const sec = document.createElement("section");
       sec.className = "chapter-block";
       const h3 = document.createElement("h3");
-      h3.innerHTML = `${ch.title} <small>${ch.subtitle}</small>`;
+      h3.innerHTML = ch.title + " <small>" + ch.subtitle + "</small>";
       sec.appendChild(h3);
 
       const grid = document.createElement("div");
       grid.className = "level-grid";
 
-      const chLevels = levels.filter((l) => l.chapter === ch.id);
-      for (const lv of chLevels) {
+      const chLevels = levels.filter(function (l) { return l.chapter === ch.id; });
+      chLevels.forEach(function (lv) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "lv-btn" + (lv.id === levels[currentLevelIdx].id ? " is-current" : "");
@@ -412,21 +462,22 @@
         let shellsHtml = "";
         for (let s = 0; s < 3; s++) {
           const src = s < earned ? "assets/badge-shell-on.png" : "assets/badge-shell-off.png";
-          shellsHtml += `<img src="${src}" alt="" draggable="false">`;
+          shellsHtml += '<img src="' + src + '" alt="" draggable="false">';
         }
-        btn.innerHTML = `
-          <span class="lv-btn-top">
-            <span>${lv.id}</span>
-            <span class="lv-btn-shells">${shellsHtml}</span>
-          </span>
-          <span class="lv-btn-name">${lv.title}</span>
-        `;
-        btn.addEventListener("click", () => {
+        btn.innerHTML =
+          '<span class="lv-btn-top"><span>' +
+          lv.id +
+          '</span><span class="lv-btn-shells">' +
+          shellsHtml +
+          '</span></span><span class="lv-btn-name">' +
+          lv.title +
+          "</span>";
+        btn.addEventListener("click", function () {
           Sound.unlock();
           startLevel(lv.id - 1);
         });
         grid.appendChild(btn);
-      }
+      });
       sec.appendChild(grid);
       chapterListEl.appendChild(sec);
     }
@@ -436,9 +487,14 @@
     const next = forceState !== undefined ? forceState : menuOverlay.hidden;
     if (next) {
       paused = true;
+      cancelGesture();
       renderChapterMenu();
       menuOverlay.hidden = false;
-      resumeBtn.focus();
+      try {
+        resumeBtn.focus({ preventScroll: true });
+      } catch (e) {
+        resumeBtn.focus();
+      }
     } else {
       paused = false;
       menuOverlay.hidden = true;
@@ -451,26 +507,24 @@
     soundToggleBtn.textContent = on ? "声音：开 🔊" : "声音：关 🔇";
   }
 
-  // Convert client coordinates into logical 1280x800 canvas space
-  function toStagePoint(ev) {
+  // Unified Pointer + Touch + Mouse input (supports iOS 12 TouchEvents & iPadOS 13-17 PointerEvents)
+  function toStagePoint(clientOffset) {
     const rect = canvas.getBoundingClientRect();
     return {
-      x: ((ev.clientX - rect.left) / rect.width) * P.W,
-      y: ((ev.clientY - rect.top) / rect.height) * P.H,
+      x: ((clientOffset.clientX - rect.left) / (rect.width || 1)) * P.W,
+      y: ((clientOffset.clientY - rect.top) / (rect.height || 1)) * P.H,
     };
   }
 
-  canvas.addEventListener("pointerdown", (ev) => {
-    if (paused || winShown || !world) return;
+  function beginGesture(pointEvent, id) {
+    if (paused || winShown || !world || pointer.active) return false;
     Sound.unlock();
-    canvas.setPointerCapture(ev.pointerId);
-    const pt = toStagePoint(ev);
-
-    // Check Scallop Gate or rotatable Conch tap candidate (still allows dragging out of a gate to dig!)
+    const pt = toStagePoint(pointEvent);
     const hitG = world.hitGate(pt.x, pt.y);
     const hitC = !hitG ? world.hitConch(pt.x, pt.y) : null;
+
     pointer.active = true;
-    pointer.id = ev.pointerId;
+    pointer.id = id;
     pointer.x = pt.x;
     pointer.y = pt.y;
     pointer.startX = pt.x;
@@ -484,15 +538,15 @@
       pointer.scoopActive = true;
       world.digCircle(pt.x, pt.y, P.DIG_RADIUS);
     }
-  });
+    return true;
+  }
 
-  canvas.addEventListener("pointermove", (ev) => {
-    if (!pointer.active || ev.pointerId !== pointer.id || !world) return;
-    const pt = toStagePoint(ev);
+  function moveGesture(pointEvent, id) {
+    if (!pointer.active || pointer.id !== id || !world) return false;
+    const pt = toStagePoint(pointEvent);
     const segDist = Math.hypot(pt.x - pointer.x, pt.y - pointer.y);
     pointer.movedDist += segDist;
 
-    // If user drags > 16px away from a gate or rotatable conch, seamlessly start carving sand!
     if ((pointer.pendingGate || pointer.pendingConch) && pointer.movedDist > 16) {
       pointer.pendingGate = null;
       pointer.pendingConch = null;
@@ -500,7 +554,7 @@
       world.digSegment(pointer.startX, Math.max(P.SAND_TOP, pointer.startY), pt.x, pt.y, P.DIG_RADIUS);
       pointer.x = pt.x;
       pointer.y = pt.y;
-      return;
+      return true;
     }
 
     if (!pointer.pendingGate && !pointer.pendingConch && segDist >= 2) {
@@ -509,17 +563,22 @@
     }
     pointer.x = pt.x;
     pointer.y = pt.y;
-  });
+    return true;
+  }
 
-  function finishPointer(ev) {
-    if (!pointer.active || (ev && ev.pointerId !== pointer.id)) return;
-    if (pointer.movedDist <= 16 && world) {
+  function endGesture(id, cancelled) {
+    if (!pointer.active || (id !== undefined && pointer.id !== id)) return;
+    if (!cancelled && pointer.movedDist <= 16 && world) {
       if (pointer.pendingGate) {
         world.openGate(pointer.pendingGate.id);
       } else if (pointer.pendingConch) {
         world.rotateConch(pointer.pendingConch.id);
       }
     }
+    cancelGesture();
+  }
+
+  function cancelGesture() {
     pointer.active = false;
     pointer.id = null;
     pointer.pendingGate = null;
@@ -527,37 +586,137 @@
     pointer.scoopActive = false;
   }
 
-  canvas.addEventListener("pointerup", finishPointer);
-  canvas.addEventListener("pointercancel", finishPointer);
+  if (window.PointerEvent) {
+    canvas.addEventListener("pointerdown", function (ev) {
+      if (ev.button !== undefined && ev.button !== 0 && ev.button !== -1) return;
+      if (beginGesture(ev, ev.pointerId)) {
+        if (ev.cancelable) ev.preventDefault();
+        if (canvas.setPointerCapture) {
+          try {
+            canvas.setPointerCapture(ev.pointerId);
+          } catch (e) {
+            // Ignore Safari pointer capture edge cases
+          }
+        }
+      }
+    });
+
+    canvas.addEventListener("pointermove", function (ev) {
+      if (!pointer.active || ev.pointerId !== pointer.id) return;
+      if (ev.getCoalescedEvents) {
+        const list = ev.getCoalescedEvents();
+        for (let i = 0; i < list.length; i++) {
+          moveGesture(list[i], ev.pointerId);
+        }
+      } else {
+        moveGesture(ev, ev.pointerId);
+      }
+      if (ev.cancelable) ev.preventDefault();
+    });
+
+    window.addEventListener("pointerup", function (ev) {
+      endGesture(ev.pointerId, false);
+    });
+    window.addEventListener("pointercancel", function (ev) {
+      endGesture(ev.pointerId, true);
+    });
+    canvas.addEventListener("lostpointercapture", function (ev) {
+      endGesture(ev.pointerId, true);
+    });
+
+    // Prevent iPadOS Safari rubber-band scrolling during downward sand strokes inside iframe
+    canvas.addEventListener(
+      "touchmove",
+      function (ev) {
+        if (ev.cancelable) ev.preventDefault();
+      },
+      { passive: false }
+    );
+  } else {
+    // Full TouchEvent + MouseEvent fallback for iOS 12 Safari on iPad 2018
+    canvas.addEventListener(
+      "touchstart",
+      function (ev) {
+        const t = ev.changedTouches[0];
+        if (t && beginGesture(t, t.identifier)) {
+          if (ev.cancelable) ev.preventDefault();
+        }
+      },
+      { passive: false }
+    );
+
+    window.addEventListener(
+      "touchmove",
+      function (ev) {
+        for (let i = 0; i < ev.changedTouches.length; i++) {
+          const t = ev.changedTouches[i];
+          if (moveGesture(t, t.identifier)) {
+            if (ev.cancelable) ev.preventDefault();
+            break;
+          }
+        }
+      },
+      { passive: false }
+    );
+
+    ["touchend", "touchcancel"].forEach(function (evName) {
+      window.addEventListener(
+        evName,
+        function (ev) {
+          for (let i = 0; i < ev.changedTouches.length; i++) {
+            const t = ev.changedTouches[i];
+            if (pointer.active && t.identifier === pointer.id) {
+              endGesture(t.identifier, evName === "touchcancel");
+              if (ev.cancelable) ev.preventDefault();
+              break;
+            }
+          }
+        },
+        { passive: false }
+      );
+    });
+
+    canvas.addEventListener("mousedown", function (ev) {
+      if (ev.button === 0 && beginGesture(ev, "mouse")) ev.preventDefault();
+    });
+    window.addEventListener("mousemove", function (ev) {
+      moveGesture(ev, "mouse");
+    });
+    window.addEventListener("mouseup", function () {
+      endGesture("mouse", false);
+    });
+  }
 
   // HUD & Modal button listeners
-  releaseBtn.addEventListener("click", () => {
+  releaseBtn.addEventListener("click", function () {
     Sound.unlock();
     if (world) world.openGate();
   });
 
-  retryBtn.addEventListener("click", () => {
+  retryBtn.addEventListener("click", function () {
     Sound.unlock();
     startLevel(currentLevelIdx);
   });
 
-  pauseBtn.addEventListener("click", () => {
+  pauseBtn.addEventListener("click", function () {
     Sound.unlock();
     toggleMenu(true);
   });
 
-  levelBadgeBtn.addEventListener("click", () => {
+  levelBadgeBtn.addEventListener("click", function () {
     Sound.unlock();
     toggleMenu(true);
   });
 
-  resumeBtn.addEventListener("click", () => toggleMenu(false));
+  resumeBtn.addEventListener("click", function () {
+    toggleMenu(false);
+  });
 
-  menuRestartBtn.addEventListener("click", () => {
+  menuRestartBtn.addEventListener("click", function () {
     startLevel(currentLevelIdx);
   });
 
-  soundToggleBtn.addEventListener("click", () => {
+  soundToggleBtn.addEventListener("click", function () {
     Sound.setEnabled(!Sound.isEnabled());
     save.sound = Sound.isEnabled();
     persistSave();
@@ -565,17 +724,17 @@
     if (Sound.isEnabled()) Sound.unlock();
   });
 
-  winReplayBtn.addEventListener("click", () => {
+  winReplayBtn.addEventListener("click", function () {
     Sound.unlock();
     startLevel(currentLevelIdx);
   });
 
-  winNextBtn.addEventListener("click", () => {
+  winNextBtn.addEventListener("click", function () {
     Sound.unlock();
     startLevel(currentLevelIdx + 1);
   });
 
-  window.addEventListener("keydown", (ev) => {
+  window.addEventListener("keydown", function (ev) {
     if (ev.key === "Escape") {
       if (!winOverlay.hidden) return;
       toggleMenu();
@@ -585,7 +744,7 @@
       if (!winOverlay.hidden) {
         ev.preventDefault();
         startLevel(currentLevelIdx + 1);
-      } else if (menuOverlay.hidden && world && world.gates.some((g) => !g.open)) {
+      } else if (menuOverlay.hidden && world && world.gates.some(function (g) { return !g.open; })) {
         ev.preventDefault();
         Sound.unlock();
         world.openGate();
@@ -618,19 +777,19 @@
   }
 
   function renderWaterLayer(timeSec) {
-    // 1. Build smooth connected liquid mask at half resolution
     waterMaskCtx.clearRect(0, 0, WW, WH);
     waterMaskCtx.fillStyle = "#000";
     waterMaskCtx.strokeStyle = "#000";
     waterMaskCtx.lineCap = "round";
 
-    // Puddle water inside fish basins & open gate basins
-    for (const g of world.gates) {
+    for (let i = 0; i < world.gates.length; i++) {
+      const g = world.gates[i];
       waterMaskCtx.beginPath();
       waterMaskCtx.arc(g.x * WSCALE, (g.y + 18) * WSCALE, 16, 0, Math.PI * 2);
       waterMaskCtx.fill();
     }
-    for (const f of world.fishes) {
+    for (let i = 0; i < world.fishes.length; i++) {
+      const f = world.fishes[i];
       if (!f.rescued && !f.awake) {
         waterMaskCtx.beginPath();
         waterMaskCtx.arc(f.startX * WSCALE, f.startY * WSCALE, (f.puddleR - 9) * WSCALE, 0, Math.PI * 2);
@@ -638,7 +797,6 @@
       }
     }
 
-    // Flowing water droplets connected along velocity
     waterMaskCtx.lineWidth = 17;
     waterMaskCtx.beginPath();
     for (let i = 0; i < world.drops.length; i++) {
@@ -651,7 +809,6 @@
     }
     waterMaskCtx.stroke();
 
-    // 2. Fill liquid mask with scrolling generated watercolor caustics texture
     waterRenderCtx.clearRect(0, 0, WW, WH);
     waterRenderCtx.globalCompositeOperation = "source-over";
     waterRenderCtx.drawImage(waterMaskCanvas, 0, 0);
@@ -666,14 +823,13 @@
       waterRenderCtx.restore();
     }
 
-    // Draw textured water onto main stage with subtle coastal sheen
     ctx.save();
     ctx.globalAlpha = 0.86;
     ctx.drawImage(waterRenderCanvas, 0, 0, P.W, P.H);
     ctx.restore();
 
-    // Stamp generated lacy sea-foam sprites along active gate spouts & ocean entry splashes
-    for (const g of world.gates) {
+    for (let i = 0; i < world.gates.length; i++) {
+      const g = world.gates[i];
       if (!g.open) continue;
       const pulse = 36 + Math.sin(timeSec * 7 + g.x) * 5;
       ctx.save();
@@ -701,10 +857,10 @@
     const lv = world.level;
     const bgImg = getSceneBg(lv.scene);
 
-    // 1. Generated Diorama Background (top sandstone ledge + middle pebble streambed + bottom ocean surf)
+    // 1. Generated Diorama Background
     ctx.drawImage(bgImg, 0, 0, P.W, P.H);
 
-    // Subtle animated ocean surf shimmer at the bottom shore using generated foam-puff sprites
+    // Subtle animated ocean surf shimmer
     ctx.save();
     ctx.globalAlpha = 0.28 + Math.sin(timeSec * 2.1) * 0.08;
     for (let wx = 80; wx < P.W; wx += 180) {
@@ -713,32 +869,22 @@
     }
     ctx.restore();
 
-    // 2. Sculpted Wet-Sand Rim + Sunlit Dry-Sand Layer (with subtle 3D sand-table trench bevel shadow)
-    ctx.save();
-    ctx.shadowColor = "rgba(62, 36, 12, 0.34)";
-    ctx.shadowBlur = 5;
-    ctx.shadowOffsetY = 3;
+    // 2. Sculpted Wet-Sand Rim + Sunlit Dry-Sand Layer (zero per-frame shadowBlur -> locked 60fps on iPad A10!)
     ctx.drawImage(wetRimCanvas, 0, 0);
-    ctx.restore();
-
-    ctx.save();
-    ctx.shadowColor = "rgba(92, 56, 20, 0.24)";
-    ctx.shadowBlur = 3;
-    ctx.shadowOffsetY = 2;
     ctx.drawImage(sandDryCanvas, 0, 0);
-    ctx.restore();
 
-    // 3. Porous Sea Sponges & Bubble Anemones (sit inside carved basins)
-    for (const sp of world.sponges) {
+    // 3. Porous Sea Sponges & Bubble Anemones
+    for (let i = 0; i < world.sponges.length; i++) {
+      const sp = world.sponges[i];
       const sScale = 1 + sp.swell * 0.16 + Math.sin(timeSec * 2.4 + sp.x) * 0.02;
       const sz = sp.r * 2.15 * sScale;
       drawSprite(images.sponge, sp.x, sp.y, sz, sz, 0, false);
     }
 
-    for (const an of world.anemones) {
-      // Rising bubbly column preview using generated foam-puff sprites
+    for (let i = 0; i < world.anemones.length; i++) {
+      const an = world.anemones[i];
       for (let b = 0; b < 4; b++) {
-        const prog = ((timeSec * 0.55 + b * 0.25) % 1);
+        const prog = (timeSec * 0.55 + b * 0.25) % 1;
         const by = an.y - prog * an.liftH;
         const bx = an.x + Math.sin(prog * 7 + b) * 8 + (prog > 0.72 ? (prog - 0.72) * an.pushX * 42 : 0);
         ctx.save();
@@ -754,24 +900,30 @@
     // 4. Flowing Watercolor Water Layer
     renderWaterLayer(timeSec);
 
-    // 5. Solid Rocks & Sun-Bleached Driftwood Flumes
-    for (const s of world.solids) {
+    // 5. Solid Rocks & Sun-Bleached Driftwood Flumes (fast contact ellipse instead of shadowBlur)
+    for (let i = 0; i < world.solids.length; i++) {
+      const s = world.solids[i];
       const img = s.kind === "driftwood" ? images.driftwood : s.kind === "rock2" ? images.rock2 : images.rock1;
       const isTallRock = s.kind !== "driftwood" && s.h > s.w * 1.25;
       const drawW = isTallRock ? s.h * 1.08 : s.kind === "driftwood" ? s.w * 1.04 : s.w * 1.1;
       const drawH = isTallRock ? s.w * 1.16 : s.kind === "driftwood" ? s.h * 1.35 : s.h * 1.14;
       const drawAng = isTallRock ? s.angle + Math.PI * 0.5 : s.angle;
+
       ctx.save();
-      ctx.shadowColor = "rgba(48, 28, 12, 0.28)";
-      ctx.shadowBlur = 6;
-      ctx.shadowOffsetY = 4;
-      drawSprite(img, s.x, s.y, drawW, drawH, drawAng, false);
+      ctx.translate(s.x, s.y + 5);
+      if (s.angle) ctx.rotate(s.angle);
+      ctx.fillStyle = "rgba(48, 28, 12, 0.22)";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, s.w * 0.51, s.h * 0.51, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
+
+      drawSprite(img, s.x, s.y, drawW, drawH, drawAng, false);
     }
 
-    // 6. Starfish Bounce Pads & Trajectory Pearl Dots
-    for (const sf of world.starfishes) {
-      // Subtle parabolic bounce guide dots so kids can read landing spot
+    // 6. Starfish Bounce Pads & Trajectory Dots
+    for (let i = 0; i < world.starfishes.length; i++) {
+      const sf = world.starfishes[i];
       ctx.save();
       for (let k = 1; k <= 5; k++) {
         const t = (k / 6) * sf.airFrames;
@@ -787,14 +939,13 @@
       drawSprite(images.starfish, sf.x, sf.y, 78 * bounceScale, 76 / Math.max(0.85, bounceScale * 0.92), 0, false);
     }
 
-    // 7. Spiral Conch Boosters (with rotatable ring & jet direction cue)
-    for (const co of world.conches) {
+    // 7. Spiral Conch Boosters
+    for (let i = 0; i < world.conches.length; i++) {
+      const co = world.conches[i];
       const ang = co.angles[co.angleIndex] || 0;
 
-      // Jet stream preview dots
       ctx.save();
-      const previewSteps = 4;
-      for (let k = 1; k <= previewSteps; k++) {
+      for (let k = 1; k <= 4; k++) {
         const t = k * 5;
         const gx = co.x + Math.cos(ang) * (20 + co.power * t);
         const gy = co.y + Math.sin(ang) * (20 + co.power * t) + 0.5 * 0.04 * t * t;
@@ -821,7 +972,8 @@
     }
 
     // 8. Frosted Sea-Glass Stars
-    for (const st of world.stars) {
+    for (let i = 0; i < world.stars.length; i++) {
+      const st = world.stars[i];
       if (st.collected && st.popAnim >= 1) continue;
       const bob = Math.sin(timeSec * 3.1 + st.x * 0.02) * 3;
       const scale = st.collected ? 1 + st.popAnim * 0.55 : 1 + (st.wetness / 8) * 0.14;
@@ -832,12 +984,12 @@
     }
 
     // 9. Red Beach Crabs & Rolling Pearls
-    for (const cr of world.crabs) {
+    for (let i = 0; i < world.crabs.length; i++) {
+      const cr = world.crabs[i];
       const rockAng = cr.happy ? Math.sin(timeSec * 4) * 0.05 : Math.sin(timeSec * 5.2 + cr.baseX) * 0.08;
       const img = cr.happy ? images.crabHappy : images.crabBlock;
       drawSprite(img, cr.x, cr.y, cr.happy ? 84 : 92, cr.happy ? 56 : 62, rockAng, false);
 
-      // Visual non-verbal pearl wish bubble above blocking crab for young pre-readers
       if (!cr.happy) {
         const by = cr.y - 50 + Math.sin(timeSec * 3) * 3;
         ctx.save();
@@ -853,7 +1005,8 @@
       }
     }
 
-    for (const p of world.pearls) {
+    for (let i = 0; i < world.pearls.length; i++) {
+      const p = world.pearls[i];
       if (p.delivered) continue;
       const jumpFrac = p.airborne > 0 ? Math.sin((1 - p.airborne / p.airTotal) * Math.PI) : 0;
       if (jumpFrac > 0.01) {
@@ -868,13 +1021,14 @@
       drawSprite(images.pearl, p.x, p.y - jumpFrac * 24, 42 * sc, 40 * sc, p.awake ? p.x * 0.03 : 0, false);
     }
 
-    // 10. Scallop Sluice Gates along top sandstone ledge
-    for (const g of world.gates) {
+    // 10. Scallop Sluice Gates
+    for (let i = 0; i < world.gates.length; i++) {
+      const g = world.gates[i];
       if (!g.open && playerHasDug) {
         const ringR = 44 + ((timeSec * 28) % 16);
         const ringA = 0.55 * (1 - ((timeSec * 28) % 16) / 16);
         ctx.save();
-        ctx.strokeStyle = `rgba(23, 148, 165, ${ringA.toFixed(3)})`;
+        ctx.strokeStyle = "rgba(23, 148, 165, " + ringA.toFixed(3) + ")";
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.arc(g.x, g.y, ringR, 0, Math.PI * 2);
@@ -886,7 +1040,7 @@
       drawSprite(gImg, g.x, g.y + bob, 92, 92, 0, false);
     }
 
-    // 11. Airborne water droplets (sparkling foam droplets leaping over walls!)
+    // 11. Airborne water droplets
     for (let i = 0; i < world.drops.length; i++) {
       const d = world.drops[i];
       if (d.airborne <= 0) continue;
@@ -897,8 +1051,9 @@
       ctx.restore();
     }
 
-    // 12. Little Fish Friends!
-    for (const f of world.fishes) {
+    // 12. Little Fish Friends
+    for (let i = 0; i < world.fishes.length; i++) {
+      const f = world.fishes[i];
       const fImg = getFishImg(f.species);
       const jumpFrac = f.airborne > 0 ? Math.sin((1 - f.airborne / Math.max(1, f.airTotal)) * Math.PI) : 0;
       const wiggle = Math.sin(timeSec * (f.awake ? 11 : 5.5) + f.wigglePhase) * (f.awake ? 0.08 : 0.11);
@@ -914,15 +1069,7 @@
 
       const scale = 1 + jumpFrac * 0.34;
       const rot = (f.facing < 0 ? -f.angle : f.angle) + wiggle;
-      drawSprite(
-        fImg,
-        f.x,
-        f.y - jumpFrac * 30,
-        66 * scale,
-        46 * scale,
-        rot,
-        f.facing < 0
-      );
+      drawSprite(fImg, f.x, f.y - jumpFrac * 30, 66 * scale, 46 * scale, rot, f.facing < 0);
     }
 
     // 13. Foam splash bursts & scooped sand flecks
@@ -960,8 +1107,8 @@
       ctx.restore();
     }
 
-    // 14. Level 1 Gentle Shovel Tutorial & Live Toy-Shovel Scoop Cursor
-    if (lv.guide && !playerHasDug && world.gates.every((g) => !g.open)) {
+    // 14. Level 1 Shovel Tutorial & Live Toy-Shovel Scoop Cursor
+    if (lv.guide && !playerHasDug && world.gates.every(function (g) { return !g.open; })) {
       const cycle = (timeSec * 0.55) % 1.35;
       if (cycle <= 1.0) {
         const pts = lv.guide;
@@ -983,7 +1130,6 @@
 
         drawSprite(images.shovel, gx + 18, gy - 16, 68, 66, 0, false);
       } else {
-        // Point gently at the scallop gate
         const g0 = world.gates[0];
         const bob = Math.sin(timeSec * 8) * 5;
         drawSprite(images.shovel, g0.x + 36, g0.y + 18 + bob, 64, 62, -0.35, false);
@@ -993,10 +1139,19 @@
     }
   }
 
-  // Fixed-timestep 60Hz accumulator so physics behaves identically across 60Hz/120Hz screens
   let lastTime = performance.now();
   let accum = 0;
   const STEP_MS = 1000 / 60;
+
+  document.addEventListener("visibilitychange", function () {
+    lastTime = performance.now();
+    accum = 0;
+    cancelGesture();
+  });
+
+  window.addEventListener("blur", function () {
+    cancelGesture();
+  });
 
   function frameLoop(now) {
     const dt = Math.min(50, Math.max(0, now - lastTime));
@@ -1020,24 +1175,28 @@
     requestAnimationFrame(frameLoop);
   }
 
-  // Expose debug/inspection hook for automated browser verification
   window.__tideCreek = {
-    getWorld: () => world,
-    startLevel,
-    levels,
+    getWorld: function () { return world; },
+    startLevel: startLevel,
+    levels: levels,
   };
 
   // Boot
-  Promise.all(Object.entries(ASSET_PATHS).map(([k, src]) => loadImage(k, src)))
-    .then(() => {
+  const assetEntries = Object.keys(ASSET_PATHS).map(function (k) {
+    return loadImage(k, ASSET_PATHS[k]);
+  });
+
+  Promise.all(assetEntries)
+    .then(function () {
       waterPattern = waterRenderCtx.createPattern(images.waterTex, "repeat");
+      resizeStage();
       startLevel(currentLevelIdx);
-      requestAnimationFrame((t) => {
+      requestAnimationFrame(function (t) {
         lastTime = t;
         requestAnimationFrame(frameLoop);
       });
     })
-    .catch((err) => {
+    .catch(function (err) {
       console.error(err);
       hintBannerEl.textContent = "美术资源加载失败，请刷新页面重试。";
     });

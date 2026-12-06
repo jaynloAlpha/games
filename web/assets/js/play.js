@@ -43,25 +43,44 @@
     frame.src = `${gameUrl}?r=${Date.now()}`;
   }
 
-  if (fullscreenBtn) {
+  function getFullscreenElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+
+  const canFullscreen = Boolean(
+    stage && (stage.requestFullscreen || stage.webkitRequestFullscreen)
+  );
+
+  if (fullscreenBtn && !canFullscreen) {
+    fullscreenBtn.hidden = true;
+  } else if (fullscreenBtn) {
     fullscreenBtn.addEventListener("click", async () => {
-      if (!document.fullscreenElement) {
+      if (!getFullscreenElement()) {
         try {
-          await stage.requestFullscreen();
-        } catch {
+          if (stage.requestFullscreen) {
+            await stage.requestFullscreen();
+          } else if (stage.webkitRequestFullscreen) {
+            stage.webkitRequestFullscreen();
+          }
+        } catch (err) {
           toast("这个浏览器不支持全屏", "error");
         }
-      } else {
+      } else if (document.exitFullscreen) {
         await document.exitFullscreen();
+      } else if (document.webkitExitFullscreen) {
+        document.webkitExitFullscreen();
       }
     });
   }
 
-  document.addEventListener("fullscreenchange", () => {
-    const isFull = Boolean(document.fullscreenElement);
+  function syncFullscreenLabel() {
+    const isFull = Boolean(getFullscreenElement());
     const label = fullscreenBtn && fullscreenBtn.querySelector(".label");
     if (label) label.textContent = isFull ? "退出全屏" : "全屏";
-  });
+  }
+
+  document.addEventListener("fullscreenchange", syncFullscreenLabel);
+  document.addEventListener("webkitfullscreenchange", syncFullscreenLabel);
 
   if (restartBtn) restartBtn.addEventListener("click", restartGame);
 

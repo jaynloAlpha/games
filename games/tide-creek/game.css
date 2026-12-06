@@ -25,12 +25,24 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
   background: #ead5af;
   color: var(--ink);
   font-family: var(--font-sans);
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   touch-action: none;
+}
+
+img {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+button {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
 }
 
 [hidden] {
@@ -52,8 +64,9 @@ body {
 .app {
   width: 100%;
   height: 100%;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: radial-gradient(circle at 50% 35%, #f8ebd2 0%, #e4caa0 100%);
 }
 
@@ -67,6 +80,8 @@ body {
 
 .stage-box {
   position: relative;
+  width: 100%;
+  height: 100%;
   width: min(100vw, calc(100vh * 1.6));
   height: min(100vh, calc(100vw / 1.6));
   max-width: 100%;
@@ -83,6 +98,7 @@ body {
   height: 100%;
   cursor: crosshair;
   touch-action: none;
+  -webkit-touch-callout: none;
 }
 
 /* Top HUD ----------------------------------------------------------------- */
@@ -95,7 +111,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  padding: 10px 14px;
   padding: clamp(6px, 1.1vw, 12px) clamp(10px, 1.6vw, 18px);
   pointer-events: none;
 }
@@ -104,18 +120,26 @@ body {
 .hud-right {
   display: flex;
   align-items: center;
-  gap: clamp(6px, 0.9vw, 10px);
   pointer-events: auto;
+}
+
+.hud-left > * + * {
+  margin-left: 8px;
+}
+
+.hud-right > * + * {
+  margin-left: 8px;
 }
 
 .level-pill {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  min-height: 40px;
   padding: 6px 13px;
   border: 2px solid rgba(98, 66, 38, 0.28);
   border-radius: 999px;
-  background: rgba(255, 251, 241, 0.92);
+  background: rgba(255, 251, 241, 0.94);
+  -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   color: var(--ink);
   white-space: nowrap;
@@ -131,6 +155,8 @@ body {
 }
 
 .level-num {
+  margin-right: 7px;
+  font-size: 12px;
   font-size: clamp(11px, 1.05vw, 13px);
   font-weight: 700;
   color: var(--teal-dark);
@@ -139,6 +165,7 @@ body {
 
 .level-name {
   margin: 0;
+  font-size: 14px;
   font-size: clamp(12.5px, 1.25vw, 15.5px);
   font-weight: 800;
   letter-spacing: -0.01em;
@@ -149,18 +176,23 @@ body {
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  gap: 3px;
   padding: 4px 8px;
   border-radius: 999px;
-  background: rgba(255, 251, 241, 0.86);
+  background: rgba(255, 251, 241, 0.88);
   border: 1.5px solid rgba(98, 66, 38, 0.2);
 }
 
 .hud-stars img {
+  width: 22px;
+  height: 22px;
   width: clamp(19px, 2vw, 25px);
   height: clamp(19px, 2vw, 25px);
   object-fit: contain;
   transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.hud-stars img + img {
+  margin-left: 3px;
 }
 
 .hud-stars img.is-lit {
@@ -168,15 +200,17 @@ body {
 }
 
 .hint-banner {
-  margin: 0;
+  margin: 0 10px;
   padding: 5px 14px;
   flex: 0 1 auto;
   min-width: 0;
-  max-width: min(54vw, 620px);
+  max-width: 520px;
+  max-width: min(52vw, 620px);
   border-radius: 999px;
-  background: rgba(255, 251, 242, 0.9);
+  background: rgba(255, 251, 242, 0.92);
   border: 1.5px solid rgba(98, 66, 38, 0.2);
   color: var(--ink-soft);
+  font-size: 12.5px;
   font-size: clamp(11px, 1.08vw, 13px);
   font-weight: 600;
   line-height: 1.3;
@@ -184,18 +218,24 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  transition: opacity 0.25s ease;
 }
 
 .wood-btn {
   position: relative;
+  width: 48px;
+  height: 48px;
   width: clamp(44px, 4.4vw, 54px);
   height: clamp(44px, 4.4vw, 54px);
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: transparent;
   cursor: pointer;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   transition: transform 0.14s ease;
 }
 
@@ -217,12 +257,14 @@ body {
 
 .wood-bg {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
   pointer-events: none;
-  filter: drop-shadow(0 4px 7px rgba(54, 33, 15, 0.28));
 }
 
 .wood-ico {
@@ -233,6 +275,8 @@ body {
 }
 
 .release-btn {
+  width: 52px;
+  height: 52px;
   width: clamp(48px, 4.8vw, 58px);
   height: clamp(48px, 4.8vw, 58px);
 }
@@ -244,6 +288,8 @@ body {
 .btn-tag {
   position: absolute;
   bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
   padding: 1px 6px;
   border-radius: 999px;
   background: var(--teal-dark);
@@ -251,6 +297,7 @@ body {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.02em;
+  white-space: nowrap;
   pointer-events: none;
 }
 
@@ -262,17 +309,23 @@ body {
 /* Overlays & Cards -------------------------------------------------------- */
 .overlay {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 30;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 16px;
-  background: rgba(44, 28, 16, 0.42);
+  background: rgba(44, 28, 16, 0.45);
+  -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
 }
 
 .card {
-  width: min(92%, 440px);
+  width: 92%;
+  max-width: 440px;
   padding: 24px 26px;
   border-radius: 24px;
   background: var(--card-bg);
@@ -300,30 +353,35 @@ body {
 
 .win-card h2 {
   margin: 0 0 14px;
-  font-size: clamp(24px, 3vw, 30px);
+  font-size: 26px;
+  font-size: clamp(22px, 3vw, 30px);
   font-weight: 800;
 }
 
 .win-shells {
   display: flex;
   justify-content: center;
-  gap: 12px;
   margin: 10px 0 20px;
 }
 
 .win-shells img {
   width: 56px;
   height: 56px;
+  margin: 0 6px;
   object-fit: contain;
 }
 
 .win-actions {
   display: flex;
   justify-content: center;
-  gap: 12px;
+}
+
+.win-actions > * + * {
+  margin-left: 12px;
 }
 
 .pill-btn {
+  min-height: 44px;
   height: 44px;
   padding: 0 20px;
   border-radius: 14px;
@@ -361,11 +419,11 @@ body {
 
 /* Menu / 30-Level Selector ------------------------------------------------ */
 .menu-card {
-  width: min(95%, 760px);
+  width: 95%;
+  max-width: 760px;
   max-height: 88%;
   display: flex;
   flex-direction: column;
-  gap: 12px;
   padding: 20px 22px;
 }
 
@@ -373,16 +431,17 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  margin-bottom: 10px;
 }
 
 .menu-header h2 {
   margin: 0;
+  font-size: 21px;
   font-size: clamp(19px, 2.3vw, 24px);
 }
 
 .menu-hint {
-  margin: 0;
+  margin: 0 0 10px;
   padding: 9px 13px;
   border-radius: 12px;
   background: #f6eedc;
@@ -394,15 +453,23 @@ body {
 .menu-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.menu-toolbar > * {
+  margin-right: 10px;
+  margin-bottom: 4px;
 }
 
 .chapter-list {
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   padding-right: 4px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+}
+
+.chapter-block + .chapter-block {
+  margin-top: 14px;
 }
 
 .chapter-block h3 {
@@ -411,10 +478,10 @@ body {
   color: var(--ink-soft);
   display: flex;
   align-items: baseline;
-  gap: 8px;
 }
 
 .chapter-block h3 small {
+  margin-left: 8px;
   font-weight: 500;
   opacity: 0.8;
 }
@@ -422,6 +489,7 @@ body {
 .level-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
+  grid-gap: 8px;
   gap: 8px;
 }
 
@@ -429,7 +497,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  min-height: 52px;
   padding: 9px 11px;
   border-radius: 14px;
   border: 2px solid #e4d2b2;
@@ -453,6 +521,7 @@ body {
 
 .lv-btn-top {
   width: 100%;
+  margin-bottom: 4px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -463,12 +532,12 @@ body {
 
 .lv-btn-shells {
   display: inline-flex;
-  gap: 2px;
 }
 
 .lv-btn-shells img {
   width: 14px;
   height: 14px;
+  margin-left: 2px;
 }
 
 .lv-btn-name {
@@ -480,7 +549,23 @@ body {
   width: 100%;
 }
 
-@media (max-width: 720px) {
+/* iPad Portrait (768px) & Narrow Tablets: float hint on a second pill row -- */
+@media (max-width: 920px) {
+  .hint-banner {
+    position: absolute;
+    top: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    max-width: 88%;
+    pointer-events: none;
+  }
+  .hint-banner.is-faded {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 600px) {
   .stage-box {
     border-radius: 0;
   }
