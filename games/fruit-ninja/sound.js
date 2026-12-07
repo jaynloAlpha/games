@@ -3,6 +3,8 @@
 
   var AudioCtx = root.AudioContext || root.webkitAudioContext;
   var ctx = null;
+  var sharedNoiseBuf = null;
+  var silentBuf = null;
   var enabled = true;
   var lastWhooshAt = 0;
 
@@ -22,18 +24,33 @@
         // Ignore Safari resume error outside gesture
       }
     }
+    if (!sharedNoiseBuf && ctx) {
+      try {
+        var len = Math.max(1024, Math.floor(ctx.sampleRate * 0.3));
+        sharedNoiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+        var data = sharedNoiseBuf.getChannelData(0);
+        for (var i = 0; i < len; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        silentBuf = ctx.createBuffer(1, 1, 22050);
+      } catch (e) {
+        // Ignore buffer init error
+      }
+    }
     return ctx;
   }
 
   function unlock() {
     var c = ensureCtx();
-    if (!c) return;
+    if (!c || c.state === "running") return;
     try {
-      var buf = c.createBuffer(1, 1, 22050);
-      var src = c.createBufferSource();
-      src.buffer = buf;
-      src.connect(c.destination);
-      src.start(0);
+      c.resume();
+      if (silentBuf) {
+        var src = c.createBufferSource();
+        src.buffer = silentBuf;
+        src.connect(c.destination);
+        src.start(0);
+      }
     } catch (e) {
       // Ignore
     }
@@ -61,16 +78,10 @@
 
   function noiseBurst(dur, bandFreq, qVal, vol, delay) {
     var c = ensureCtx();
-    if (!c) return;
+    if (!c || !sharedNoiseBuf) return;
     var t0 = c.currentTime + (delay || 0);
-    var len = Math.max(256, Math.floor(c.sampleRate * dur));
-    var buf = c.createBuffer(1, len, c.sampleRate);
-    var data = buf.getChannelData(0);
-    for (var i = 0; i < len; i++) {
-      data[i] = (Math.random() * 2 - 1) * (1 - i / len);
-    }
     var src = c.createBufferSource();
-    src.buffer = buf;
+    src.buffer = sharedNoiseBuf;
     var filter = c.createBiquadFilter();
     filter.type = "bandpass";
     filter.frequency.setValueAtTime(bandFreq || 1300, t0);
@@ -81,7 +92,7 @@
     src.connect(filter);
     filter.connect(gain);
     gain.connect(c.destination);
-    src.start(t0);
+    src.start(t0, 0, Math.min(0.29, dur + 0.01));
   }
 
   var SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];

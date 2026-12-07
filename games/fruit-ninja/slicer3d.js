@@ -221,14 +221,15 @@
     return geo;
   }
 
-  // Shared chubby soft-clay stem materials & primitives (zero per-spawn shader compilation!)
+  // Shared chubby soft-clay stem materials & cached geometries (zero per-spawn GPU allocation on iPad 2018!)
   var sharedClayGreen = null;
   var sharedClayWood = null;
   var sharedClayIce = null;
   var sharedClayGold = null;
   var sharedClayIndigo = null;
+  var stemGeos = null;
 
-  function ensureStemMaterials() {
+  function ensureStemResources() {
     if (sharedClayGreen) return;
     sharedClayGreen = new THREE.MeshStandardMaterial({ color: 0x45b649, roughness: 0.52, metalness: 0.02 });
     sharedClayWood = new THREE.MeshStandardMaterial({ color: 0x7c4e29, roughness: 0.68, metalness: 0.02 });
@@ -245,20 +246,33 @@
       roughness: 0.3,
     });
     sharedClayIndigo = new THREE.MeshStandardMaterial({ color: 0x353c6e, roughness: 0.58 });
+
+    stemGeos = {
+      petal: new THREE.SphereGeometry(0.15, 10, 8),
+      nub: new THREE.CylinderGeometry(0.04, 0.05, 0.16, 8),
+      stalk: new THREE.CylinderGeometry(0.045, 0.06, 0.28, 8),
+      leaf: new THREE.SphereGeometry(0.16, 10, 8),
+      vine: new THREE.TorusGeometry(0.11, 0.042, 8, 14, Math.PI * 1.4),
+      fin: new THREE.SphereGeometry(0.12, 8, 8),
+      iceRing: new THREE.TorusGeometry(1.06, 0.045, 8, 28),
+      goldRing: new THREE.TorusGeometry(1.1, 0.045, 8, 28),
+      gem: new THREE.OctahedronGeometry(0.18, 0),
+      blossom: new THREE.TorusGeometry(0.13, 0.04, 7, 12),
+      button: new THREE.CylinderGeometry(0.12, 0.14, 0.06, 10),
+    };
   }
 
   // Hand-pinched rounded soft-clay stems & leaves
   function createFruitStemGroup(fruitKey) {
-    ensureStemMaterials();
+    ensureStemResources();
     var spec = FRUITS[fruitKey] || FRUITS.watermelon;
     var topY = spec.radius * spec.scaleY * (spec.profile === "apple" ? 0.84 : 0.96);
     var group = new THREE.Group();
     group.position.y = topY;
 
     if (spec.stem === "calyx") {
-      // 5 chubby soft-clay rounded strawberry petals
       for (var i = 0; i < 5; i++) {
-        var petal = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), sharedClayGreen);
+        var petal = new THREE.Mesh(stemGeos.petal, sharedClayGreen);
         petal.scale.set(1.55, 0.32, 0.72);
         var ang = (i / 5) * Math.PI * 2;
         petal.position.set(Math.cos(ang) * 0.18, 0.03, Math.sin(ang) * 0.18);
@@ -266,27 +280,27 @@
         petal.rotation.z = -0.24;
         group.add(petal);
       }
-      var nub = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.16, 8), sharedClayGreen);
+      var nub = new THREE.Mesh(stemGeos.nub, sharedClayGreen);
       nub.position.y = 0.09;
       group.add(nub);
     } else if (spec.stem === "appleStem" || spec.stem === "leaf") {
-      var stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.28, 8), sharedClayWood);
+      var stalk = new THREE.Mesh(stemGeos.stalk, sharedClayWood);
       stalk.position.y = 0.11;
       stalk.rotation.z = 0.18;
       group.add(stalk);
 
-      var lf = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), sharedClayGreen);
+      var lf = new THREE.Mesh(stemGeos.leaf, sharedClayGreen);
       lf.scale.set(1.55, 0.32, 0.82);
       lf.position.set(0.18, 0.17, 0);
       lf.rotation.z = 0.32;
       group.add(lf);
     } else if (spec.stem === "vine") {
-      var vStalk = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.042, 8, 14, Math.PI * 1.4), sharedClayGreen);
+      var vStalk = new THREE.Mesh(stemGeos.vine, sharedClayGreen);
       vStalk.position.set(0.04, 0.09, 0);
       group.add(vStalk);
     } else if (spec.stem === "tuft") {
       for (var k = 0; k < 4; k++) {
-        var fin = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), sharedClayGreen);
+        var fin = new THREE.Mesh(stemGeos.fin, sharedClayGreen);
         fin.scale.set(0.65, 1.7, 0.45);
         var a = (k / 4) * Math.PI * 2;
         fin.position.set(Math.cos(a) * 0.09, 0.11, Math.sin(a) * 0.09);
@@ -295,28 +309,28 @@
         group.add(fin);
       }
     } else if (spec.stem === "crystal") {
-      var ring = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.045, 8, 28), sharedClayIce);
+      var ring = new THREE.Mesh(stemGeos.iceRing, sharedClayIce);
       ring.position.y = -topY;
       ring.rotation.x = Math.PI * 0.32;
       group.add(ring);
-      var gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), sharedClayIce);
+      var gem = new THREE.Mesh(stemGeos.gem, sharedClayIce);
       gem.position.y = 0.14;
       group.add(gem);
     } else if (spec.stem === "starCrown") {
-      var halo = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.045, 8, 28), sharedClayGold);
+      var halo = new THREE.Mesh(stemGeos.goldRing, sharedClayGold);
       halo.position.y = -topY;
       halo.rotation.x = -Math.PI * 0.28;
       group.add(halo);
-      var crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), sharedClayGold);
+      var crown = new THREE.Mesh(stemGeos.gem, sharedClayGold);
       crown.position.y = 0.15;
       group.add(crown);
     } else if (spec.stem === "blossom") {
-      var rim = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.04, 7, 12), sharedClayIndigo);
+      var rim = new THREE.Mesh(stemGeos.blossom, sharedClayIndigo);
       rim.rotation.x = Math.PI * 0.5;
       rim.position.y = 0.02;
       group.add(rim);
     } else {
-      var button = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.06, 10), sharedClayWood);
+      var button = new THREE.Mesh(stemGeos.button, sharedClayWood);
       button.position.y = 0.01;
       group.add(button);
     }

@@ -96,16 +96,32 @@
   }
 
   // ==================== THREE.JS CLEAN WOOD-BOARD 3D STAGE ====================
-  var renderer = new THREE.WebGLRenderer({
-    canvas: glCanvas,
-    alpha: true,
-    antialias: true,
-    powerPreference: "high-performance",
-  });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  var isTouchTablet = "ontouchstart" in window || (navigator && navigator.maxTouchPoints > 0);
+  var renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      canvas: glCanvas,
+      alpha: true,
+      antialias: !isTouchTablet,
+      powerPreference: "high-performance",
+    });
+  } catch (e) {
+    renderer = new THREE.WebGLRenderer({ canvas: glCanvas, alpha: true, antialias: false });
+  }
+  // Cap Retina DPR to 1.5 on iPad/touch GPUs (e.g. iPad 2018 A10 + 2GB RAM) to cut fragment load by 44% while staying crisp
+  var maxDpr = isTouchTablet ? 1.5 : 2;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
+
+  glCanvas.addEventListener(
+    "webglcontextlost",
+    function (ev) {
+      ev.preventDefault();
+    },
+    false
+  );
 
   var scene = new THREE.Scene();
   var camera = new THREE.PerspectiveCamera(38, 1.6, 0.1, 35);
@@ -222,7 +238,7 @@
   var confettiBits = []; // Celebration confetti
   var popupStamps = []; // Floating "+3 连切！" / "+20 大满贯！" stamps
   var missMarks = []; // Brief "✕" indicator where a fruit dropped in Classic mode
-  var bladePoints = [];
+  var bladeTrails = []; // Array of { id, pts: [{x, y, life}] } supporting multi-touch blades on iPad!
 
   var giantState = null; // Active Giant 10-Slice Watermelon boss!
 
@@ -274,11 +290,20 @@
     });
   }
 
+  function isPowerOfTwo(v) {
+    return v > 0 && (v & (v - 1)) === 0;
+  }
+
   function makeThreeTexture(img, isSRGB) {
     var tex = new THREE.Texture(img);
     if (isSRGB !== false) tex.encoding = THREE.sRGBEncoding;
     tex.wrapS = THREE.ClampToEdgeWrapping;
     tex.wrapT = THREE.ClampToEdgeWrapping;
+    // WebGL1 (iOS 12-14 Safari) requires LinearFilter + no mipmaps on non-POT images
+    if (!isPowerOfTwo(img.width) || !isPowerOfTwo(img.height)) {
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
+    }
     tex.needsUpdate = true;
     return tex;
   }
@@ -1139,17 +1164,25 @@
     comboChain.timer = 0;
   }
 
-  // ==================== UNIFIED POINTER / TOUCH / MOUSE INPUT ====================
-  var gesture = {
-    active: false,
-    id: null,
-    startX: 0,
-    startY: 0,
-    x: 0,
-    y: 0,
-    movedDist: 0,
-    history: [],
-  };
+  // ==================== UNIFIED MULTI-TOUCH / POINTER / MOUSE INPUT ====================
+  // Supports multi-finger slicing on iPad ("双指二刀流") and prevents a thumb resting on the screen edge from locking out slicing!
+  var activePointers = {};
+
+  function getOrCreateBladeTrail(id) {
+    var key = String(id);
+    for (var i = 0; i < bladeTrails.length; i++) {
+      if (bladeTrails[i].id === key && bladeTrails[i].active) return bladeTrails[i];
+    }
+    var tr = { id: key, active: true, pts: [] };
+    bladeTrails.push(tr);
+    return tr;
+  }
+
+  function pushTrailPoint(id, x, y) {
+    var tr = getOrCreateBladeTrail(id);
+    tr.pts.push({ x: x, y: y, life: 1.0 });
+    if (tr.pts.length > 20) tr.pts.shift();
+  }
 
   function toLogicalPoint(ev) {
     var rect = glCanvas.getBoundingClientRect();
@@ -1160,34 +1193,38 @@
   }
 
   function onGestureDown(ev, id) {
-    if (paused || gesture.active) return false;
+    if (paused) return false;
+    var key = String(id);
+    if (Object.keys(activePointers).length >= 4 && !activePointers[key]) return false;
     Sound.unlock();
     var p = toLogicalPoint(ev);
-    gesture.active = true;
-    gesture.id = id;
-    gesture.startX = p.x;
-    gesture.startY = p.y;
-    gesture.x = p.x;
-    gesture.y = p.y;
-    gesture.movedDist = 0;
-    gesture.history = [{ x: p.x, y: p.y, t: performance.now() }];
-    bladePoints.push({ x: p.x, y: p.y, life: 1.0 });
+    activePointers[key] = {
+      startX: p.x,
+      startY: p.y,
+      x: p.x,
+      y: p.y,
+      movedDist: 0,
+      history: [{ x: p.x, y: p.y, t: performance.now() }],
+    };
+    pushTrailPoint(key, p.x, p.y);
     return true;
   }
 
   function onGestureMove(ev, id) {
-    if (!gesture.active || gesture.id !== id || paused) return false;
+    var key = String(id);
+    var ptr = activePointers[key];
+    if (!ptr || paused) return false;
     var p = toLogicalPoint(ev);
-    var dist = Math.hypot(p.x - gesture.x, p.y - gesture.y);
+    var dist = Math.hypot(p.x - ptr.x, p.y - ptr.y);
     if (dist < 2) return true;
 
-    gesture.movedDist += dist;
+    ptr.movedDist += dist;
     var now = performance.now();
-    gesture.history.push({ x: p.x, y: p.y, t: now });
-    while (gesture.history.length > 8 && now - gesture.history[0].t > 90) {
-      gesture.history.shift();
+    ptr.history.push({ x: p.x, y: p.y, t: now });
+    while (ptr.history.length > 8 && now - ptr.history[0].t > 90) {
+      ptr.history.shift();
     }
-    var anchor = gesture.history[0];
+    var anchor = ptr.history[0];
     var overallDx = p.x - anchor.x;
     var overallDy = p.y - anchor.y;
 
@@ -1195,32 +1232,50 @@
       Sound.whoosh(dist / 36);
     }
 
-    bladePoints.push({ x: p.x, y: p.y, life: 1.0 });
-    if (bladePoints.length > 22) bladePoints.shift();
-
-    processBladeSegment(gesture.x, gesture.y, p.x, p.y, overallDx, overallDy);
-    gesture.x = p.x;
-    gesture.y = p.y;
+    pushTrailPoint(key, p.x, p.y);
+    processBladeSegment(ptr.x, ptr.y, p.x, p.y, overallDx, overallDy);
+    ptr.x = p.x;
+    ptr.y = p.y;
     return true;
   }
 
   function onGestureUp(id) {
-    if (!gesture.active || (id !== undefined && gesture.id !== id)) return;
-    // Accessibility & young-kid tap support: tapping a 3D menu ring fruit slices it cleanly!
-    if (gesture.movedDist < 12 && (state === "home" || state === "over")) {
-      var tx = gesture.startX;
-      var ty = gesture.startY;
-      bladePoints.push({ x: tx - 55, y: ty + 42, life: 1.0 }, { x: tx + 55, y: ty - 42, life: 1.0 });
-      processBladeSegment(tx - 55, ty + 42, tx + 55, ty - 42, 110, -84);
-    }
-    gesture.active = false;
-    gesture.id = null;
-    gesture.history = [];
-    if (comboChain.count >= 3) {
-      flushComboChain();
-    } else {
+    Sound.unlock(); // iOS 12 Safari reliably resumes WebAudio on touchend/pointerup
+    if (id === undefined) {
+      activePointers = {};
+      for (var t = 0; t < bladeTrails.length; t++) bladeTrails[t].active = false;
       comboChain.count = 0;
       comboChain.timer = 0;
+      return;
+    }
+    var key = String(id);
+    var ptr = activePointers[key];
+    if (!ptr) return;
+
+    // Accessibility & young-kid tap support: tapping a 3D menu ring fruit slices it cleanly!
+    if (ptr.movedDist < 12 && (state === "home" || state === "over")) {
+      var tx = ptr.startX;
+      var ty = ptr.startY;
+      pushTrailPoint(key + "_tap", tx - 55, ty + 42);
+      pushTrailPoint(key + "_tap", tx + 55, ty - 42);
+      for (var k = 0; k < bladeTrails.length; k++) {
+        if (bladeTrails[k].id === key + "_tap") bladeTrails[k].active = false;
+      }
+      processBladeSegment(tx - 55, ty + 42, tx + 55, ty - 42, 110, -84);
+    }
+
+    delete activePointers[key];
+    for (var i = 0; i < bladeTrails.length; i++) {
+      if (bladeTrails[i].id === key) bladeTrails[i].active = false;
+    }
+
+    if (Object.keys(activePointers).length === 0) {
+      if (comboChain.count >= 3) {
+        flushComboChain();
+      } else {
+        comboChain.count = 0;
+        comboChain.timer = 0;
+      }
     }
   }
 
@@ -1239,7 +1294,7 @@
       }
     });
     glCanvas.addEventListener("pointermove", function (ev) {
-      if (!gesture.active || ev.pointerId !== gesture.id) return;
+      if (!activePointers[String(ev.pointerId)]) return;
       if (ev.getCoalescedEvents) {
         var list = ev.getCoalescedEvents();
         for (var i = 0; i < list.length; i++) onGestureMove(list[i], ev.pointerId);
@@ -1265,23 +1320,24 @@
     glCanvas.addEventListener(
       "touchstart",
       function (ev) {
-        var t = ev.changedTouches[0];
-        if (t && onGestureDown(t, t.identifier)) {
-          if (ev.cancelable) ev.preventDefault();
+        var handled = false;
+        for (var i = 0; i < ev.changedTouches.length; i++) {
+          var t = ev.changedTouches[i];
+          if (onGestureDown(t, t.identifier)) handled = true;
         }
+        if (handled && ev.cancelable) ev.preventDefault();
       },
       { passive: false }
     );
     window.addEventListener(
       "touchmove",
       function (ev) {
+        var handled = false;
         for (var i = 0; i < ev.changedTouches.length; i++) {
           var t = ev.changedTouches[i];
-          if (onGestureMove(t, t.identifier)) {
-            if (ev.cancelable) ev.preventDefault();
-            break;
-          }
+          if (onGestureMove(t, t.identifier)) handled = true;
         }
+        if (handled && ev.cancelable) ev.preventDefault();
       },
       { passive: false }
     );
@@ -1290,11 +1346,7 @@
         evName,
         function (ev) {
           for (var i = 0; i < ev.changedTouches.length; i++) {
-            var t = ev.changedTouches[i];
-            if (gesture.active && t.identifier === gesture.id) {
-              onGestureUp(t.identifier);
-              break;
-            }
+            onGestureUp(ev.changedTouches[i].identifier);
           }
         },
         { passive: false }
@@ -1803,38 +1855,44 @@
       fxCtx.restore();
     }
 
-    // 6. Signature Clay-Ribbon Katana Blade Trail
-    for (var bp = bladePoints.length - 1; bp >= 0; bp--) {
-      bladePoints[bp].life -= dt * 6.4;
-      if (bladePoints[bp].life <= 0) bladePoints.splice(bp, 1);
-    }
-
-    if (bladePoints.length >= 2) {
-      fxCtx.save();
-      fxCtx.lineCap = "round";
-      fxCtx.lineJoin = "round";
-      var outerHue = freezeTimer > 0 ? "86, 220, 255" : frenzyTimer > 0 ? "255, 105, 180" : "255, 148, 56";
-      for (var k = 1; k < bladePoints.length; k++) {
-        var p0 = bladePoints[k - 1];
-        var p1 = bladePoints[k];
-        var frac = k / bladePoints.length;
-        var alpha = p1.life * frac;
-
-        fxCtx.strokeStyle = "rgba(" + outerHue + ", " + (alpha * 0.65).toFixed(3) + ")";
-        fxCtx.lineWidth = 26 * frac;
-        fxCtx.beginPath();
-        fxCtx.moveTo(p0.x, p0.y);
-        fxCtx.lineTo(p1.x, p1.y);
-        fxCtx.stroke();
-
-        fxCtx.strokeStyle = "rgba(255, 253, 244, " + (alpha * 0.96).toFixed(3) + ")";
-        fxCtx.lineWidth = 10.5 * frac;
-        fxCtx.beginPath();
-        fxCtx.moveTo(p0.x, p0.y);
-        fxCtx.lineTo(p1.x, p1.y);
-        fxCtx.stroke();
+    // 6. Signature Clay-Ribbon Katana Blade Trails (supports multi-finger dual blades on iPad!)
+    var outerHue = freezeTimer > 0 ? "86, 220, 255" : frenzyTimer > 0 ? "255, 105, 180" : "255, 148, 56";
+    for (var ti = bladeTrails.length - 1; ti >= 0; ti--) {
+      var pts = bladeTrails[ti].pts;
+      for (var bp = pts.length - 1; bp >= 0; bp--) {
+        pts[bp].life -= dt * 6.4;
+        if (pts[bp].life <= 0) pts.splice(bp, 1);
       }
-      fxCtx.restore();
+      if (pts.length === 0 && !bladeTrails[ti].active) {
+        bladeTrails.splice(ti, 1);
+        continue;
+      }
+      if (pts.length >= 2) {
+        fxCtx.save();
+        fxCtx.lineCap = "round";
+        fxCtx.lineJoin = "round";
+        for (var k = 1; k < pts.length; k++) {
+          var p0 = pts[k - 1];
+          var p1 = pts[k];
+          var frac = k / pts.length;
+          var alpha = p1.life * frac;
+
+          fxCtx.strokeStyle = "rgba(" + outerHue + ", " + (alpha * 0.65).toFixed(3) + ")";
+          fxCtx.lineWidth = 26 * frac;
+          fxCtx.beginPath();
+          fxCtx.moveTo(p0.x, p0.y);
+          fxCtx.lineTo(p1.x, p1.y);
+          fxCtx.stroke();
+
+          fxCtx.strokeStyle = "rgba(255, 253, 244, " + (alpha * 0.96).toFixed(3) + ")";
+          fxCtx.lineWidth = 10.5 * frac;
+          fxCtx.beginPath();
+          fxCtx.moveTo(p0.x, p0.y);
+          fxCtx.lineTo(p1.x, p1.y);
+          fxCtx.stroke();
+        }
+        fxCtx.restore();
+      }
     }
 
     // 7. Classic Missed-Fruit "✕" Markers
@@ -1922,10 +1980,54 @@
     enterHomeState: enterHomeState,
     spawnGiantWatermelon: spawnGiantWatermelon,
     swipeScreen: function (x0, y0, x1, y1) {
-      bladePoints.push({ x: x0, y: y0, life: 1 }, { x: x1, y: y1, life: 1 });
+      pushTrailPoint("api", x0, y0);
+      pushTrailPoint("api", x1, y1);
+      for (var i = 0; i < bladeTrails.length; i++) {
+        if (bladeTrails[i].id === "api") bladeTrails[i].active = false;
+      }
       processBladeSegment(x0, y0, x1, y1, x1 - x0, y1 - y0);
     },
   };
+
+  // Pre-compile all peel, sliced-jelly-flesh, puff-bomb, and splatter shaders on A10 GPU before first slice!
+  function warmupGpuShaders() {
+    try {
+      var warmGroup = new THREE.Group();
+      Object.keys(FRUITS).forEach(function (fk) {
+        var baseGeo = Slicer.getWholeFruitGeometry(fk);
+        var sliced = Slicer.sliceFruitGeometry(baseGeo, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0));
+        if (sliced) {
+          var m = new THREE.Mesh(sliced.posGeo, fruitMats[fk]);
+          m.scale.setScalar(0.001);
+          warmGroup.add(m);
+          sliced.negGeo.dispose();
+        }
+      });
+      if (puffSpriteMat) {
+        var sp = new THREE.Sprite(puffSpriteMat);
+        sp.scale.setScalar(0.001);
+        warmGroup.add(sp);
+      }
+      if (splatTextures[0]) {
+        var sm = new THREE.Mesh(
+          splatPlaneGeo,
+          new THREE.MeshBasicMaterial({ map: splatTextures[0], transparent: true, opacity: 0.01 })
+        );
+        sm.scale.setScalar(0.001);
+        warmGroup.add(sm);
+      }
+      scene.add(warmGroup);
+      renderer.compile(scene, camera);
+      scene.remove(warmGroup);
+      for (var i = 0; i < warmGroup.children.length; i++) {
+        var ch = warmGroup.children[i];
+        if (ch.geometry && ch.geometry !== splatPlaneGeo) ch.geometry.dispose();
+        if (ch.material && ch.material.opacity === 0.01) ch.material.dispose();
+      }
+    } catch (e) {
+      // Ignore warmup fallback
+    }
+  }
 
   // ==================== BOOT & ASSET PRELOAD ====================
   function boot() {
@@ -2001,6 +2103,7 @@
 
     Promise.all(jobs)
       .then(function () {
+        warmupGpuShaders();
         enterHomeState();
         lastTime = performance.now();
         requestAnimationFrame(animate);
