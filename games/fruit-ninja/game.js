@@ -3,6 +3,7 @@
 
   var THREE = window.THREE;
   var Slicer = window.ClayFruitSlicer3D;
+  var Catalog = window.ClayFruitCatalog;
   var Sound = window.ClayFruitSound;
   var FRUITS = Slicer.FRUITS;
   var NORMAL_KEYS = Slicer.NORMAL_FRUIT_KEYS;
@@ -39,6 +40,8 @@
   var pauseBtn = document.getElementById("pauseBtn");
 
   var homeHeaderEl = document.getElementById("homeHeader");
+  var homeBookBtn = document.getElementById("homeBookBtn");
+  var homeBookCountEl = document.getElementById("homeBookCount");
   var homeSoundBtn = document.getElementById("homeSoundBtn");
 
   var overCardEl = document.getElementById("overCard");
@@ -48,6 +51,27 @@
   var bestStatLabelEl = document.getElementById("bestStatLabel");
   var finalBestValEl = document.getElementById("finalBestVal");
   var finalComboValEl = document.getElementById("finalComboVal");
+  var overUnlockBannerEl = document.getElementById("overUnlockBanner");
+  var overBookBtn = document.getElementById("overBookBtn");
+  var overBookBtnTextEl = document.getElementById("overBookBtnText");
+
+  var bookOverlayEl = document.getElementById("bookOverlay");
+  var bookBackBtn = document.getElementById("bookBackBtn");
+  var bookProgressTextEl = document.getElementById("bookProgressText");
+  var bookSoundBtn = document.getElementById("bookSoundBtn");
+  var bookSliceToggleBtn = document.getElementById("bookSliceToggleBtn");
+  var bookStampBadgeEl = document.getElementById("bookStampBadge");
+  var bookSpeakEnBtn = document.getElementById("bookSpeakEnBtn");
+  var bookEnWordEl = document.getElementById("bookEnWord");
+  var bookTianzigeRowEl = document.getElementById("bookTianzigeRow");
+  var bookOuterTagEl = document.getElementById("bookOuterTag");
+  var bookOuterTextEl = document.getElementById("bookOuterText");
+  var bookInnerTagEl = document.getElementById("bookInnerTag");
+  var bookInnerTextEl = document.getElementById("bookInnerText");
+  var bookRhymeTextEl = document.getElementById("bookRhymeText");
+  var bookSpeakZhBtn = document.getElementById("bookSpeakZhBtn");
+  var bookSpeakRhymeBtn = document.getElementById("bookSpeakRhymeBtn");
+  var bookStripEl = document.getElementById("bookStrip");
 
   var pauseOverlayEl = document.getElementById("pauseOverlay");
   var resumeBtn = document.getElementById("resumeBtn");
@@ -58,8 +82,11 @@
 
   // Save state
   var save = loadSave();
+  var roundNewUnlocks = [];
+  var roundDirtySave = false;
   Sound.setEnabled(save.sound !== false);
   syncSoundUI();
+  syncBookEntryBadges();
 
   function loadSave() {
     try {
@@ -70,13 +97,14 @@
           return {
             best: p.best || { arcade: 0, zen: 0, classic: 0 },
             sound: p.sound !== false,
+            collected: p.collected && typeof p.collected === "object" ? p.collected : {},
           };
         }
       }
     } catch (e) {
       // Ignore storage error
     }
-    return { best: { arcade: 0, zen: 0, classic: 0 }, sound: true };
+    return { best: { arcade: 0, zen: 0, classic: 0 }, sound: true, collected: {} };
   }
 
   function persistSave() {
@@ -85,6 +113,23 @@
     } catch (e) {
       // Ignore
     }
+  }
+
+  function getCollectedCount() {
+    var count = 0;
+    var list = Catalog.ORDER;
+    for (var i = 0; i < list.length; i++) {
+      if ((save.collected[list[i]] || 0) > 0) count++;
+    }
+    return count;
+  }
+
+  function syncBookEntryBadges() {
+    var total = Catalog.ORDER.length;
+    var got = getCollectedCount();
+    if (homeBookCountEl) homeBookCountEl.textContent = got + "/" + total;
+    if (overBookBtnTextEl) overBookBtnTextEl.textContent = "水果图鉴 " + got + "/" + total;
+    if (bookProgressTextEl) bookProgressTextEl.textContent = "已点亮 " + got + "/" + total;
   }
 
   function resolveAssetUrl(path) {
@@ -308,9 +353,55 @@
     return tex;
   }
 
+  // ==================== 3D ENCYCLOPEDIA SHOWCASE STATE ====================
+  var bookState = {
+    returnTo: "home",
+    selectedKey: "watermelon",
+    isCut: false,
+    root: null,
+    pivot: null,
+    wholeGroup: null,
+    cutGroup: null,
+    posGeo: null,
+    negGeo: null,
+    shadow: null,
+    baseScale: 1.35,
+    popScale: 1.0,
+    rotX: 0.2,
+    rotY: 0.35,
+    velY: 0.45,
+    dragging: false,
+    ringAngle: 0,
+    stripBuilt: false,
+  };
+
+  function clearBookShowcase() {
+    if (bookState.root) {
+      entitiesGroup.remove(bookState.root);
+      bookState.root = null;
+      bookState.pivot = null;
+      bookState.wholeGroup = null;
+      bookState.cutGroup = null;
+    }
+    if (bookState.shadow) {
+      shadowsGroup.remove(bookState.shadow);
+      bookState.shadow = null;
+    }
+    if (bookState.posGeo) {
+      bookState.posGeo.dispose();
+      bookState.posGeo = null;
+    }
+    if (bookState.negGeo) {
+      bookState.negGeo.dispose();
+      bookState.negGeo = null;
+    }
+  }
+
   // ==================== SCENE CLEANUP ====================
   function clearArenaEntities(keepSplats) {
     var i;
+    clearBookShowcase();
+
     for (i = 0; i < menuRingFruits.length; i++) {
       entitiesGroup.remove(menuRingFruits[i].root);
       shadowsGroup.remove(menuRingFruits[i].shadow);
@@ -361,7 +452,7 @@
     entitiesGroup.add(root);
 
     var shadow = new THREE.Mesh(shadowGeo, shadowMat);
-    shadow.scale.setScalar(( FRUITS[fruitKey].radius / 0.82 ) * (scaleVal || 1.08) * 1.06);
+    shadow.scale.setScalar((FRUITS[fruitKey].radius / 0.82) * (scaleVal || 1.08) * 1.06);
     shadow.position.set(x + 0.22, y - 0.24, -0.68);
     shadowsGroup.add(shadow);
 
@@ -382,15 +473,18 @@
   }
 
   function enterHomeState() {
+    Sound.stopSpeech();
     clearArenaEntities(false);
     state = "home";
     paused = false;
     freezeTimer = 0;
     frenzyTimer = 0;
     syncPowerupOverlays();
+    syncBookEntryBadges();
 
     playHudEl.hidden = true;
     overCardEl.hidden = true;
+    bookOverlayEl.hidden = true;
     pauseOverlayEl.hidden = true;
     homeHeaderEl.hidden = false;
 
@@ -430,6 +524,7 @@
   }
 
   function startRound(modeId) {
+    Sound.stopSpeech();
     currentMode = MODE_META[modeId] ? modeId : "arcade";
     var meta = MODE_META[currentMode];
 
@@ -443,6 +538,8 @@
     timeLeft = meta.duration;
     waveCooldown = 0.45;
     waveNumber = 0;
+    roundNewUnlocks = [];
+    roundDirtySave = false;
 
     freezeTimer = 0;
     frenzyTimer = 0;
@@ -457,6 +554,7 @@
 
     homeHeaderEl.hidden = true;
     overCardEl.hidden = true;
+    bookOverlayEl.hidden = true;
     pauseOverlayEl.hidden = true;
     playHudEl.hidden = false;
 
@@ -464,6 +562,33 @@
     syncPowerupOverlays();
     addPopupStamp(STAGE_W * 0.5, STAGE_H * 0.42, meta.name + " · 开始挥刀！", "#ff6b35", 1.15);
     announce("开始" + meta.name);
+  }
+
+  function recordFruitSliced(fruitKey, sx, sy) {
+    if (!Catalog.ENTRIES[fruitKey]) return;
+    var prev = save.collected[fruitKey] || 0;
+    save.collected[fruitKey] = prev + 1;
+    roundDirtySave = true;
+    if (prev === 0) {
+      if (roundNewUnlocks.indexOf(fruitKey) === -1) {
+        roundNewUnlocks.push(fruitKey);
+      }
+      persistSave();
+      roundDirtySave = false;
+      syncBookEntryBadges();
+      Sound.bookUnlock();
+      addPopupStamp(sx, sy - 58, "📖 图鉴新点亮：" + Catalog.nameOf(fruitKey) + "！", "#d97706", 1.15);
+    }
+  }
+
+  function mountOverSummaryScene() {
+    playHudEl.hidden = true;
+    homeHeaderEl.hidden = true;
+    bookOverlayEl.hidden = true;
+    overCardEl.hidden = false;
+    syncBookEntryBadges();
+    createMenuRingFruit("watermelon", -1.68, -1.24, 1.0, "replay", "再切一局", MODE_META[currentMode].name, "#ff5247", "");
+    createMenuRingFruit("kiwi", 1.68, -1.24, 1.04, "home", "换个模式", "返回主舞台", "#38b856", "");
   }
 
   function enterGameOverState(reasonHeadline) {
@@ -488,14 +613,14 @@
     var isNewBest = score > prevBest && score > 0;
     if (isNewBest) {
       save.best[currentMode] = score;
-      persistSave();
+      roundDirtySave = true;
       spawnConfettiBurst(46);
     }
+    if (roundDirtySave) {
+      persistSave();
+      roundDirtySave = false;
+    }
     Sound.roundFinish();
-
-    playHudEl.hidden = true;
-    homeHeaderEl.hidden = true;
-    overCardEl.hidden = false;
 
     overModeBadgeEl.textContent = MODE_META[currentMode].name;
     overHeadlineEl.textContent = isNewBest ? "🎉 刷新最高纪录啦！" : reasonHeadline || "本局收获满满！";
@@ -504,9 +629,323 @@
     finalBestValEl.textContent = String(save.best[currentMode] || 0);
     finalComboValEl.textContent = (maxComboThisRound >= 2 ? maxComboThisRound : 1) + " 连";
 
-    // Spawn 2 sliceable 3D fruits below the summary card!
-    createMenuRingFruit("watermelon", -1.68, -1.18, 1.02, "replay", "再切一局", MODE_META[currentMode].name, "#ff5247", "");
-    createMenuRingFruit("kiwi", 1.68, -1.18, 1.06, "home", "换个模式", "返回主舞台", "#38b856", "");
+    if (overUnlockBannerEl) {
+      if (roundNewUnlocks.length > 0) {
+        var names = [];
+        for (var u = 0; u < Math.min(4, roundNewUnlocks.length); u++) {
+          names.push(Catalog.nameOf(roundNewUnlocks[u]));
+        }
+        var extra = roundNewUnlocks.length > 4 ? " 等" + roundNewUnlocks.length + "种" : "";
+        overUnlockBannerEl.textContent = "✨ 本局新点亮图鉴：" + names.join("、") + extra + "！";
+        overUnlockBannerEl.hidden = false;
+      } else {
+        overUnlockBannerEl.hidden = true;
+      }
+    }
+
+    mountOverSummaryScene();
+  }
+
+  // ==================== SCHEME 3: 3D FRUIT LITERACY ENCYCLOPEDIA ====================
+  function buildBookStrip() {
+    if (!bookStripEl || bookState.stripBuilt) return;
+    bookStripEl.innerHTML = "";
+    var order = Catalog.ORDER;
+    for (var i = 0; i < order.length; i++) {
+      (function (fk) {
+        var entry = Catalog.ENTRIES[fk];
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "book-thumb-btn";
+        btn.setAttribute("data-fruit", fk);
+
+        var img = document.createElement("img");
+        img.className = "book-thumb-img";
+        img.src = resolveAssetUrl("assets/flesh-" + fk + ".jpg");
+        img.alt = "";
+        img.draggable = false;
+        img.style.borderColor = entry.color;
+
+        var nm = document.createElement("span");
+        nm.className = "book-thumb-name";
+        nm.textContent = Catalog.nameOf(fk);
+
+        var star = document.createElement("span");
+        star.className = "book-thumb-star";
+        star.textContent = "★";
+        star.hidden = (save.collected[fk] || 0) <= 0;
+
+        btn.appendChild(img);
+        btn.appendChild(nm);
+        btn.appendChild(star);
+
+        btn.addEventListener("click", function () {
+          Sound.bookTap(false);
+          selectBookFruit(fk, true);
+        });
+        bookStripEl.appendChild(btn);
+      })(order[i]);
+    }
+    bookState.stripBuilt = true;
+  }
+
+  function refreshBookStripUI() {
+    if (!bookStripEl) return;
+    var btns = bookStripEl.querySelectorAll(".book-thumb-btn");
+    for (var i = 0; i < btns.length; i++) {
+      var fk = btns[i].getAttribute("data-fruit");
+      var isSel = fk === bookState.selectedKey;
+      btns[i].classList.toggle("is-selected", isSel);
+      var starEl = btns[i].querySelector(".book-thumb-star");
+      if (starEl) starEl.hidden = (save.collected[fk] || 0) <= 0;
+    }
+  }
+
+  function mountBookFruit3D(fruitKey) {
+    clearBookShowcase();
+    var spec = FRUITS[fruitKey] || FRUITS.watermelon;
+    var root = new THREE.Group();
+    root.position.set(-1.90, 0.26, 0.35);
+
+    var pivot = new THREE.Group();
+    var maxExtent = Math.max(spec.radius, spec.radius * spec.scaleY * 0.88);
+    var baseScale = 1.02 / maxExtent;
+    bookState.baseScale = baseScale;
+    bookState.popScale = 0.86;
+    bookState.isCut = false;
+    bookState.rotX = 0.2;
+    bookState.rotY = 0.35;
+    bookState.velY = 0.55;
+
+    // 1. Whole 3D Soft-Clay Fruit + 3D Stem
+    var wholeGroup = new THREE.Group();
+    var baseGeo = Slicer.getWholeFruitGeometry(fruitKey);
+    wholeGroup.add(new THREE.Mesh(baseGeo, fruitMats[fruitKey][0]));
+    wholeGroup.add(Slicer.createFruitStemGroup(fruitKey));
+    pivot.add(wholeGroup);
+
+    // 2. Twin Cleaved 3D Halves (hinged open like a freshly sliced toy fruit: left shows outer clay dome + peek of cut face, right shows full glossy cross-section + solid 3D rind!)
+    var cutGroup = new THREE.Group();
+    cutGroup.scale.setScalar(0.74);
+    var sliced = Slicer.sliceFruitGeometry(baseGeo, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, 1));
+    if (sliced) {
+      bookState.posGeo = sliced.posGeo;
+      bookState.negGeo = sliced.negGeo;
+
+      var sep = spec.radius * 1.08;
+
+      var peelHalfGroup = new THREE.Group();
+      peelHalfGroup.add(new THREE.Mesh(sliced.posGeo, fruitMats[fruitKey]));
+      peelHalfGroup.add(Slicer.createFruitStemGroup(fruitKey));
+      peelHalfGroup.position.set(-sep, 0.06, 0.02);
+      peelHalfGroup.rotation.set(0.14, -1.38, 0.12);
+      cutGroup.add(peelHalfGroup);
+
+      var fleshHalfMesh = new THREE.Mesh(sliced.negGeo, fruitMats[fruitKey]);
+      fleshHalfMesh.position.set(sep * 0.92, -0.05, 0.08);
+      fleshHalfMesh.rotation.set(-0.18, -0.42, -0.06);
+      cutGroup.add(fleshHalfMesh);
+    }
+    cutGroup.visible = false;
+    pivot.add(cutGroup);
+
+    pivot.scale.setScalar(baseScale * bookState.popScale);
+    pivot.rotation.set(bookState.rotX, bookState.rotY, 0);
+    root.add(pivot);
+    entitiesGroup.add(root);
+
+    var shadow = new THREE.Mesh(shadowGeo, shadowMat);
+    shadow.scale.setScalar(1.26);
+    shadow.position.set(root.position.x + 0.22, root.position.y - 0.32, -0.68);
+    shadowsGroup.add(shadow);
+
+    bookState.root = root;
+    bookState.pivot = pivot;
+    bookState.wholeGroup = wholeGroup;
+    bookState.cutGroup = cutGroup;
+    bookState.shadow = shadow;
+    syncBookSliceUI();
+  }
+
+  function syncBookSliceUI() {
+    if (!bookSliceToggleBtn) return;
+    if (bookState.isCut) {
+      bookSliceToggleBtn.textContent = "🔄 拼回完整果";
+      bookSliceToggleBtn.classList.add("is-restore");
+    } else {
+      bookSliceToggleBtn.textContent = "🔪 切一刀看果肉";
+      bookSliceToggleBtn.classList.remove("is-restore");
+    }
+    if (bookOuterTagEl) bookOuterTagEl.classList.toggle("is-active", !bookState.isCut);
+    if (bookInnerTagEl) bookInnerTagEl.classList.toggle("is-active", bookState.isCut);
+  }
+
+  function toggleBookFruitCut(playFx) {
+    if (!bookState.wholeGroup || !bookState.cutGroup) return;
+    bookState.isCut = !bookState.isCut;
+    bookState.wholeGroup.visible = !bookState.isCut;
+    bookState.cutGroup.visible = bookState.isCut;
+    bookState.popScale = 1.12;
+
+    if (bookState.isCut) {
+      bookState.rotX = 0.08;
+      bookState.rotY = 0.0;
+      bookState.velY = 0;
+      bookState.shadow.scale.set(1.68, 1.12, 1);
+      if (playFx) {
+        var fSpec = FRUITS[bookState.selectedKey] || FRUITS.watermelon;
+        var scr = worldToScreen(bookState.root.position);
+        spawnJellyBurst(bookState.root.position, fSpec.juiceColor, 16, 0.9);
+        addSlashFlash(scr.x, scr.y, 0.78, -0.62, "#fff9db");
+        Sound.slice(2);
+      }
+    } else {
+      bookState.rotX = 0.2;
+      bookState.rotY = 0.35;
+      bookState.velY = 0.55;
+      bookState.shadow.scale.setScalar(1.26);
+      if (playFx) Sound.bookTap(true);
+    }
+    syncBookSliceUI();
+  }
+
+  function pulseCharUnits() {
+    if (!bookTianzigeRowEl) return;
+    var units = bookTianzigeRowEl.querySelectorAll(".char-unit");
+    for (var i = 0; i < units.length; i++) {
+      (function (el, idx) {
+        setTimeout(function () {
+          el.classList.add("is-speaking");
+          setTimeout(function () {
+            el.classList.remove("is-speaking");
+          }, 420);
+        }, idx * 240);
+      })(units[i], i);
+    }
+  }
+
+  function renderTianzigeCharacters(fruitKey) {
+    if (!bookTianzigeRowEl) return;
+    bookTianzigeRowEl.innerHTML = "";
+    var entry = Catalog.ENTRIES[fruitKey];
+    if (!entry) return;
+
+    for (var i = 0; i < entry.chars.length; i++) {
+      (function (ch, py) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "char-unit";
+        btn.setAttribute("aria-label", ch + "，拼音 " + py + "，点击朗读");
+
+        var pyEl = document.createElement("span");
+        pyEl.className = "pinyin-txt";
+        pyEl.textContent = py;
+
+        var boxEl = document.createElement("span");
+        boxEl.className = "tianzige-box";
+
+        var hzEl = document.createElement("span");
+        hzEl.className = "hanzi-txt";
+        hzEl.textContent = ch;
+
+        boxEl.appendChild(hzEl);
+        btn.appendChild(pyEl);
+        btn.appendChild(boxEl);
+
+        btn.addEventListener("click", function () {
+          btn.classList.add("is-speaking");
+          setTimeout(function () {
+            btn.classList.remove("is-speaking");
+          }, 480);
+          Sound.bookTap(true);
+          Sound.speak(ch, "zh-CN");
+        });
+
+        bookTianzigeRowEl.appendChild(btn);
+      })(entry.chars[i], entry.pinyin[i] || "");
+    }
+  }
+
+  function selectBookFruit(fruitKey, autoSpeak) {
+    var fk = Catalog.ENTRIES[fruitKey] ? fruitKey : "watermelon";
+    bookState.selectedKey = fk;
+    var entry = Catalog.ENTRIES[fk];
+    var slicedCount = save.collected[fk] || 0;
+
+    mountBookFruit3D(fk);
+    renderTianzigeCharacters(fk);
+    refreshBookStripUI();
+
+    if (bookStampBadgeEl) {
+      if (slicedCount > 0) {
+        var stars = slicedCount >= 15 ? "★★★ " : slicedCount >= 5 ? "★★ " : "★ ";
+        bookStampBadgeEl.textContent = stars + "已收集 · 累计切开 " + slicedCount + " 颗";
+        bookStampBadgeEl.classList.add("is-unlocked");
+      } else {
+        bookStampBadgeEl.textContent = "待收集 · 快去游戏里切到它盖章";
+        bookStampBadgeEl.classList.remove("is-unlocked");
+      }
+    }
+
+    if (bookEnWordEl) bookEnWordEl.textContent = entry.en;
+    if (bookOuterTextEl) bookOuterTextEl.textContent = entry.outer;
+    if (bookInnerTextEl) bookInnerTextEl.textContent = entry.inner;
+    if (bookRhymeTextEl) bookRhymeTextEl.textContent = entry.rhyme.join("\n");
+
+    if (bookStripEl) {
+      var activeThumb = bookStripEl.querySelector('.book-thumb-btn[data-fruit="' + fk + '"]');
+      if (activeThumb && activeThumb.scrollIntoView) {
+        try {
+          activeThumb.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+        } catch (e) {
+          activeThumb.scrollIntoView(false);
+        }
+      }
+    }
+
+    var cnName = Catalog.nameOf(fk);
+    announce("水果图鉴：" + cnName + "，" + entry.en);
+    if (autoSpeak) {
+      pulseCharUnits();
+      Sound.speak(cnName, "zh-CN");
+    }
+  }
+
+  function enterBookState(fromState, preferredFruitKey) {
+    clearArenaEntities(false);
+    state = "book";
+    paused = false;
+    bookState.returnTo = fromState === "over" ? "over" : "home";
+    freezeTimer = 0;
+    frenzyTimer = 0;
+    syncPowerupOverlays();
+    syncBookEntryBadges();
+
+    playHudEl.hidden = true;
+    homeHeaderEl.hidden = true;
+    overCardEl.hidden = true;
+    pauseOverlayEl.hidden = true;
+    bookOverlayEl.hidden = false;
+
+    if (bookBackBtn) {
+      bookBackBtn.textContent = bookState.returnTo === "over" ? "← 返回结算" : "← 返回切水果";
+    }
+
+    buildBookStrip();
+    var startKey = preferredFruitKey && Catalog.ENTRIES[preferredFruitKey] ? preferredFruitKey : bookState.selectedKey;
+    selectBookFruit(startKey, true);
+  }
+
+  function leaveBookState() {
+    Sound.stopSpeech();
+    clearBookShowcase();
+    bookOverlayEl.hidden = true;
+    if (bookState.returnTo === "over") {
+      state = "over";
+      mountOverSummaryScene();
+    } else {
+      enterHomeState();
+    }
   }
 
   // ==================== HUD & OVERLAYS ====================
@@ -642,8 +1081,18 @@
     });
   }
 
+  var fruitDeck = [];
   function pickRandomNormalFruit() {
-    return NORMAL_KEYS[Math.floor(Math.random() * NORMAL_KEYS.length)];
+    if (fruitDeck.length === 0) {
+      fruitDeck = NORMAL_KEYS.slice();
+      for (var i = fruitDeck.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = fruitDeck[i];
+        fruitDeck[i] = fruitDeck[j];
+        fruitDeck[j] = tmp;
+      }
+    }
+    return fruitDeck.pop();
   }
 
   function spawnWave() {
@@ -984,6 +1433,7 @@
     Sound.giantExplode();
     addScore(20);
     addPopupStamp(scr.x, scr.y - 30, "💥 巨型大西瓜爆裂！+20", "#ff2e4c", 1.32);
+    recordFruitSliced("watermelon", scr.x, scr.y);
     syncPowerupOverlays();
   }
 
@@ -1130,6 +1580,7 @@
         camShake = comboChain.count >= 3 ? 0.065 : 0.03;
 
         addScore(fSpec.points || 1);
+        recordFruitSliced(af.fruitKey, scr.x, scr.y);
 
         // Special Power-up Triggers!
         if (fSpec.special === "ice") {
@@ -1198,12 +1649,31 @@
     if (Object.keys(activePointers).length >= 4 && !activePointers[key]) return false;
     Sound.unlock();
     var p = toLogicalPoint(ev);
+
+    // In 3D Fruit Encyclopedia mode, dragging on the left 3D podium rotates the 3D fruit 360°!
+    if (state === "book") {
+      if (p.x > STAGE_W * 0.5 || p.y < STAGE_H * 0.09 || p.y > STAGE_H * 0.82) return false;
+      activePointers[key] = {
+        startX: p.x,
+        startY: p.y,
+        x: p.x,
+        y: p.y,
+        movedDist: 0,
+        isBookDrag: true,
+        history: [{ x: p.x, y: p.y, t: performance.now() }],
+      };
+      bookState.dragging = true;
+      bookState.velY = 0;
+      return true;
+    }
+
     activePointers[key] = {
       startX: p.x,
       startY: p.y,
       x: p.x,
       y: p.y,
       movedDist: 0,
+      isBookDrag: false,
       history: [{ x: p.x, y: p.y, t: performance.now() }],
     };
     pushTrailPoint(key, p.x, p.y);
@@ -1219,6 +1689,18 @@
     if (dist < 2) return true;
 
     ptr.movedDist += dist;
+
+    if (ptr.isBookDrag || state === "book") {
+      var dx = p.x - ptr.x;
+      var dy = p.y - ptr.y;
+      bookState.rotY += dx * 0.011;
+      bookState.rotX = Math.max(-0.82, Math.min(0.82, bookState.rotX + dy * 0.009));
+      bookState.velY = Math.max(-3.5, Math.min(3.5, dx * 0.06));
+      ptr.x = p.x;
+      ptr.y = p.y;
+      return true;
+    }
+
     var now = performance.now();
     ptr.history.push({ x: p.x, y: p.y, t: now });
     while (ptr.history.length > 8 && now - ptr.history[0].t > 90) {
@@ -1243,6 +1725,7 @@
     Sound.unlock(); // iOS 12 Safari reliably resumes WebAudio on touchend/pointerup
     if (id === undefined) {
       activePointers = {};
+      bookState.dragging = false;
       for (var t = 0; t < bladeTrails.length; t++) bladeTrails[t].active = false;
       comboChain.count = 0;
       comboChain.timer = 0;
@@ -1251,6 +1734,18 @@
     var key = String(id);
     var ptr = activePointers[key];
     if (!ptr) return;
+
+    if (ptr.isBookDrag) {
+      bookState.dragging = false;
+      if (ptr.movedDist < 14 && state === "book" && bookState.root) {
+        var bScr = worldToScreen(bookState.root.position);
+        if (Math.hypot(ptr.startX - bScr.x, ptr.startY - bScr.y) <= 175) {
+          toggleBookFruitCut(true);
+        }
+      }
+      delete activePointers[key];
+      return;
+    }
 
     // Accessibility & young-kid tap support: tapping a 3D menu ring fruit slices it cleanly!
     if (ptr.movedDist < 12 && (state === "home" || state === "over")) {
@@ -1367,7 +1862,16 @@
   function syncSoundUI() {
     var on = Sound.isEnabled();
     if (homeSoundBtn) homeSoundBtn.textContent = on ? "🔊" : "🔇";
+    if (bookSoundBtn) bookSoundBtn.textContent = on ? "🔊" : "🔇";
     if (soundToggleBtn) soundToggleBtn.textContent = on ? "声音：开 🔊" : "声音：关 🔇";
+  }
+
+  function flipSoundToggle() {
+    Sound.setEnabled(!Sound.isEnabled());
+    save.sound = Sound.isEnabled();
+    persistSave();
+    syncSoundUI();
+    if (Sound.isEnabled()) Sound.unlock();
   }
 
   function togglePause(force) {
@@ -1397,24 +1901,69 @@
     Sound.unlock();
     enterHomeState();
   });
-  homeSoundBtn.addEventListener("click", function () {
-    Sound.setEnabled(!Sound.isEnabled());
-    save.sound = Sound.isEnabled();
-    persistSave();
-    syncSoundUI();
-    if (Sound.isEnabled()) Sound.unlock();
-  });
-  soundToggleBtn.addEventListener("click", function () {
-    Sound.setEnabled(!Sound.isEnabled());
-    save.sound = Sound.isEnabled();
-    persistSave();
-    syncSoundUI();
-    if (Sound.isEnabled()) Sound.unlock();
-  });
+  homeSoundBtn.addEventListener("click", flipSoundToggle);
+  soundToggleBtn.addEventListener("click", flipSoundToggle);
+  if (bookSoundBtn) bookSoundBtn.addEventListener("click", flipSoundToggle);
+
+  if (homeBookBtn) {
+    homeBookBtn.addEventListener("click", function () {
+      Sound.unlock();
+      Sound.bookTap(true);
+      enterBookState("home", bookState.selectedKey);
+    });
+  }
+  if (overBookBtn) {
+    overBookBtn.addEventListener("click", function () {
+      Sound.unlock();
+      Sound.bookTap(true);
+      var pick = roundNewUnlocks.length > 0 ? roundNewUnlocks[0] : bookState.selectedKey;
+      enterBookState("over", pick);
+    });
+  }
+  if (bookBackBtn) {
+    bookBackBtn.addEventListener("click", function () {
+      Sound.bookTap(false);
+      leaveBookState();
+    });
+  }
+  if (bookSliceToggleBtn) {
+    bookSliceToggleBtn.addEventListener("click", function () {
+      toggleBookFruitCut(true);
+    });
+  }
+  if (bookSpeakEnBtn) {
+    bookSpeakEnBtn.addEventListener("click", function () {
+      var entry = Catalog.ENTRIES[bookState.selectedKey];
+      if (!entry) return;
+      Sound.bookTap(true);
+      Sound.speak(entry.en, "en-US");
+    });
+  }
+  if (bookSpeakZhBtn) {
+    bookSpeakZhBtn.addEventListener("click", function () {
+      var cn = Catalog.nameOf(bookState.selectedKey);
+      if (!cn) return;
+      Sound.bookTap(true);
+      pulseCharUnits();
+      Sound.speak(cn + "，" + cn, "zh-CN");
+    });
+  }
+  if (bookSpeakRhymeBtn) {
+    bookSpeakRhymeBtn.addEventListener("click", function () {
+      var entry = Catalog.ENTRIES[bookState.selectedKey];
+      if (!entry) return;
+      Sound.bookTap(true);
+      Sound.speak(entry.rhyme.join(""), "zh-CN");
+    });
+  }
 
   window.addEventListener("keydown", function (ev) {
-    if (ev.key === "Escape" && state === "playing") {
-      togglePause();
+    if (ev.key === "Escape") {
+      if (state === "playing") {
+        togglePause();
+      } else if (state === "book") {
+        leaveBookState();
+      }
     }
   });
 
@@ -1464,8 +2013,30 @@
       rf.spinGroup.rotation.x = 0.28 + Math.sin(timeSec * 1.8 + m) * 0.12;
       rf.ringAngle += rawDt * 0.65;
       var bob = Math.sin(timeSec * 2.4 + m * 1.3) * 0.08;
-      rf.root.position.y = (state === "home" ? (m === 1 ? -0.42 : -0.48) : -1.18) + bob;
+      rf.root.position.y = (state === "home" ? (m === 1 ? -0.42 : -0.48) : -1.24) + bob;
       rf.shadow.position.y = rf.root.position.y - 0.24;
+    }
+
+    // Update 3D Encyclopedia Showcase Fruit (smooth drag inertia + gentle turntable + spring scale)
+    if (state === "book" && bookState.pivot && bookState.root) {
+      bookState.ringAngle += rawDt * 0.42;
+      bookState.popScale += (1.0 - bookState.popScale) * Math.min(1, rawDt * 12);
+      if (!bookState.dragging) {
+        var targetSpin = bookState.isCut ? Math.sin(timeSec * 1.15) * 0.22 : 0.62;
+        bookState.velY += (targetSpin - bookState.velY) * Math.min(1, rawDt * 4.5);
+        bookState.rotY += bookState.velY * rawDt;
+        if (bookState.isCut) {
+          // Gently sway around front view when hands-off so both peel and cross-section stay readable
+          bookState.rotY *= 1 - Math.min(0.5, rawDt * 0.4);
+        }
+      }
+      bookState.pivot.rotation.set(bookState.rotX, bookState.rotY, 0);
+      bookState.pivot.scale.setScalar(bookState.baseScale * bookState.popScale);
+      var bookBob = Math.sin(timeSec * 2.1) * 0.05;
+      bookState.root.position.y = 0.27 + bookBob;
+      if (bookState.shadow) {
+        bookState.shadow.position.y = bookState.root.position.y - 0.34;
+      }
     }
 
     // Active Gameplay Timers & Wave Spawning
@@ -1682,6 +2253,41 @@
   // ==================== 2D OVERLAY RENDERER (RINGS, BLADE, COMBOS, SPARKS) ====================
   function render2DFx(dt, timeSec) {
     fxCtx.clearRect(0, 0, STAGE_W, STAGE_H);
+
+    // 0. Hand-Crafted Clay Showcase Pedestal Ring in 3D Fruit Encyclopedia Mode
+    if (state === "book" && bookState.root) {
+      var bPos = worldToScreen(bookState.root.position);
+      var bEntry = Catalog.ENTRIES[bookState.selectedKey];
+      var bCol = (bEntry && bEntry.color) || "#ff9419";
+      var bR = bookState.isCut ? 174 : 152;
+
+      fxCtx.save();
+      fxCtx.translate(bPos.x, bPos.y);
+      fxCtx.beginPath();
+      fxCtx.arc(0, 0, bR + 8, 0, Math.PI * 2);
+      fxCtx.fillStyle = "rgba(46, 20, 6, 0.16)";
+      fxCtx.fill();
+
+      fxCtx.save();
+      fxCtx.rotate(bookState.ringAngle);
+      fxCtx.beginPath();
+      fxCtx.arc(0, 0, bR, 0, Math.PI * 2);
+      fxCtx.lineWidth = 6;
+      fxCtx.setLineDash([18, 13]);
+      fxCtx.strokeStyle = bCol;
+      fxCtx.stroke();
+      fxCtx.restore();
+
+      var hintStr = bookState.isCut ? "👆 拖动可360°观察果皮与果肉" : "👆 手指拖动360°旋转 · 点一点切开";
+      fxCtx.font = '800 14px "PingFang SC", "Microsoft YaHei", sans-serif';
+      fxCtx.textAlign = "center";
+      fxCtx.lineWidth = 4.5;
+      fxCtx.strokeStyle = "rgba(46, 20, 6, 0.78)";
+      fxCtx.strokeText(hintStr, 0, bR + 30);
+      fxCtx.fillStyle = "#fff8ec";
+      fxCtx.fillText(hintStr, 0, bR + 30);
+      fxCtx.restore();
+    }
 
     // 1. Hand-Crafted Clay Dojo Rings around Home / Game Over 3D Fruits!
     for (var m = 0; m < menuRingFruits.length; m++) {
@@ -1970,6 +2576,9 @@
         timeLeft: timeLeft,
         activeCount: activeFruits.length,
         hasGiant: Boolean(giantState),
+        collectedCount: getCollectedCount(),
+        bookFruit: bookState.selectedKey,
+        bookIsCut: bookState.isCut,
         menuRings: menuRingFruits.map(function (r) {
           var s = worldToScreen(r.root.position);
           return { action: r.actionId, sx: s.x, sy: s.y };
@@ -1978,6 +2587,9 @@
     },
     startRound: startRound,
     enterHomeState: enterHomeState,
+    enterBookState: enterBookState,
+    selectBookFruit: selectBookFruit,
+    toggleBookFruitCut: toggleBookFruitCut,
     spawnGiantWatermelon: spawnGiantWatermelon,
     swipeScreen: function (x0, y0, x1, y1) {
       pushTrailPoint("api", x0, y0);
@@ -2034,7 +2646,7 @@
     resizeStage();
     var jobs = [];
 
-    // Preload all 10 Soft-Clay & Jelly fruit peel + cross-section textures
+    // Preload all 18 Soft-Clay & Jelly fruit peel + cross-section textures (16 normal + ice + frenzy)
     Object.keys(FRUITS).forEach(function (fk) {
       jobs.push(
         Promise.all([
@@ -2043,9 +2655,10 @@
         ]).then(function (pair) {
           var peelTex = makeThreeTexture(pair[0], true);
           var fleshTex = makeThreeTexture(pair[1], true);
+          var isFuzzy = fk === "kiwi" || fk === "peach" || fk === "coconut" || fk === "melon";
           var peelMat = new THREE.MeshStandardMaterial({
             map: peelTex,
-            roughness: fk === "kiwi" ? 0.58 : 0.36,
+            roughness: isFuzzy ? 0.58 : 0.36,
             metalness: 0.02,
           });
           var fleshMat = new THREE.MeshStandardMaterial({
@@ -2053,7 +2666,7 @@
             roughness: 0.14,
             metalness: 0.02,
             emissive: FRUITS[fk].juiceColor,
-            emissiveIntensity: fk === "ice" || fk === "frenzy" ? 0.14 : 0.06,
+            emissiveIntensity: fk === "ice" || fk === "frenzy" ? 0.14 : 0.05,
           });
           fruitMats[fk] = [peelMat, fleshMat];
         })

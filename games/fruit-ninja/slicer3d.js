@@ -16,6 +16,14 @@
     "mango",
     "dragon",
     "berry",
+    "peach",
+    "lemon",
+    "pear",
+    "pineapple",
+    "coconut",
+    "pomegranate",
+    "avocado",
+    "melon",
   ];
 
   var FRUITS = {
@@ -99,6 +107,86 @@
       stem: "blossom",
       points: 1,
     },
+    peach: {
+      name: "水蜜桃",
+      radius: 0.78,
+      scaleY: 1.0,
+      juiceColor: 0xffa070,
+      splatColor: 0xf98a62,
+      profile: "peach",
+      stem: "peachLeaf",
+      points: 1,
+    },
+    lemon: {
+      name: "柠檬",
+      radius: 0.66,
+      scaleY: 1.3,
+      juiceColor: 0xffe03a,
+      splatColor: 0xf2cf1e,
+      profile: "lemon",
+      stem: "tinyNub",
+      points: 1,
+    },
+    pear: {
+      name: "香梨",
+      radius: 0.74,
+      scaleY: 1.28,
+      juiceColor: 0xe8f08a,
+      splatColor: 0xcfdc5a,
+      profile: "pear",
+      stem: "appleStem",
+      points: 1,
+    },
+    pineapple: {
+      name: "菠萝",
+      radius: 0.74,
+      scaleY: 1.3,
+      juiceColor: 0xffd021,
+      splatColor: 0xf5bf12,
+      profile: "pineapple",
+      stem: "pineappleCrown",
+      points: 2,
+    },
+    coconut: {
+      name: "椰子",
+      radius: 0.8,
+      scaleY: 1.02,
+      juiceColor: 0xf4f1e8,
+      splatColor: 0xe8e2d0,
+      profile: "citrus",
+      stem: "coconutEyes",
+      points: 2,
+    },
+    pomegranate: {
+      name: "石榴",
+      radius: 0.78,
+      scaleY: 0.96,
+      juiceColor: 0xe0123a,
+      splatColor: 0xc80c30,
+      profile: "apple",
+      stem: "pomCrown",
+      points: 1,
+    },
+    avocado: {
+      name: "牛油果",
+      radius: 0.7,
+      scaleY: 1.28,
+      juiceColor: 0xa6d24a,
+      splatColor: 0x8fc13a,
+      profile: "pear",
+      stem: "button",
+      points: 1,
+    },
+    melon: {
+      name: "哈密瓜",
+      radius: 0.88,
+      scaleY: 1.1,
+      juiceColor: 0xffa23c,
+      splatColor: 0xf58e2a,
+      profile: "oval",
+      stem: "melonVine",
+      points: 1,
+    },
     ice: {
       name: "冰冻雪花果",
       radius: 0.84,
@@ -138,6 +226,19 @@
     if (profile === "mango") {
       return base * (0.95 + 0.09 * Math.sin(t * Math.PI * 2));
     }
+    if (profile === "pear") {
+      // plump lower belly tapering into a slender upper neck
+      return base * (1.08 - 0.5 * Math.pow(t, 1.6));
+    }
+    if (profile === "lemon") {
+      return Math.pow(base, 0.82) * (0.96 + 0.04 * base);
+    }
+    if (profile === "peach") {
+      return base * (1.02 + 0.05 * Math.sin((t - 0.3) * Math.PI)) * (1 - 0.12 * Math.pow(t, 4));
+    }
+    if (profile === "pineapple") {
+      return Math.pow(base, 0.62);
+    }
     return base;
   }
 
@@ -147,8 +248,23 @@
       var topDimple = Math.exp(-Math.pow((1 - t) * 9, 2)) * 0.15;
       var botDimple = Math.exp(-Math.pow(t * 10, 2)) * 0.09;
       y = y - topDimple + botDimple;
+    } else if (profile === "lemon") {
+      // little pointed nubs on both poles
+      y += Math.exp(-Math.pow((1 - t) * 7, 2)) * 0.13 * scaleY;
+      y -= Math.exp(-Math.pow(t * 7, 2)) * 0.13 * scaleY;
+    } else if (profile === "peach") {
+      y += Math.exp(-Math.pow((1 - t) * 6, 2)) * 0.1 * scaleY;
+    } else if (profile === "pineapple") {
+      y -= Math.exp(-Math.pow((1 - t) * 8, 2)) * 0.05 * scaleY;
     }
     return y;
+  }
+
+  // Peach gets a soft vertical cleft groove along one side
+  function radialFactor(profile, ang) {
+    if (profile !== "peach") return 1;
+    var c = Math.cos(ang);
+    return c > 0 ? 1 - 0.075 * Math.pow(c, 8) : 1;
   }
 
   var cachedBaseGeos = {};
@@ -158,8 +274,8 @@
     var spec = FRUITS[fruitKey] || FRUITS.watermelon;
     var R = spec.radius;
     var sy = spec.scaleY;
-    var segU = 28;
-    var segV = 18;
+    var segU = 36;
+    var segV = 24;
 
     var ringPts = [];
     for (var iv = 0; iv <= segV; iv++) {
@@ -170,15 +286,56 @@
       ringPts.push({ r: rr, y: yy, v: t });
     }
 
+    // Compute smooth analytic profile slope (nr, ny) per ring so clay shading is buttery-smooth without flat facets
+    for (var k = 0; k <= segV; k++) {
+      if (k === 0) {
+        ringPts[k].nr = 0;
+        ringPts[k].ny = -1;
+      } else if (k === segV) {
+        ringPts[k].nr = 0;
+        ringPts[k].ny = 1;
+      } else {
+        var dr = ringPts[k + 1].r - ringPts[k - 1].r;
+        var dy = ringPts[k + 1].y - ringPts[k - 1].y;
+        var nLen = Math.hypot(dy, -dr) || 1;
+        ringPts[k].nr = dy / nLen;
+        ringPts[k].ny = -dr / nLen;
+      }
+    }
+
+    // Precompute exact wrapped trig table so u=0 and u=1 share bit-identical 3D seam positions (prevents z=0 seam leaks!)
+    var cosTab = [];
+    var sinTab = [];
+    var radTab = [];
+    for (var iu = 0; iu < segU; iu++) {
+      var ang = (iu / segU) * Math.PI * 2;
+      var ca = iu === 0 ? 1 : iu * 2 === segU ? -1 : Math.cos(ang);
+      var sa = iu === 0 || iu * 2 === segU ? 0 : Math.sin(ang);
+      cosTab.push(ca);
+      sinTab.push(sa);
+      radTab.push(radialFactor(spec.profile, ang));
+    }
+
     var positions = [];
     var normals = [];
     var uvs = [];
 
-    function pushVert(px, py, pz, u, v) {
+    function pushRingVert(ring, idxU, uCoord) {
+      var m = idxU % segU;
+      var ca = cosTab[m];
+      var sa = sinTab[m];
+      var rf = radTab[m];
+      var px = ca * ring.r * rf;
+      var py = ring.y;
+      var pz = sa * ring.r * rf;
       positions.push(px, py, pz);
-      var len = Math.hypot(px, py / (sy * sy), pz) || 1;
-      normals.push(px / len, py / (sy * sy) / len, pz / len);
-      uvs.push(u, v);
+
+      var nx = ca * ring.nr;
+      var ny = ring.ny;
+      var nz = sa * ring.nr;
+      var nl = Math.hypot(nx, ny, nz) || 1;
+      normals.push(nx / nl, ny / nl, nz / nl);
+      uvs.push(uCoord, ring.v);
     }
 
     for (var j = 0; j < segV; j++) {
@@ -187,27 +344,16 @@
       for (var i = 0; i < segU; i++) {
         var u0 = i / segU;
         var u1 = (i + 1) / segU;
-        var a0 = u0 * Math.PI * 2;
-        var a1 = u1 * Math.PI * 2;
-
-        var p00x = Math.cos(a0) * r0.r;
-        var p00z = Math.sin(a0) * r0.r;
-        var p10x = Math.cos(a1) * r0.r;
-        var p10z = Math.sin(a1) * r0.r;
-        var p01x = Math.cos(a0) * r1.r;
-        var p01z = Math.sin(a0) * r1.r;
-        var p11x = Math.cos(a1) * r1.r;
-        var p11z = Math.sin(a1) * r1.r;
 
         if (j > 0) {
-          pushVert(p00x, r0.y, p00z, u0, r0.v);
-          pushVert(p01x, r1.y, p01z, u0, r1.v);
-          pushVert(p10x, r0.y, p10z, u1, r0.v);
+          pushRingVert(r0, i, u0);
+          pushRingVert(r1, i, u0);
+          pushRingVert(r0, i + 1, u1);
         }
         if (j < segV - 1) {
-          pushVert(p10x, r0.y, p10z, u1, r0.v);
-          pushVert(p01x, r1.y, p01z, u0, r1.v);
-          pushVert(p11x, r1.y, p11z, u1, r1.v);
+          pushRingVert(r0, i + 1, u1);
+          pushRingVert(r1, i, u0);
+          pushRingVert(r1, i + 1, u1);
         }
       }
     }
@@ -216,7 +362,6 @@
     geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
     geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
     geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-    geo.computeVertexNormals();
     cachedBaseGeos[fruitKey] = geo;
     return geo;
   }
@@ -227,6 +372,9 @@
   var sharedClayIce = null;
   var sharedClayGold = null;
   var sharedClayIndigo = null;
+  var sharedClayLeafDark = null;
+  var sharedClayCrimson = null;
+  var sharedClayCocoa = null;
   var stemGeos = null;
 
   function ensureStemResources() {
@@ -246,6 +394,9 @@
       roughness: 0.3,
     });
     sharedClayIndigo = new THREE.MeshStandardMaterial({ color: 0x353c6e, roughness: 0.58 });
+    sharedClayLeafDark = new THREE.MeshStandardMaterial({ color: 0x2f8a46, roughness: 0.5, metalness: 0.02 });
+    sharedClayCrimson = new THREE.MeshStandardMaterial({ color: 0xb3122e, roughness: 0.42, metalness: 0.02 });
+    sharedClayCocoa = new THREE.MeshStandardMaterial({ color: 0x3a2214, roughness: 0.7, metalness: 0.02 });
 
     stemGeos = {
       petal: new THREE.SphereGeometry(0.15, 10, 8),
@@ -259,17 +410,99 @@
       gem: new THREE.OctahedronGeometry(0.18, 0),
       blossom: new THREE.TorusGeometry(0.13, 0.04, 7, 12),
       button: new THREE.CylinderGeometry(0.12, 0.14, 0.06, 10),
+      spike: new THREE.ConeGeometry(0.075, 0.58, 6),
+      crownTooth: new THREE.ConeGeometry(0.045, 0.15, 6),
+      crownBase: new THREE.CylinderGeometry(0.1, 0.13, 0.08, 10),
+      eye: new THREE.SphereGeometry(0.06, 8, 6),
+      tinyNub: new THREE.SphereGeometry(0.05, 8, 6),
     };
+  }
+
+  function stemTopFactor(profile) {
+    if (profile === "apple") return 0.84;
+    if (profile === "lemon") return 1.08;
+    if (profile === "peach") return 1.02;
+    if (profile === "pineapple") return 0.92;
+    return 0.96;
   }
 
   // Hand-pinched rounded soft-clay stems & leaves
   function createFruitStemGroup(fruitKey) {
     ensureStemResources();
     var spec = FRUITS[fruitKey] || FRUITS.watermelon;
-    var topY = spec.radius * spec.scaleY * (spec.profile === "apple" ? 0.84 : 0.96);
+    var topY = spec.radius * spec.scaleY * stemTopFactor(spec.profile);
     var group = new THREE.Group();
     group.position.y = topY;
 
+    if (spec.stem === "pineappleCrown") {
+      // Two layered rosettes of spiky clay leaves
+      for (var pl = 0; pl < 9; pl++) {
+        var inner = pl >= 6;
+        var spike = new THREE.Mesh(stemGeos.spike, inner ? sharedClayGreen : sharedClayLeafDark);
+        var pa = (pl / (inner ? 3 : 6)) * Math.PI * 2 + (inner ? 0.5 : 0);
+        var tilt = inner ? 0.18 : 0.62;
+        var len = inner ? 1.15 : 0.95;
+        spike.scale.set(1, len, 0.55);
+        spike.position.set(Math.cos(pa) * 0.07, 0.24 * len, Math.sin(pa) * 0.07);
+        spike.rotation.set(Math.sin(pa) * tilt, 0, -Math.cos(pa) * tilt);
+        group.add(spike);
+      }
+      return group;
+    }
+    if (spec.stem === "pomCrown") {
+      var cb = new THREE.Mesh(stemGeos.crownBase, sharedClayCrimson);
+      cb.position.y = 0.03;
+      group.add(cb);
+      for (var ct = 0; ct < 6; ct++) {
+        var tooth = new THREE.Mesh(stemGeos.crownTooth, sharedClayCrimson);
+        var ca = (ct / 6) * Math.PI * 2;
+        tooth.position.set(Math.cos(ca) * 0.1, 0.13, Math.sin(ca) * 0.1);
+        tooth.rotation.set(Math.sin(ca) * 0.35, 0, -Math.cos(ca) * 0.35);
+        group.add(tooth);
+      }
+      return group;
+    }
+    if (spec.stem === "coconutEyes") {
+      for (var ce = 0; ce < 3; ce++) {
+        var eye = new THREE.Mesh(stemGeos.eye, sharedClayCocoa);
+        var ea = (ce / 3) * Math.PI * 2;
+        eye.scale.set(1, 0.45, 1);
+        eye.position.set(Math.cos(ea) * 0.1, -0.005, Math.sin(ea) * 0.1);
+        group.add(eye);
+      }
+      return group;
+    }
+    if (spec.stem === "peachLeaf") {
+      var pStalk = new THREE.Mesh(stemGeos.nub, sharedClayWood);
+      pStalk.position.y = 0.04;
+      group.add(pStalk);
+      for (var lf2 = 0; lf2 < 2; lf2++) {
+        var pLeaf = new THREE.Mesh(stemGeos.leaf, sharedClayGreen);
+        var side = lf2 === 0 ? 1 : -1;
+        pLeaf.scale.set(1.5, 0.3, 0.78);
+        pLeaf.position.set(0.2 * side, 0.09, lf2 === 0 ? 0.03 : -0.05);
+        pLeaf.rotation.set(0, lf2 === 0 ? 0.3 : -0.5, 0.35 * side);
+        group.add(pLeaf);
+      }
+      return group;
+    }
+    if (spec.stem === "melonVine") {
+      var mStalk = new THREE.Mesh(stemGeos.nub, sharedClayGreen);
+      mStalk.position.y = 0.06;
+      group.add(mStalk);
+      var mVine = new THREE.Mesh(stemGeos.vine, sharedClayGreen);
+      mVine.scale.setScalar(0.8);
+      mVine.position.set(0.1, 0.15, 0);
+      mVine.rotation.y = 0.6;
+      group.add(mVine);
+      return group;
+    }
+    if (spec.stem === "tinyNub") {
+      var tn = new THREE.Mesh(stemGeos.tinyNub, sharedClayWood);
+      tn.scale.set(1, 0.7, 1);
+      group.add(tn);
+      return group;
+    }
     if (spec.stem === "calyx") {
       for (var i = 0; i < 5; i++) {
         var petal = new THREE.Mesh(stemGeos.petal, sharedClayGreen);
@@ -356,7 +589,9 @@
       var vx = posAttr[ix * 3] - p0.x;
       var vy = posAttr[ix * 3 + 1] - p0.y;
       var vz = posAttr[ix * 3 + 2] - p0.z;
-      return vx * n.x + vy * n.y + vz * n.z;
+      var d = vx * n.x + vy * n.y + vz * n.z;
+      // Nudge exact on-plane vertices consistently so plane-mesh intersection never degenerates at poles or meridians
+      return Math.abs(d) < 1e-5 ? 1e-5 : d;
     }
 
     function readVert(ix) {
@@ -479,16 +714,21 @@
       }
     }
 
-    function capUV(px, py, pz, flipU) {
+    // Map every rim point directly onto the circular flesh texture's outer rind ring (radius 0.482)
+    // so pear necks, strawberry tips, and oval cuts all align rind-to-peel with zero background bleed!
+    function capRimUV(px, py, pz, flipU) {
       var dx = px - cx;
       var dy = py - cy;
       var dz = pz - cz;
       var ru = (dx * uAxis.x + dy * uAxis.y + dz * uAxis.z) / maxU;
       var rv = (dx * vAxis.x + dy * vAxis.y + dz * vAxis.z) / maxV;
+      var rLen = Math.hypot(ru, rv) || 1;
+      ru /= rLen;
+      rv /= rLen;
       var signU = flipU ? -1 : 1;
       return [
-        Math.max(0.01, Math.min(0.99, 0.5 + signU * 0.482 * ru)),
-        Math.max(0.01, Math.min(0.99, 0.5 + 0.482 * rv)),
+        Math.max(0.015, Math.min(0.985, 0.5 + signU * 0.48 * ru)),
+        Math.max(0.015, Math.min(0.985, 0.5 + 0.48 * rv)),
       ];
     }
 
@@ -513,8 +753,8 @@
         var first = dot >= 0 ? p1 : p2;
         var second = dot >= 0 ? p2 : p1;
 
-        var uv1 = capUV(first.px, first.py, first.pz, flipU);
-        var uv2 = capUV(second.px, second.py, second.pz, flipU);
+        var uv1 = capRimUV(first.px, first.py, first.pz, flipU);
+        var uv2 = capRimUV(second.px, second.py, second.pz, flipU);
 
         peelBuf.p.push(cx, cy, cz, first.px, first.py, first.pz, second.px, second.py, second.pz);
         peelBuf.n.push(cnx, cny, cnz, cnx, cny, cnz, cnx, cny, cnz);

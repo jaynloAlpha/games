@@ -386,6 +386,13 @@ button {
   color: var(--clay-muted);
 }
 
+.home-book-btn {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  pointer-events: auto;
+}
+
 .home-sound-btn {
   position: absolute;
   top: 16px;
@@ -393,17 +400,69 @@ button {
   pointer-events: auto;
 }
 
+.book-pill-btn {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 2.5px solid #e4bc8a;
+  background: rgba(255, 250, 240, 0.95);
+  color: var(--clay-ink);
+  font-size: 14.5px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 8px 18px -8px rgba(38, 18, 6, 0.5);
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.book-pill-btn:hover {
+  transform: translateY(-1px) scale(1.03);
+  background: #fff;
+}
+
+.book-pill-btn:active {
+  transform: scale(0.95);
+}
+
+.book-pill-btn.is-compact {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 13px;
+  font-size: 13px;
+  background: #fff4e0;
+  border-color: #e4b578;
+}
+
+.book-pill-ico {
+  margin-right: 5px;
+  font-size: 17px;
+}
+
+.book-pill-count {
+  margin-left: 7px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ffedd5;
+  border: 1.5px solid #f5be78;
+  color: #b84314;
+  font-size: 12px;
+  font-weight: 900;
+}
+
 /* Round Summary Card (Upper half, keeping lower 3D Replay Rings unobstructed!) */
 .over-card {
   position: absolute;
-  top: 22px;
-  top: clamp(14px, 3vh, 30px);
+  top: 18px;
+  top: clamp(12px, 2.4vh, 26px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 9;
   width: 90%;
-  max-width: 520px;
-  padding: 16px 24px 15px;
+  max-width: 540px;
+  padding: 14px 22px 13px;
   border-radius: 26px;
   background: rgba(255, 251, 243, 0.95);
   border: 3px solid #e4bf90;
@@ -424,9 +483,9 @@ button {
 }
 
 .over-card h2 {
-  margin: 5px 0 10px;
-  font-size: 24px;
-  font-size: clamp(20px, 2.5vw, 27px);
+  margin: 4px 0 8px;
+  font-size: 23px;
+  font-size: clamp(19px, 2.3vw, 26px);
   font-weight: 900;
 }
 
@@ -437,7 +496,7 @@ button {
 
 .stat-box {
   flex: 1;
-  padding: 8px 6px;
+  padding: 7px 6px;
   border-radius: 16px;
   background: #f9efde;
   border: 1.5px solid #ead3b3;
@@ -457,21 +516,512 @@ button {
 .stat-num {
   display: block;
   margin-top: 2px;
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 900;
   color: var(--clay-ink);
 }
 
 .stat-num.is-primary {
   color: var(--clay-coral);
-  font-size: 26px;
+  font-size: 25px;
+}
+
+.over-unlock-banner {
+  margin-top: 8px;
+  padding: 5px 12px;
+  border-radius: 12px;
+  background: #fff6dc;
+  border: 1.5px solid #f4c362;
+  color: #9e470c;
+  font-size: 12.5px;
+  font-weight: 900;
+}
+
+.over-footer-row {
+  margin-top: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .over-tip {
-  margin: 10px 0 0;
-  font-size: 13px;
+  margin: 0;
+  font-size: 12.5px;
   font-weight: 700;
   color: var(--clay-muted);
+}
+
+/* Scheme 3: 3D Soft-Clay Fruit Literacy Encyclopedia ---------------------- */
+.book-overlay {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 14;
+  pointer-events: none;
+}
+
+.book-topbar {
+  position: absolute;
+  top: 10px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.book-nav-btn {
+  height: 42px;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 2.5px solid #e4bc8a;
+  background: rgba(255, 250, 240, 0.95);
+  color: var(--clay-ink);
+  font-size: 14.5px;
+  font-weight: 900;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 6px 16px -6px rgba(38, 18, 6, 0.45);
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.book-nav-btn:hover {
+  transform: scale(1.03);
+  background: #fff;
+}
+
+.book-nav-btn:active {
+  transform: scale(0.95);
+}
+
+.book-title-chip {
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(255, 250, 240, 0.94);
+  border: 2.5px solid #e4bc8a;
+  box-shadow: 0 8px 20px -10px rgba(38, 18, 6, 0.5);
+  display: inline-flex;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--clay-ink);
+}
+
+.book-progress-badge {
+  margin-left: 10px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #fde6dc;
+  color: var(--clay-coral-dark);
+  font-size: 12.5px;
+  font-weight: 900;
+}
+
+.book-sound-btn {
+  pointer-events: auto;
+}
+
+.book-stage-controls {
+  position: absolute;
+  left: 24.5%;
+  bottom: 20.5%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+.book-slice-btn {
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-size: 15px;
+  box-shadow: 0 10px 22px -8px rgba(68, 22, 6, 0.58);
+}
+
+.book-slice-btn.is-restore {
+  background: #2f9e44;
+  border-color: #237a33;
+}
+
+.book-card {
+  position: absolute;
+  top: 11.5%;
+  right: 2.6%;
+  bottom: 19.8%;
+  width: 48.5%;
+  padding: 14px 18px;
+  border-radius: 24px;
+  background: rgba(255, 251, 242, 0.96);
+  border: 3px solid #e4bf90;
+  box-shadow: 0 20px 44px -18px rgba(42, 20, 6, 0.58);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: auto;
+}
+
+.book-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.book-stamp-badge {
+  display: inline-block;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: #f3eadb;
+  border: 1.5px solid #dec7a4;
+  color: var(--clay-muted);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.book-stamp-badge.is-unlocked {
+  background: #fff4d2;
+  border-color: #f3bd48;
+  color: #a15206;
+}
+
+.book-en-btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1.5px solid #e4c9a2;
+  background: #fff8eb;
+  color: #5c3a1e;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.book-en-btn span + span {
+  margin-left: 6px;
+}
+
+.book-en-btn:hover {
+  background: #fff;
+  transform: scale(1.03);
+}
+
+.book-en-btn:active {
+  transform: scale(0.95);
+}
+
+/* Authentic Red-Dashed Tianzige + Tone Pinyin Cards */
+.tianzige-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin: 4px 0;
+}
+
+.char-unit {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  transition: transform 0.15s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+.char-unit + .char-unit {
+  margin-left: 12px;
+}
+
+.char-unit:hover {
+  transform: translateY(-2px) scale(1.04);
+}
+
+.char-unit:active,
+.char-unit.is-speaking {
+  transform: scale(1.1);
+}
+
+.pinyin-txt {
+  display: block;
+  margin-bottom: 4px;
+  font-family: "Helvetica Neue", Arial, "PingFang SC", sans-serif;
+  font-size: 19px;
+  font-size: clamp(15px, 1.8vw, 22px);
+  font-weight: 800;
+  color: #c43820;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+}
+
+.tianzige-box {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  width: clamp(50px, 6.2vw, 76px);
+  height: clamp(50px, 6.2vw, 76px);
+  border-radius: 12px;
+  background: #fffefb;
+  border: 2.5px solid #dc4c3e;
+  box-shadow: 0 6px 14px -6px rgba(140, 40, 20, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.char-unit.is-speaking .tianzige-box {
+  border-color: #f59f00;
+  background: #fff9db;
+  box-shadow: 0 0 0 3px rgba(245, 159, 0, 0.28);
+}
+
+.tianzige-box::before,
+.tianzige-box::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+.tianzige-box::before {
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 1.5px dashed rgba(220, 76, 62, 0.38);
+}
+
+.tianzige-box::after {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  border-left: 1.5px dashed rgba(220, 76, 62, 0.38);
+}
+
+.hanzi-txt {
+  position: relative;
+  z-index: 1;
+  font-family: "Kaiti SC", "STKaiti", "KaiTi", "DFKai-SB", "PingFang SC", "Microsoft YaHei", serif;
+  font-size: 42px;
+  font-size: clamp(31px, 4vw, 48px);
+  font-weight: 900;
+  color: #2f190a;
+  line-height: 1;
+}
+
+.book-features {
+  display: flex;
+  justify-content: space-between;
+}
+
+.feature-pill {
+  flex: 1;
+  padding: 6px 10px;
+  border-radius: 13px;
+  background: #f8efdf;
+  border: 1.5px solid #e7d1b0;
+  display: flex;
+  align-items: center;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.feature-pill + .feature-pill {
+  margin-left: 8px;
+}
+
+.feature-pill.is-active {
+  background: #fff4dc;
+  border-color: #f0ad38;
+  transform: scale(1.02);
+}
+
+.feature-k {
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: #ead6b8;
+  color: #5a381c;
+  font-size: 11px;
+  font-weight: 900;
+  margin-right: 7px;
+  flex-shrink: 0;
+}
+
+.feature-pill.is-active .feature-k {
+  background: #f59f00;
+  color: #fff;
+}
+
+.feature-v {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--clay-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.book-rhyme-wrap {
+  padding: 9px 12px;
+  border-radius: 16px;
+  background: #fdf5e7;
+  border: 1.5px solid #ecd7b6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.book-rhyme {
+  margin: 0;
+  font-size: 13px;
+  font-size: clamp(11.5px, 1.25vw, 14px);
+  font-weight: 800;
+  line-height: 1.48;
+  color: #513218;
+  white-space: pre-line;
+}
+
+.book-voice-actions {
+  display: flex;
+  flex-direction: column;
+  margin-left: 10px;
+  flex-shrink: 0;
+}
+
+.book-voice-btn {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 13px;
+  border-radius: 11px;
+  border: 2px solid #dfc198;
+  background: #fff9ee;
+  color: var(--clay-ink);
+  font-size: 12.5px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.book-voice-btn + .book-voice-btn {
+  margin-top: 6px;
+}
+
+.book-voice-btn.is-main {
+  background: var(--clay-coral);
+  border-color: var(--clay-coral-dark);
+  color: #fff;
+}
+
+.book-voice-btn:hover {
+  transform: scale(1.03);
+}
+
+.book-voice-btn:active {
+  transform: scale(0.95);
+}
+
+/* Bottom 16-Fruit Scrollable Shelf (Smooth pan-x on iPad 2018 Safari!) */
+.book-strip {
+  position: absolute;
+  left: 2.4%;
+  right: 2.4%;
+  bottom: 1.8%;
+  height: 16.5%;
+  min-height: 68px;
+  padding: 6px 10px;
+  border-radius: 20px;
+  background: rgba(255, 250, 240, 0.93);
+  border: 2.5px solid #e3bd8d;
+  box-shadow: 0 12px 28px -12px rgba(38, 18, 6, 0.55);
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  pointer-events: auto;
+}
+
+.book-strip::-webkit-scrollbar {
+  height: 5px;
+}
+
+.book-strip::-webkit-scrollbar-thumb {
+  background: rgba(160, 108, 56, 0.35);
+  border-radius: 999px;
+}
+
+.book-thumb-btn {
+  position: relative;
+  flex: 0 0 auto;
+  width: 68px;
+  height: 100%;
+  min-height: 56px;
+  padding: 4px 3px;
+  border-radius: 14px;
+  border: 2px solid transparent;
+  background: transparent;
+  color: var(--clay-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: pan-x manipulation;
+  transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+}
+
+.book-thumb-btn + .book-thumb-btn {
+  margin-left: 6px;
+}
+
+.book-thumb-btn:hover {
+  background: rgba(246, 232, 208, 0.65);
+}
+
+.book-thumb-btn.is-selected {
+  background: #fff3d6;
+  border-color: #ee8b28;
+  transform: translateY(-2px);
+}
+
+.book-thumb-img {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #e0be93;
+  box-shadow: 0 3px 7px -2px rgba(40, 18, 4, 0.35);
+}
+
+.book-thumb-name {
+  margin-top: 3px;
+  font-size: 11.5px;
+  font-weight: 900;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.book-thumb-star {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #ffb703;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
 }
 
 /* Pause Modal ------------------------------------------------------------- */
@@ -557,28 +1107,70 @@ button {
 }
 
 .icon-btn:focus-visible,
-.clay-btn:focus-visible {
+.clay-btn:focus-visible,
+.book-pill-btn:focus-visible,
+.book-nav-btn:focus-visible,
+.char-unit:focus-visible,
+.book-thumb-btn:focus-visible {
   outline: 3px solid var(--clay-coral);
   outline-offset: 2px;
 }
 
 /* iPad 2018 4:3 Portrait & Compact Screens */
-@media (max-width: 820px) {
+@media (max-width: 860px) {
   .title-plaque {
-    padding: 9px 20px 11px;
+    padding: 8px 18px 10px;
   }
   .title-plaque h1 {
-    font-size: 24px;
+    font-size: 23px;
   }
   .title-plaque p {
-    font-size: 12px;
+    font-size: 11.5px;
+  }
+  .book-pill-btn {
+    height: 38px;
+    min-height: 38px;
+    padding: 0 11px;
+    font-size: 12.5px;
   }
   .score-ico {
     width: 36px;
     height: 36px;
   }
   .over-card {
-    padding: 12px 16px;
-    max-width: 440px;
+    padding: 10px 15px;
+    max-width: 450px;
+  }
+  .book-card {
+    padding: 10px 12px;
+    width: 50%;
+    right: 2%;
+  }
+  .book-title-chip {
+    font-size: 13px;
+    padding: 4px 12px;
+  }
+  .book-nav-btn {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 12.5px;
+  }
+  .book-slice-btn {
+    height: 38px;
+    min-height: 38px;
+    padding: 0 14px;
+    font-size: 13px;
+  }
+  .book-thumb-btn {
+    width: 58px;
+    min-height: 48px;
+  }
+  .book-thumb-img {
+    width: 31px;
+    height: 31px;
+  }
+  .book-thumb-name {
+    font-size: 10.5px;
   }
 }

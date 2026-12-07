@@ -103,6 +103,13 @@
     },
     setEnabled: function (val) {
       enabled = Boolean(val);
+      if (!enabled && root.speechSynthesis) {
+        try {
+          root.speechSynthesis.cancel();
+        } catch (e) {
+          // Ignore
+        }
+      }
     },
     unlock: unlock,
     toss: function (count) {
@@ -171,6 +178,58 @@
       var chord = [523.25, 659.25, 783.99, 1046.5];
       for (var i = 0; i < chord.length; i++) {
         tone(chord[i], chord[i], 0.36, "triangle", 0.13, i * 0.075);
+      }
+    },
+    bookUnlock: function () {
+      var notes = [783.99, 1046.5, 1318.5, 1568.0];
+      for (var i = 0; i < notes.length; i++) {
+        tone(notes[i], notes[i] * 1.02, 0.22, "sine", 0.10, i * 0.05);
+      }
+    },
+    bookTap: function (high) {
+      tone(high ? 783.99 : 587.33, high ? 1046.5 : 783.99, 0.09, "triangle", 0.10, 0);
+    },
+    stopSpeech: function () {
+      if (root.speechSynthesis) {
+        try {
+          root.speechSynthesis.cancel();
+        } catch (e) {
+          // Ignore
+        }
+      }
+    },
+    speak: function (text, lang) {
+      if (!enabled || !text) return;
+      unlock();
+      if (typeof root.speechSynthesis === "undefined" || typeof root.SpeechSynthesisUtterance === "undefined") {
+        tone(659.25, 880.0, 0.14, "triangle", 0.12, 0);
+        return;
+      }
+      try {
+        root.speechSynthesis.cancel();
+        var utter = new root.SpeechSynthesisUtterance(text);
+        var targetLang = lang || "zh-CN";
+        utter.lang = targetLang;
+        utter.rate = targetLang.indexOf("en") === 0 ? 0.88 : 0.86;
+        utter.pitch = 1.06;
+        var voices = root.speechSynthesis.getVoices ? root.speechSynthesis.getVoices() : [];
+        var prefix = targetLang.slice(0, 2).toLowerCase();
+        for (var i = 0; i < voices.length; i++) {
+          var vLang = (voices[i].lang || "").toLowerCase();
+          if (vLang === targetLang.toLowerCase()) {
+            utter.voice = voices[i];
+            break;
+          }
+          if (!utter.voice && vLang.indexOf(prefix) === 0) {
+            utter.voice = voices[i];
+          }
+        }
+        if (root.speechSynthesis.paused) {
+          root.speechSynthesis.resume();
+        }
+        root.speechSynthesis.speak(utter);
+      } catch (e) {
+        tone(659.25, 880.0, 0.14, "triangle", 0.12, 0);
       }
     },
   };

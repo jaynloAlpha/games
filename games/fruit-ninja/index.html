@@ -54,8 +54,13 @@
 
       <!-- Home Title Crest (Top third only; bottom two-thirds hold the 3 sliceable 3D mode fruits!) -->
       <section id="homeHeader" class="home-header" aria-label="软陶水果忍者标题">
+        <button id="homeBookBtn" class="book-pill-btn home-book-btn" type="button" aria-label="打开3D水果识字图鉴">
+          <span class="book-pill-ico" aria-hidden="true">📖</span>
+          <span>水果图鉴</span>
+          <span id="homeBookCount" class="book-pill-count">0/16</span>
+        </button>
         <div class="title-plaque">
-          <span class="title-tag">CLAY PLAY · 3D 软陶手作</span>
+          <span class="title-tag">CLAY PLAY · 3D 软陶手作 · 16种鲜果</span>
           <h1>软陶水果忍者</h1>
           <p>手指划过下方旋转的 3D 水果，一刀切开即可开局！</p>
         </div>
@@ -80,7 +85,69 @@
             <strong id="finalComboVal" class="stat-num">0 连</strong>
           </div>
         </div>
-        <p class="over-tip">挥刀切开下方 3D 水果（或直接点击）继续挑战！</p>
+        <div id="overUnlockBanner" class="over-unlock-banner" hidden></div>
+        <div class="over-footer-row">
+          <span class="over-tip">挥刀切开下方 3D 水果继续挑战！</span>
+          <button id="overBookBtn" class="book-pill-btn is-compact" type="button">
+            <span aria-hidden="true">📖</span>
+            <span id="overBookBtnText">看水果图鉴</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Scheme 3: Interactive 3D Soft-Clay Fruit Literacy Encyclopedia (Reuses single WebGL stage on left!) -->
+      <section id="bookOverlay" class="book-overlay" hidden aria-label="我的 3D 软陶水果识字图鉴">
+        <header class="book-topbar">
+          <button id="bookBackBtn" class="book-nav-btn" type="button">← 返回切水果</button>
+          <div class="book-title-chip">
+            <span>📖 我的 3D 软陶水果图鉴</span>
+            <strong id="bookProgressText" class="book-progress-badge">已点亮 0/16</strong>
+          </div>
+          <button id="bookSoundBtn" class="icon-btn book-sound-btn" type="button" aria-label="切换声音" title="声音开关">🔊</button>
+        </header>
+
+        <!-- Left 3D Stage Controls (sits below the live 3D rotating / cleaved fruit on #glCanvas) -->
+        <div class="book-stage-controls">
+          <button id="bookSliceToggleBtn" class="clay-btn primary book-slice-btn" type="button">🔪 切一刀看果肉</button>
+        </div>
+
+        <!-- Right Handcrafted Storybook Literacy Card -->
+        <article class="book-card" aria-live="polite">
+          <div class="book-card-head">
+            <span id="bookStampBadge" class="book-stamp-badge">待收集</span>
+            <button id="bookSpeakEnBtn" class="book-en-btn" type="button" title="点击朗读英文">
+              <span id="bookEnWord">Watermelon</span>
+              <span aria-hidden="true">🔊</span>
+            </button>
+          </div>
+
+          <!-- Tianzige Characters + Tone Pinyin -->
+          <div id="bookTianzigeRow" class="tianzige-row" role="group" aria-label="汉字与拼音田字格，点击可朗读"></div>
+
+          <!-- Outer Peel vs Inner Cross-Section Feature Tags -->
+          <div class="book-features">
+            <div id="bookOuterTag" class="feature-pill">
+              <span class="feature-k">外皮</span>
+              <span id="bookOuterText" class="feature-v">绿皮 · 深浅条纹</span>
+            </div>
+            <div id="bookInnerTag" class="feature-pill">
+              <span class="feature-k">切开</span>
+              <span id="bookInnerText" class="feature-v">红果肉 · 黑籽籽</span>
+            </div>
+          </div>
+
+          <!-- 4-Line Kids' Rhyme + Voice Buttons -->
+          <div class="book-rhyme-wrap">
+            <p id="bookRhymeText" class="book-rhyme"></p>
+            <div class="book-voice-actions">
+              <button id="bookSpeakZhBtn" class="book-voice-btn is-main" type="button">🔊 读汉字</button>
+              <button id="bookSpeakRhymeBtn" class="book-voice-btn" type="button">🎵 读儿歌</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Bottom 16-Fruit Scrollable Selector Shelf -->
+        <nav id="bookStrip" class="book-strip" aria-label="选择要认识的水果"></nav>
       </section>
 
       <!-- Compact Pause Modal -->
@@ -102,8 +169,9 @@
   </main>
 
   <script src="vendor/three-0.149.0.min.js"></script>
-  <script src="slicer3d.js?v=2"></script>
-  <script src="sound.js?v=2"></script>
-  <script src="game.js?v=2"></script>
+  <script src="slicer3d.js?v=3"></script>
+  <script src="catalog.js?v=3"></script>
+  <script src="sound.js?v=3"></script>
+  <script src="game.js?v=3"></script>
 </body>
 </html>
