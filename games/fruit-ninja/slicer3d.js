@@ -1,0 +1,534 @@
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory(require("./vendor/three-0.149.0.min.js"));
+  } else {
+    root.ClayFruitSlicer3D = factory(root.THREE);
+  }
+})(typeof self !== "undefined" ? self : this, function (THREE) {
+  "use strict";
+
+  var NORMAL_FRUIT_KEYS = [
+    "watermelon",
+    "orange",
+    "kiwi",
+    "strawberry",
+    "apple",
+    "mango",
+    "dragon",
+    "berry",
+  ];
+
+  var FRUITS = {
+    watermelon: {
+      name: "大西瓜",
+      radius: 0.92,
+      scaleY: 1.08,
+      juiceColor: 0xff3654,
+      splatColor: 0xf42c49,
+      profile: "oval",
+      stem: "vine",
+      points: 1,
+    },
+    orange: {
+      name: "阳光甜橙",
+      radius: 0.78,
+      scaleY: 0.95,
+      juiceColor: 0xff9419,
+      splatColor: 0xf98412,
+      profile: "citrus",
+      stem: "leaf",
+      points: 1,
+    },
+    kiwi: {
+      name: "奇异果",
+      radius: 0.72,
+      scaleY: 1.12,
+      juiceColor: 0x67cc32,
+      splatColor: 0x5ab828,
+      profile: "oval",
+      stem: "button",
+      points: 1,
+    },
+    strawberry: {
+      name: "红草莓",
+      radius: 0.74,
+      scaleY: 1.08,
+      juiceColor: 0xff2e4c,
+      splatColor: 0xeb2442,
+      profile: "strawberry",
+      stem: "calyx",
+      points: 1,
+    },
+    apple: {
+      name: "红苹果",
+      radius: 0.79,
+      scaleY: 0.98,
+      juiceColor: 0xff5a52,
+      splatColor: 0xf04842,
+      profile: "apple",
+      stem: "appleStem",
+      points: 1,
+    },
+    mango: {
+      name: "黄金芒",
+      radius: 0.80,
+      scaleY: 1.14,
+      juiceColor: 0xffbe1e,
+      splatColor: 0xf5ab12,
+      profile: "mango",
+      stem: "leaf",
+      points: 1,
+    },
+    dragon: {
+      name: "火龙果",
+      radius: 0.82,
+      scaleY: 1.14,
+      juiceColor: 0xff3b94,
+      splatColor: 0xeb2c84,
+      profile: "oval",
+      stem: "tuft",
+      points: 2,
+    },
+    berry: {
+      name: "蓝莓果",
+      radius: 0.68,
+      scaleY: 0.90,
+      juiceColor: 0x7a5cf6,
+      splatColor: 0x684be2,
+      profile: "citrus",
+      stem: "blossom",
+      points: 1,
+    },
+    ice: {
+      name: "冰冻雪花果",
+      radius: 0.84,
+      scaleY: 0.96,
+      juiceColor: 0x56dcff,
+      splatColor: 0x42c8f5,
+      profile: "citrus",
+      stem: "crystal",
+      points: 3,
+      special: "ice",
+    },
+    frenzy: {
+      name: "彩虹喷泉果",
+      radius: 0.88,
+      scaleY: 1.04,
+      juiceColor: 0xff70a6,
+      splatColor: 0xff5c97,
+      profile: "apple",
+      stem: "starCrown",
+      points: 3,
+      special: "frenzy",
+    },
+  };
+
+  function evalFruitProfile(profile, t) {
+    var theta = t * Math.PI;
+    var base = Math.sin(theta);
+    if (profile === "strawberry") {
+      return base * (0.54 + 0.56 * Math.pow(t, 0.72));
+    }
+    if (profile === "apple") {
+      return base * (1.0 + 0.11 * Math.sin((t - 0.35) * Math.PI));
+    }
+    if (profile === "citrus") {
+      return Math.pow(base, 0.91);
+    }
+    if (profile === "mango") {
+      return base * (0.95 + 0.09 * Math.sin(t * Math.PI * 2));
+    }
+    return base;
+  }
+
+  function evalFruitHeight(profile, t, scaleY) {
+    var y = -Math.cos(t * Math.PI) * scaleY;
+    if (profile === "apple") {
+      var topDimple = Math.exp(-Math.pow((1 - t) * 9, 2)) * 0.15;
+      var botDimple = Math.exp(-Math.pow(t * 10, 2)) * 0.09;
+      y = y - topDimple + botDimple;
+    }
+    return y;
+  }
+
+  var cachedBaseGeos = {};
+
+  function getWholeFruitGeometry(fruitKey) {
+    if (cachedBaseGeos[fruitKey]) return cachedBaseGeos[fruitKey];
+    var spec = FRUITS[fruitKey] || FRUITS.watermelon;
+    var R = spec.radius;
+    var sy = spec.scaleY;
+    var segU = 28;
+    var segV = 18;
+
+    var ringPts = [];
+    for (var iv = 0; iv <= segV; iv++) {
+      var t = iv / segV;
+      var rr = evalFruitProfile(spec.profile, t) * R;
+      var yy = evalFruitHeight(spec.profile, t, R * sy);
+      if (iv === 0 || iv === segV) rr = 0;
+      ringPts.push({ r: rr, y: yy, v: t });
+    }
+
+    var positions = [];
+    var normals = [];
+    var uvs = [];
+
+    function pushVert(px, py, pz, u, v) {
+      positions.push(px, py, pz);
+      var len = Math.hypot(px, py / (sy * sy), pz) || 1;
+      normals.push(px / len, py / (sy * sy) / len, pz / len);
+      uvs.push(u, v);
+    }
+
+    for (var j = 0; j < segV; j++) {
+      var r0 = ringPts[j];
+      var r1 = ringPts[j + 1];
+      for (var i = 0; i < segU; i++) {
+        var u0 = i / segU;
+        var u1 = (i + 1) / segU;
+        var a0 = u0 * Math.PI * 2;
+        var a1 = u1 * Math.PI * 2;
+
+        var p00x = Math.cos(a0) * r0.r;
+        var p00z = Math.sin(a0) * r0.r;
+        var p10x = Math.cos(a1) * r0.r;
+        var p10z = Math.sin(a1) * r0.r;
+        var p01x = Math.cos(a0) * r1.r;
+        var p01z = Math.sin(a0) * r1.r;
+        var p11x = Math.cos(a1) * r1.r;
+        var p11z = Math.sin(a1) * r1.r;
+
+        if (j > 0) {
+          pushVert(p00x, r0.y, p00z, u0, r0.v);
+          pushVert(p01x, r1.y, p01z, u0, r1.v);
+          pushVert(p10x, r0.y, p10z, u1, r0.v);
+        }
+        if (j < segV - 1) {
+          pushVert(p10x, r0.y, p10z, u1, r0.v);
+          pushVert(p01x, r1.y, p01z, u0, r1.v);
+          pushVert(p11x, r1.y, p11z, u1, r1.v);
+        }
+      }
+    }
+
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geo.computeVertexNormals();
+    cachedBaseGeos[fruitKey] = geo;
+    return geo;
+  }
+
+  // Shared chubby soft-clay stem materials & primitives (zero per-spawn shader compilation!)
+  var sharedClayGreen = null;
+  var sharedClayWood = null;
+  var sharedClayIce = null;
+  var sharedClayGold = null;
+  var sharedClayIndigo = null;
+
+  function ensureStemMaterials() {
+    if (sharedClayGreen) return;
+    sharedClayGreen = new THREE.MeshStandardMaterial({ color: 0x45b649, roughness: 0.52, metalness: 0.02 });
+    sharedClayWood = new THREE.MeshStandardMaterial({ color: 0x7c4e29, roughness: 0.68, metalness: 0.02 });
+    sharedClayIce = new THREE.MeshStandardMaterial({
+      color: 0x9ef0ff,
+      emissive: 0x2ec4f5,
+      emissiveIntensity: 0.35,
+      roughness: 0.22,
+    });
+    sharedClayGold = new THREE.MeshStandardMaterial({
+      color: 0xffd23f,
+      emissive: 0xff9f1c,
+      emissiveIntensity: 0.3,
+      roughness: 0.3,
+    });
+    sharedClayIndigo = new THREE.MeshStandardMaterial({ color: 0x353c6e, roughness: 0.58 });
+  }
+
+  // Hand-pinched rounded soft-clay stems & leaves
+  function createFruitStemGroup(fruitKey) {
+    ensureStemMaterials();
+    var spec = FRUITS[fruitKey] || FRUITS.watermelon;
+    var topY = spec.radius * spec.scaleY * (spec.profile === "apple" ? 0.84 : 0.96);
+    var group = new THREE.Group();
+    group.position.y = topY;
+
+    if (spec.stem === "calyx") {
+      // 5 chubby soft-clay rounded strawberry petals
+      for (var i = 0; i < 5; i++) {
+        var petal = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), sharedClayGreen);
+        petal.scale.set(1.55, 0.32, 0.72);
+        var ang = (i / 5) * Math.PI * 2;
+        petal.position.set(Math.cos(ang) * 0.18, 0.03, Math.sin(ang) * 0.18);
+        petal.rotation.y = -ang;
+        petal.rotation.z = -0.24;
+        group.add(petal);
+      }
+      var nub = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.16, 8), sharedClayGreen);
+      nub.position.y = 0.09;
+      group.add(nub);
+    } else if (spec.stem === "appleStem" || spec.stem === "leaf") {
+      var stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.28, 8), sharedClayWood);
+      stalk.position.y = 0.11;
+      stalk.rotation.z = 0.18;
+      group.add(stalk);
+
+      var lf = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), sharedClayGreen);
+      lf.scale.set(1.55, 0.32, 0.82);
+      lf.position.set(0.18, 0.17, 0);
+      lf.rotation.z = 0.32;
+      group.add(lf);
+    } else if (spec.stem === "vine") {
+      var vStalk = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.042, 8, 14, Math.PI * 1.4), sharedClayGreen);
+      vStalk.position.set(0.04, 0.09, 0);
+      group.add(vStalk);
+    } else if (spec.stem === "tuft") {
+      for (var k = 0; k < 4; k++) {
+        var fin = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), sharedClayGreen);
+        fin.scale.set(0.65, 1.7, 0.45);
+        var a = (k / 4) * Math.PI * 2;
+        fin.position.set(Math.cos(a) * 0.09, 0.11, Math.sin(a) * 0.09);
+        fin.rotation.z = -Math.cos(a) * 0.45;
+        fin.rotation.x = Math.sin(a) * 0.45;
+        group.add(fin);
+      }
+    } else if (spec.stem === "crystal") {
+      var ring = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.045, 8, 28), sharedClayIce);
+      ring.position.y = -topY;
+      ring.rotation.x = Math.PI * 0.32;
+      group.add(ring);
+      var gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), sharedClayIce);
+      gem.position.y = 0.14;
+      group.add(gem);
+    } else if (spec.stem === "starCrown") {
+      var halo = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.045, 8, 28), sharedClayGold);
+      halo.position.y = -topY;
+      halo.rotation.x = -Math.PI * 0.28;
+      group.add(halo);
+      var crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), sharedClayGold);
+      crown.position.y = 0.15;
+      group.add(crown);
+    } else if (spec.stem === "blossom") {
+      var rim = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.04, 7, 12), sharedClayIndigo);
+      rim.rotation.x = Math.PI * 0.5;
+      rim.position.y = 0.02;
+      group.add(rim);
+    } else {
+      var button = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.06, 10), sharedClayWood);
+      button.position.y = 0.01;
+      group.add(button);
+    }
+    return group;
+  }
+
+  // Real-time arbitrary-plane 3D mesh clipper producing two watertight multi-material BufferGeometries
+  // Group 0 = Soft-Clay Peel material, Group 1 = Glossy Jelly Cross-Section material
+  function sliceFruitGeometry(baseGeo, planePoint, planeNormal) {
+    var n = planeNormal.clone().normalize();
+    var p0 = planePoint;
+
+    var posAttr = baseGeo.attributes.position.array;
+    var normAttr = baseGeo.attributes.normal.array;
+    var uvAttr = baseGeo.attributes.uv.array;
+    var vertCount = posAttr.length / 3;
+
+    var posSide = { p: [], n: [], uv: [] };
+    var negSide = { p: [], n: [], uv: [] };
+    var capSegments = [];
+
+    function signedDist(ix) {
+      var vx = posAttr[ix * 3] - p0.x;
+      var vy = posAttr[ix * 3 + 1] - p0.y;
+      var vz = posAttr[ix * 3 + 2] - p0.z;
+      return vx * n.x + vy * n.y + vz * n.z;
+    }
+
+    function readVert(ix) {
+      return {
+        px: posAttr[ix * 3],
+        py: posAttr[ix * 3 + 1],
+        pz: posAttr[ix * 3 + 2],
+        nx: normAttr[ix * 3],
+        ny: normAttr[ix * 3 + 1],
+        nz: normAttr[ix * 3 + 2],
+        u: uvAttr[ix * 2],
+        v: uvAttr[ix * 2 + 1],
+      };
+    }
+
+    function lerpVert(va, vb, da, db) {
+      var denom = da - db;
+      var t = Math.abs(denom) < 1e-8 ? 0.5 : da / denom;
+      if (t < 0) t = 0;
+      else if (t > 1) t = 1;
+      var nx = va.nx + (vb.nx - va.nx) * t;
+      var ny = va.ny + (vb.ny - va.ny) * t;
+      var nz = va.nz + (vb.nz - va.nz) * t;
+      var nl = Math.hypot(nx, ny, nz) || 1;
+      return {
+        px: va.px + (vb.px - va.px) * t,
+        py: va.py + (vb.py - va.py) * t,
+        pz: va.pz + (vb.pz - va.pz) * t,
+        nx: nx / nl,
+        ny: ny / nl,
+        nz: nz / nl,
+        u: va.u + (vb.u - va.u) * t,
+        v: va.v + (vb.v - va.v) * t,
+      };
+    }
+
+    function pushTri(buf, v0, v1, v2) {
+      buf.p.push(v0.px, v0.py, v0.pz, v1.px, v1.py, v1.pz, v2.px, v2.py, v2.pz);
+      buf.n.push(v0.nx, v0.ny, v0.nz, v1.nx, v1.ny, v1.nz, v2.nx, v2.ny, v2.nz);
+      buf.uv.push(v0.u, v0.v, v1.u, v1.v, v2.u, v2.v);
+    }
+
+    for (var tIdx = 0; tIdx < vertCount; tIdx += 3) {
+      var d0 = signedDist(tIdx);
+      var d1 = signedDist(tIdx + 1);
+      var d2 = signedDist(tIdx + 2);
+
+      var b0 = d0 >= 0;
+      var b1 = d1 >= 0;
+      var b2 = d2 >= 0;
+
+      var v0 = readVert(tIdx);
+      var v1 = readVert(tIdx + 1);
+      var v2 = readVert(tIdx + 2);
+
+      if (b0 && b1 && b2) {
+        pushTri(posSide, v0, v1, v2);
+        continue;
+      }
+      if (!b0 && !b1 && !b2) {
+        pushTri(negSide, v0, v1, v2);
+        continue;
+      }
+
+      var va, vb, vc, da, db, dc, aIsPos;
+      if (b0 !== b1 && b0 !== b2) {
+        va = v0; vb = v1; vc = v2; da = d0; db = d1; dc = d2; aIsPos = b0;
+      } else if (b1 !== b0 && b1 !== b2) {
+        va = v1; vb = v2; vc = v0; da = d1; db = d2; dc = d0; aIsPos = b1;
+      } else {
+        va = v2; vb = v0; vc = v1; da = d2; db = d0; dc = d1; aIsPos = b2;
+      }
+
+      var iAB = lerpVert(va, vb, da, db);
+      var iAC = lerpVert(va, vc, da, dc);
+
+      var singleBuf = aIsPos ? posSide : negSide;
+      var pairBuf = aIsPos ? negSide : posSide;
+
+      pushTri(singleBuf, va, iAB, iAC);
+      pushTri(pairBuf, iAB, vb, vc);
+      pushTri(pairBuf, iAB, vc, iAC);
+
+      capSegments.push([iAB, iAC]);
+    }
+
+    if (posSide.p.length === 0 || negSide.p.length === 0 || capSegments.length < 3) {
+      return null;
+    }
+
+    var ref = Math.abs(n.y) < 0.85 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    var uAxis = new THREE.Vector3().crossVectors(ref, n).normalize();
+    var vAxis = new THREE.Vector3().crossVectors(n, uAxis).normalize();
+
+    var cx = 0;
+    var cy = 0;
+    var cz = 0;
+    var ptCount = capSegments.length * 2;
+    for (var s = 0; s < capSegments.length; s++) {
+      cx += capSegments[s][0].px + capSegments[s][1].px;
+      cy += capSegments[s][0].py + capSegments[s][1].py;
+      cz += capSegments[s][0].pz + capSegments[s][1].pz;
+    }
+    cx /= ptCount;
+    cy /= ptCount;
+    cz /= ptCount;
+
+    var maxU = 0.05;
+    var maxV = 0.05;
+    for (var s2 = 0; s2 < capSegments.length; s2++) {
+      for (var end = 0; end < 2; end++) {
+        var pt = capSegments[s2][end];
+        var dx = pt.px - cx;
+        var dy = pt.py - cy;
+        var dz = pt.pz - cz;
+        var su = Math.abs(dx * uAxis.x + dy * uAxis.y + dz * uAxis.z);
+        var sv = Math.abs(dx * vAxis.x + dy * vAxis.y + dz * vAxis.z);
+        if (su > maxU) maxU = su;
+        if (sv > maxV) maxV = sv;
+      }
+    }
+
+    function capUV(px, py, pz, flipU) {
+      var dx = px - cx;
+      var dy = py - cy;
+      var dz = pz - cz;
+      var ru = (dx * uAxis.x + dy * uAxis.y + dz * uAxis.z) / maxU;
+      var rv = (dx * vAxis.x + dy * vAxis.y + dz * vAxis.z) / maxV;
+      var signU = flipU ? -1 : 1;
+      return [
+        Math.max(0.01, Math.min(0.99, 0.5 + signU * 0.482 * ru)),
+        Math.max(0.01, Math.min(0.99, 0.5 + 0.482 * rv)),
+      ];
+    }
+
+    function finalizeHalf(peelBuf, capNormalSign) {
+      var peelVertCount = peelBuf.p.length / 3;
+      var cnx = n.x * capNormalSign;
+      var cny = n.y * capNormalSign;
+      var cnz = n.z * capNormalSign;
+      var flipU = capNormalSign < 0;
+
+      for (var k = 0; k < capSegments.length; k++) {
+        var p1 = capSegments[k][0];
+        var p2 = capSegments[k][1];
+
+        var ax = p1.px - cx, ay = p1.py - cy, az = p1.pz - cz;
+        var bx = p2.px - cx, by = p2.py - cy, bz = p2.pz - cz;
+        var crx = ay * bz - az * by;
+        var cry = az * bx - ax * bz;
+        var crz = ax * by - ay * bx;
+        var dot = crx * cnx + cry * cny + crz * cnz;
+
+        var first = dot >= 0 ? p1 : p2;
+        var second = dot >= 0 ? p2 : p1;
+
+        var uv1 = capUV(first.px, first.py, first.pz, flipU);
+        var uv2 = capUV(second.px, second.py, second.pz, flipU);
+
+        peelBuf.p.push(cx, cy, cz, first.px, first.py, first.pz, second.px, second.py, second.pz);
+        peelBuf.n.push(cnx, cny, cnz, cnx, cny, cnz, cnx, cny, cnz);
+        peelBuf.uv.push(0.5, 0.5, uv1[0], uv1[1], uv2[0], uv2[1]);
+      }
+
+      var capVertCount = capSegments.length * 3;
+      var outGeo = new THREE.BufferGeometry();
+      outGeo.setAttribute("position", new THREE.Float32BufferAttribute(peelBuf.p, 3));
+      outGeo.setAttribute("normal", new THREE.Float32BufferAttribute(peelBuf.n, 3));
+      outGeo.setAttribute("uv", new THREE.Float32BufferAttribute(peelBuf.uv, 2));
+      outGeo.addGroup(0, peelVertCount, 0);
+      outGeo.addGroup(peelVertCount, capVertCount, 1);
+      return outGeo;
+    }
+
+    return {
+      posGeo: finalizeHalf(posSide, -1),
+      negGeo: finalizeHalf(negSide, 1),
+      centroid: new THREE.Vector3(cx, cy, cz),
+    };
+  }
+
+  return {
+    NORMAL_FRUIT_KEYS: NORMAL_FRUIT_KEYS,
+    FRUITS: FRUITS,
+    getWholeFruitGeometry: getWholeFruitGeometry,
+    createFruitStemGroup: createFruitStemGroup,
+    sliceFruitGeometry: sliceFruitGeometry,
+  };
+});

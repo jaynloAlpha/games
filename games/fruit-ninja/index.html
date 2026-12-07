@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#d89b5e">
+  <title>软陶水果忍者</title>
+  <meta name="description" content="划动指尖切开满屏弹跳的 3D 软陶鲜果！果冻汁水四溅，挑战街机狂欢、禅意纯切、经典三心与巨型大西瓜十连斩。">
+  <link rel="stylesheet" href="game.css?v=1">
+</head>
+<body>
+  <main id="app" class="app">
+    <div id="stageBox" class="stage-box">
+      <!-- Clean Handcrafted Honey-Wood & Soft-Clay Slicing Board -->
+      <img id="boardBg" class="board-bg" src="assets/bg-board.jpg" alt="" draggable="false">
+
+      <!-- Special Power-up Rim Vignettes (Zero center clutter!) -->
+      <div id="freezeOverlay" class="fx-vignette is-freeze" aria-hidden="true"></div>
+      <div id="frenzyOverlay" class="fx-vignette is-frenzy" aria-hidden="true"></div>
+
+      <!-- 3D WebGL Fruit Slicing Stage -->
+      <canvas id="glCanvas" aria-label="软陶水果忍者 3D 舞台：滑动手指或鼠标切开飞起的水果"></canvas>
+
+      <!-- Crisp 2D Blade Trail, Dojo Rings & Combo Stamps Overlay -->
+      <canvas id="fxCanvas" aria-hidden="true"></canvas>
+
+      <!-- Minimalist Corner HUD (Playing State) -->
+      <header id="playHud" class="play-hud" hidden aria-label="得分与状态">
+        <div class="score-cluster">
+          <img id="hudWatermelonIco" class="score-ico" src="assets/ui-watermelon.png" alt="" draggable="false">
+          <div class="score-texts">
+            <span id="scoreVal" class="score-val">0</span>
+            <span id="bestVal" class="best-val">最高 0</span>
+          </div>
+        </div>
+
+        <div id="effectBanner" class="effect-banner" hidden aria-live="polite"></div>
+
+        <div class="right-cluster">
+          <div id="timerPill" class="timer-pill" hidden>1:00</div>
+          <div id="heartsRow" class="hearts-row" hidden aria-label="剩余爱心">
+            <img class="heart-ico" src="assets/ui-heart.png" alt="" draggable="false">
+            <img class="heart-ico" src="assets/ui-heart.png" alt="" draggable="false">
+            <img class="heart-ico" src="assets/ui-heart.png" alt="" draggable="false">
+          </div>
+          <button id="pauseBtn" class="icon-btn" type="button" aria-label="暂停游戏" title="暂停">
+            <svg viewBox="0 0 28 28" aria-hidden="true">
+              <rect x="9" y="7.5" width="3.8" height="13" rx="1.9" fill="currentColor"/>
+              <rect x="15.2" y="7.5" width="3.8" height="13" rx="1.9" fill="currentColor"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Home Title Crest (Top third only; bottom two-thirds hold the 3 sliceable 3D mode fruits!) -->
+      <section id="homeHeader" class="home-header" aria-label="软陶水果忍者标题">
+        <div class="title-plaque">
+          <span class="title-tag">CLAY PLAY · 3D 软陶手作</span>
+          <h1>软陶水果忍者</h1>
+          <p>手指划过下方旋转的 3D 水果，一刀切开即可开局！</p>
+        </div>
+        <button id="homeSoundBtn" class="icon-btn home-sound-btn" type="button" aria-label="切换声音" title="声音开关">🔊</button>
+      </section>
+
+      <!-- Round Summary Plaque (Upper half; lower half has sliceable 3D Replay / Home fruits!) -->
+      <section id="overCard" class="over-card" hidden aria-live="polite">
+        <div class="over-badge" id="overModeBadge">街机狂欢</div>
+        <h2 id="overHeadline">本局收获满满！</h2>
+        <div class="over-stats">
+          <div class="stat-box">
+            <span class="stat-label">本局得分</span>
+            <strong id="finalScoreVal" class="stat-num is-primary">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label" id="bestStatLabel">最高纪录</span>
+            <strong id="finalBestVal" class="stat-num">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">最高连切</span>
+            <strong id="finalComboVal" class="stat-num">0 连</strong>
+          </div>
+        </div>
+        <p class="over-tip">挥刀切开下方 3D 水果（或直接点击）继续挑战！</p>
+      </section>
+
+      <!-- Compact Pause Modal -->
+      <section id="pauseOverlay" class="pause-overlay" hidden aria-modal="true" role="dialog" aria-labelledby="pauseTitle">
+        <div class="pause-card">
+          <h2 id="pauseTitle">休息一下</h2>
+          <p id="pauseModeDesc">深呼吸，准备好继续挥刀切水果吧！</p>
+          <div class="pause-actions">
+            <button id="resumeBtn" class="clay-btn primary" type="button">继续切水果 ▶</button>
+            <button id="restartBtn" class="clay-btn ghost" type="button">重开本局 ↻</button>
+            <button id="soundToggleBtn" class="clay-btn ghost" type="button">声音：开 🔊</button>
+            <button id="backHomeBtn" class="clay-btn ghost" type="button">换个模式 🏠</button>
+          </div>
+        </div>
+      </section>
+
+      <p id="srStatus" class="sr-only" role="status" aria-live="polite"></p>
+    </div>
+  </main>
+
+  <script src="vendor/three-0.149.0.min.js"></script>
+  <script src="slicer3d.js?v=1"></script>
+  <script src="sound.js?v=1"></script>
+  <script src="game.js?v=1"></script>
+</body>
+</html>
