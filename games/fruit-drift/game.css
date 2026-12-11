@@ -1,0 +1,124 @@
+:root {
+ color-scheme: dark;
+ color: #fff1cc;
+ background: #132d28;
+ font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { display: flex; align-items: center; justify-content: center; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button:focus-visible { outline: 3px solid #fff1c5; outline-offset: 3px; }
+.game {
+ position: relative;
+ width: 100%; height: 100%;
+ overflow: hidden;
+ isolation: isolate;
+ background: #29615b;
+ -webkit-user-select: none;
+ user-select: none;
+}
+canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.river-3d { position: absolute; inset: 0; pointer-events: none; }
+.game[data-renderer="3d"] #river { position: relative; opacity: 0; }
+.hud {
+ position: absolute; inset: 0 0 auto;
+ display: flex; align-items: flex-start; justify-content: space-between;
+ padding: 2.5% 3%; gap: 6px;
+ pointer-events: none;
+}
+.health, .totals, .round {
+ background: #183e34d9;
+ box-shadow: inset 0 0 0 1px #e4c97c80, 0 4px 12px #102d2b50;
+ border-radius: 21px;
+}
+.health { display: flex; align-items: center; gap: 6px; padding: 8px 13px; }
+.heart { position: relative; width: 32px; height: 28px; display: block; }
+.heart img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.heart .empty-heart { opacity: .45; filter: grayscale(1) brightness(.85); }
+.heart .fill { position: absolute; inset: 0; }
+.heal .fill { filter: drop-shadow(0 0 6px #efffb3); }
+.totals { display: flex; align-items: center; gap: 15px; padding: 5px 14px; min-height: 44px; }
+.fruit-total { display: flex; align-items: center; gap: 5px; }
+.fruit-total img { width: 29px; height: 29px; object-fit: contain; }
+.totals b { font-size: 21px; font-variant-numeric: tabular-nums; }
+.distance { color: #d8e0c7; font-size: 12px; }
+.distance b { font-size: 16px; color: #fff1cc; }
+.order-ticket {
+ position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%);
+ display: flex; gap: 8px; align-items: center; padding: 4px 8px;
+ border-radius: 9px; color: #4d3321;
+ background: linear-gradient(130deg,#f3d597eb,#d9a365eb), url('art/material-alder-paint.jpg') center/cover;
+ box-shadow: inset 0 0 0 1px #fff0c4b8, 0 3px 0 #824c2c, 0 5px 10px #182b28b0;
+}
+.order-slot {
+ display: grid; position: relative; place-items: center; height: 29px; width: 29px;
+ border-radius: 50%; background: #422b181c; box-shadow: inset 0 1px 2px #76542961;
+}
+.order-slot img { width: 24px; height: 24px; object-fit: contain; filter: grayscale(.78); opacity: .47; }
+.order-slot.filled img { filter: none; opacity: 1; }
+.order-slot.filled::after {
+ content: '✓'; position: absolute; right: -4px; bottom: -2px; width: 13px; height: 13px;
+ display: grid; place-items: center; border-radius: 50%;
+ background: #416f48; color: #fff7d5; font-size: 9px; font-weight: 900;
+}
+.round { width: 44px; height: 44px; pointer-events: auto; font: 700 23px Georgia, serif; }
+.controls { position: absolute; inset: auto 3% 4%; display: flex; justify-content: space-between; pointer-events: none; }
+.controls button {
+ width: 47px; height: 44px; border-radius: 16px;
+ background: #153b38a6; color: #fff1c9;
+ box-shadow: inset 0 0 0 1px #e8dfb88f;
+ font: bold 32px/1 Georgia, serif; pointer-events: auto;
+}
+.round:active, .action:active, .controls button:active { transform: translateY(2px); }
+.hint {
+ position: absolute; bottom: 7.5%; left: 50%; transform: translateX(-50%);
+ max-width: 77%; width: max-content; margin: 0;
+ padding: 6px 14px; border-radius: 18px;
+ background: #123d35df; color: #fff2d6;
+ font-size: 14px; font-weight: 700; pointer-events: none; text-align: center;
+}
+.overlay { position: absolute; inset: 0; display: flex; align-items: center; }
+#start-screen { background: linear-gradient(90deg, #15362ddf, #183b3177 34%, transparent 63%); }
+.start-copy { margin-left: 8%; width: 40%; padding-bottom: 2%; }
+.start-copy h1 {
+ margin: 0 0 .28em; font-size: clamp(42px, 8vw, 104px);
+ color: #ffe4a9; line-height: .98; font-weight: 900; letter-spacing: .065em;
+ font-family: "STKaiti", "KaiTi", "Songti SC", Georgia, serif;
+ text-shadow: 0 3px 0 #794732, 0 5px 18px #201a0e80;
+}
+.course-name { margin: 0 0 .9em; color: #f6dfad; font-size: clamp(14px,2vw,23px); font-weight: 700; }
+.action {
+ min-height: 44px; padding: 10px 25px; border-radius: 20px;
+ background: linear-gradient(#f8dd91,#e6ad57); color: #412b19;
+ box-shadow: 0 4px 0 #875a2f, inset 0 0 0 1px #fff1b6;
+ font-size: clamp(16px,2.4vw,26px); font-weight: 800;
+}
+.action:disabled { opacity: .72; cursor: default; }
+.action span { margin-left: .36em; }
+.record { margin: 13px 0 0; color: #f5e6bb; font-size: 13px; }
+.modal { justify-content: center; background: #142e2ae0; text-align: center; }
+.card {
+ padding: 24px 30px; max-width: 92%; max-height: 94%;
+ overflow: auto; border-radius: 22px; background: #214b3b;
+ box-shadow: 0 7px 24px #142a2266, inset 0 0 0 2px #b68b57;
+}
+.card h2 { margin: 0 0 13px; font-size: clamp(25px,5vw,54px); font-family: "STKaiti", "KaiTi", "Songti SC", Georgia, serif; }
+.card p { margin: 0 0 19px; color: #ffe3a1; font-weight: 800; }
+.result-actions { display: flex; gap: 9px; justify-content: center; flex-wrap: wrap; }
+.secondary { min-height: 44px; margin: 0 5px; padding: 7px 10px; border-radius: 14px; background: #335a49; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+@media (max-width: 520px) {
+ .start-copy { margin-left: 6%; }
+ .start-copy h1 { font-size: clamp(36px, 12vw, 59px); }
+ .heart { width: 23px; height: 23px; }
+ .health { padding: 9px 8px; gap: 4px; }
+ .totals { padding: 5px 9px; gap: 8px; }
+ .fruit-total img { width: 22px; height: 22px; }
+ .controls { bottom: 3%; }
+ .hint { bottom: 6%; font-size: 12px; }
+ .order-ticket { gap: 5px; top: calc(100% + 6px); }
+ .order-slot { width: 24px; height: 24px; }
+ .order-slot img { width: 20px; height: 20px; }
+}

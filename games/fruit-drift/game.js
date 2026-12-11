@@ -1,0 +1,775 @@
+(function () {
+ 'use strict';
+ var $ = function (id) { return document.getElementById(id); };
+ var River = window.FruitDriftRiver;
+ var Sound = window.FruitDriftSound;
+ var game = $('game');
+ var canvas = $('river');
+ var ctx = canvas.getContext('2d', { alpha: false });
+ var W = 1536;
+ var H = 1024;
+ var boatY = 812;
+ var riverHalf = 620;
+ var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ var pictures = {};
+ var world3d = null;
+ var run = River.createOrchard();
+ var phase = 'loading';
+ var best = read('best', 0);
+ var audible = read('sound', true);
+ var target = null;
+ var gesture = null;
+ var keyLeft = false;
+ var keyRight = false;
+ var tickTime = 0;
+ var oarPhase = 0;
+ var oarSound = 0;
+ var wakeBeat = 0;
+ var waterTime = 0;
+ var lastIntroFrame = 0;
+ var hitTime = 0;
+ var healTime = 0;
+ var landTime = 0;
+ var basketTime = 0;
+ var cue = null;
+ var animations = [];
+ var heartFills = [];
+ var displayed = {};
+ var fruitNames = {apple:'苹果',pear:'梨',orange:'橙子'};
+ var fruitArt = {pear:'pear-green','apple-green':'apple-green','pear-yellow':'pear-yellow'};
+ var scales = { rock: [203, 143, 17], log: [342, 115, 17], crate: [184, 167, 16] };
+
+ function read(key, fallback) {
+  try {
+   var value = JSON.parse(localStorage.getItem('fruit-drift:' + key));
+   return typeof value === typeof fallback ? value : fallback;
+  } catch (ignore) { return fallback; }
+ }
+
+ function save(key, value) {
+  try { localStorage.setItem('fruit-drift:' + key, JSON.stringify(value)); } catch (ignore) {}
+ }
+
+ function clamp(value, lo, hi) {
+  return Math.max(lo, Math.min(hi, value));
+ }
+
+ function size() {
+  var ratio = W / H;
+  var width = Math.min(window.innerWidth, window.innerHeight * ratio);
+  var height = width / ratio;
+  game.style.width = width + 'px';
+  game.style.height = height + 'px';
+  var pixelWidth = Math.min(W, Math.round(width * Math.min(1.5, window.devicePixelRatio || 1)));
+  canvas.width = Math.max(1, pixelWidth);
+  canvas.height = Math.max(1, Math.round(pixelWidth / ratio));
+  if (world3d) world3d.resize(canvas.width, canvas.height);
+  if (phase !== 'loading') render();
+ }
+
+ function setupHearts() {
+  for (var i = 0; i < River.maxHealth; i++) {
+   var heart = document.createElement('span');
+   heart.className = 'heart';
+   var shadow = document.createElement('img');
+   shadow.className = 'empty-heart';
+   shadow.alt = '';
+   shadow.src = 'art/heart.png';
+   heart.appendChild(shadow);
+   var fill = shadow.cloneNode();
+   fill.className = 'fill';
+   heart.appendChild(fill);
+   heartFills.push(fill);
+   $('health').appendChild(heart);
+  }
+ }
+
+ function updateHud() {
+  var meters = Math.floor(run.distance);
+  var hearts = Math.round(run.health * 100);
+  if (hearts !== displayed.hearts) {
+   displayed.hearts = hearts;
+   $('health').setAttribute('aria-valuenow', hearts / 100);
+   heartFills.forEach(function (img, index) {
+    var empty = (100 - clamp(hearts - index * 100, 0, 100)) + '%';
+    img.style.clipPath = 'inset(' + empty + ' 0 0 0)';
+    img.style.webkitClipPath = img.style.clipPath;
+   });
+  }
+  if (meters !== displayed.meters) {
+   displayed.meters = meters;
+   $('distance').textContent = meters;
+  }
+  if (run.fruit !== displayed.fruit) {
+   displayed.fruit = run.fruit;
+   $('fruit').textContent = run.fruit;
+  }
+  $('health').classList.toggle('heal', healTime > 0 || run.unharmed > 4 && run.health < River.maxHealth);
+  var hint = cue && run.time<cue.until ? cue.text : run.distance<20 && !run.fruit ? '向两侧划船，靠近树枝摘果' : '';
+  if (hint!==displayed.hint) {
+   displayed.hint=hint;
+   $('hint').textContent=hint;
+  }
+  $('hint').hidden = phase !== 'playing' || !hint;
+  updateOrder();
+ }
+
+ function fruitIcon(type) {
+  var icon = document.createElement('img');
+  icon.src = 'art/'+type+'.png';
+  icon.alt = '';
+  return icon;
+ }
+
+ function updateOrder() {
+  var order = $('order');
+  var course = run.course;
+  order.hidden = !course || course.departed || run.distance>=River.orchard.finish-8 || Boolean(River.lessonAt(run));
+  if (order.hidden) return;
+  var fruit = course.lane<0 ? 'pear' : 'orange';
+  var apple = Math.min(1,course.basket.apple);
+  var pair = Math.min(2,course.basket[fruit]);
+  var signature = [course.lane,apple,pair].join('/');
+  if (signature===displayed.order) return;
+  displayed.order=signature;
+  order.textContent = '';
+  var goal = [['apple',apple]];
+  if (course.lane) goal.push([fruit,pair>0],[fruit,pair>1]);
+  goal.forEach(function (slot) {
+   var cell = document.createElement('span');
+   cell.className = 'order-slot'+(slot[1]?' filled':'');
+   cell.appendChild(fruitIcon(slot[0]));
+   order.appendChild(cell);
+  });
+  order.setAttribute('aria-label','送一颗苹果'+(course.lane?'和两颗'+fruitNames[fruit]:'')+
+   '，已摘 '+(apple+(course.lane?pair:0))+' 颗');
+ }
+
+ function status(message) {
+  $('status').textContent = message;
+ }
+
+ function state(name) {
+  phase = name;
+  game.dataset.phase = name;
+  $('start-screen').hidden = name !== 'intro' && name !== 'loading';
+  $('pause-screen').hidden = name !== 'paused';
+  $('end-screen').hidden = name !== 'ended';
+  $('hud').hidden = name !== 'playing';
+  $('controls').hidden = name !== 'playing';
+  $('hint').hidden = name !== 'playing';
+  Sound.activity(name==='playing' && !document.hidden);
+ }
+
+ function start() {
+  Sound.unlock();
+  var pass=read('orchard-pass',0);
+  run = River.createOrchard(Math.random,pass);
+  save('orchard-pass',(pass+1)%3);
+  resetInput();
+  animations = [];
+  oarPhase = 0;
+  oarSound = 0;
+  wakeBeat = 0;
+  hitTime = 0;
+  healTime = 0;
+  landTime = 0;
+  basketTime = 0;
+  cue = null;
+  displayed = {};
+  state('playing');
+  updateHud();
+ }
+
+ function pause() {
+  if (phase !== 'playing') return;
+  resetInput();
+  state('paused');
+  $('resume').focus();
+ }
+
+ function resume() {
+  if (phase !== 'paused') return;
+  Sound.unlock();
+  state('playing');
+ }
+
+ function end() {
+  if (run.fruit > best) {
+   best = run.fruit;
+   save('best', best);
+  }
+  $('result').textContent = '摘了 '+run.fruit+' 个果子 · 漂了 '+Math.floor(run.distance)+' 米';
+  resetInput();
+  state('ended');
+  $('again').focus();
+ }
+
+ function steering() {
+  if (keyLeft || keyRight) return Number(keyRight) - Number(keyLeft);
+  if (target === null) return 0;
+  if (!gesture && Math.abs(target - run.x) < .025) {
+   target = null;
+   return 0;
+  }
+  return clamp((target - run.x) * 4.6, -1, 1);
+ }
+
+ function resetInput() {
+  gesture = null;
+  keyLeft = keyRight = false;
+  target = null;
+ }
+
+ function queueFruit(event) {
+  animations.push({
+   thing:event.thing, time:0
+  });
+ }
+
+ function celebrate(text) {
+  cue = {text:text,until:run.time+1.38};
+  status(text);
+ }
+
+ function advance(dt) {
+  River.step(run, dt, steering());
+  hitTime = Math.max(0, hitTime - dt);
+  healTime = Math.max(0, healTime - dt);
+  landTime = Math.max(0,landTime-dt);
+  basketTime = Math.max(0,basketTime-dt);
+  run.events.forEach(function (event) {
+   if (event.type!=='match' || event.lesson.correct) {
+    Sound.play(event.type==='dock' && event.bonus ? 'full-basket' : event.type,event.thing && event.thing.type);
+   }
+   if (event.type==='pluck') {
+    queueFruit(event);
+   } else if (event.type === 'fruit') {
+    basketTime=.29;
+    if (event.thing.air) celebrate('空中摘果！');
+    else status('摘到了'+fruitNames[event.thing.type]);
+   } else if (event.type==='lesson') {
+    Sound.say(event.lesson.prompt);
+    status(event.lesson.prompt==='find-pear'?'帮我找一颗梨':'看看小动物手里的水果');
+   } else if (event.type==='match') {
+    Sound.say(event.lesson.answer);
+    status((event.lesson.correct?'认对了，是':'小动物找的是')+fruitNames[event.lesson.answer]);
+   } else if (event.type === 'hit') {
+    hitTime = .72;
+    status('撞到了。体力剩 ' + Math.ceil(run.health));
+   } else if (event.type === 'heal') {
+    healTime = .8;
+    status('恢复了一颗心');
+   } else if (event.type==='route') {
+    status(event.lane<0 ? '慢水道，摘两颗梨' : '快水道，摘两颗橙子');
+   } else if (event.type==='dock') {
+    if (run.fruit) celebrate(event.bonus ? '满篮送到！' : '水果送到啦');
+   } else if (event.type==='rapids') {
+    celebrate('顺流加速！');
+   } else if (event.type==='jump') {
+    celebrate('飞起来啦！');
+   } else if (event.type==='land') {
+    landTime=.64;
+   }
+  });
+  run.events.length = 0;
+  animations.forEach(function (part) { part.time=run.time-part.thing.pickedAt; });
+  animations = animations.filter(function (part) { return part.time < River.picking.duration; });
+  updateHud();
+ }
+
+ function projection(x, z) {
+  var scale = 1 / (1 + Math.max(-9, z) * .074);
+  return {
+   x: W / 2 + x * riverHalf * scale,
+   y: 367 + (boatY - 367) * scale,
+   scale: scale
+  };
+ }
+
+ function sprite(name, x, y, width, height, angle, mirror) {
+  var art = pictures[name];
+  ctx.save();
+  ctx.translate(x, y);
+  if (angle) ctx.rotate(angle);
+  if (mirror) ctx.scale(-1, 1);
+  ctx.drawImage(art, -width / 2, -height / 2, width, height);
+  ctx.restore();
+ }
+
+ function riverside() {
+  var chapter = run.distance % 500;
+  var gorge = clamp((chapter - 218) / 28, 0, 1) * clamp((500 - chapter) / 28, 0, 1);
+  ctx.drawImage(pictures.river, 0, 0, W, H);
+  if (gorge > 0) {
+   ctx.save();
+   ctx.globalAlpha = gorge;
+   ctx.drawImage(pictures.gorge, 0, 0, W, H);
+   ctx.restore();
+  }
+ }
+
+ function movingWater() {
+  var range = River.reach + 8;
+  var traveled = run.distance - waterTime * 2.1;
+  for (var i = 0; i < 19; i++) {
+   var z = ((range + (i * 4.57 - traveled) % range) % range) - 7;
+   var visible = clamp((River.reach - z) / 15, 0, 1);
+   var lane = Math.sin((i + 1) * 41.73) * .96;
+   var p = projection(lane, z);
+   if (p.y > H + 20) continue;
+   var s = p.scale;
+   ctx.save();
+   ctx.globalAlpha = visible * (.23 + (i % 3) * .041);
+   sprite('foam', p.x, p.y, (65 + i % 3 * 23) * s, 21 * s, lane * .19);
+   ctx.restore();
+  }
+  for (var j = 0; j < 7; j++) {
+   var depth = ((range + (j * 10.8 - (run.distance + 19)) % range) % range) - 6;
+   var side = j % 2 ? -1 : 1;
+   var leaf = projection(side * (1.07 + (j % 3) * .048), depth);
+   if (leaf.y > H + 36) continue;
+   ctx.save();
+   ctx.globalAlpha = clamp((River.reach - depth) / 12, 0, 1);
+   sprite('reeds', leaf.x, leaf.y - leaf.scale * 24, leaf.scale * 120, leaf.scale * 81,
+    reduced ? 0 : Math.sin(wakeBeat * 1.5 + j) * .048, side < 0);
+   ctx.restore();
+  }
+ }
+
+ function orchardScene() {
+  if (!run.course) return;
+  var layout = River.orchard;
+  if (!run.course.departed) {
+   var markerDepth = layout.marker-run.distance;
+   if (markerDepth>-4 && markerDepth<55) [-1,1].forEach(function (side) {
+    var p = projection(side*.78,markerDepth);
+    var size = p.scale;
+    var type = side<0 ? 'pear' : 'orange';
+    sprite('crate',p.x,p.y-30*size,116*size,87*size,0);
+    sprite(type,p.x,p.y-61*size,53*size,61*size,0);
+   });
+   for (var i=0;i<9;i++) {
+    var swift = i%3!==0;
+    var base = layout.flowStart+i*14;
+    var displacement = (waterTime*(swift?5.3:1.9)+i*2)%12;
+    var depth = base+displacement-run.distance;
+    if (depth<0 || depth>46) continue;
+    var lane = projection(swift ? .58 : -.54,depth);
+    ctx.save();
+    ctx.globalAlpha = (swift ? .53 : .23)*clamp((46-depth)/11,0,1);
+    sprite('foam',lane.x,lane.y,35*lane.scale,112*lane.scale,swift ? .19 : -.12);
+    ctx.restore();
+   }
+  }
+  var dockDepth = layout.finish-run.distance;
+  if (dockDepth<-9 || dockDepth>58) return;
+  var dock = projection(1.14,dockDepth);
+  var art = pictures['orchard-dock'];
+  var width = 536*dock.scale;
+  var height = width*art.height/art.width;
+  sprite('orchard-dock',dock.x,dock.y-height*.36,width,height,0);
+  if (!run.course.delivered) return;
+  var count = 0;
+  var ship = projection(run.course.handoffX,dockDepth);
+  var age = run.time-run.course.deliveredAt;
+  Object.keys(fruitNames).forEach(function (type) {
+   for (var i=0;i<Math.min(run.course.basket[type],3);i++) {
+    var t = clamp((age-count*.071)/.71,0,1);
+    var bowlX = dock.x+(-.015+(count%3-1)*.031)*width;
+    var bowlY = dock.y-height*(.576+Math.floor(count/3)*.03);
+    sprite(type,ship.x+(bowlX-ship.x)*t,ship.y-77+(bowlY-ship.y+77)*t-
+     (reduced?0:Math.sin(t*Math.PI)*81),34*dock.scale,36*dock.scale,t*.57);
+    count++;
+   }
+  });
+ }
+
+ function drawLesson() {
+  var lesson=River.lessonAt(run);
+  if (!lesson) return;
+  var depth=lesson.at+13-run.distance;
+  var host=projection(1.16,depth);
+  var size=host.scale;
+  var age=run.time-lesson.shownAt;
+  var wave=lesson.correct && !reduced && age<1.4 ? Math.sin(age*12)*Math.sin(age/1.4) : 0;
+  sprite('crate',host.x,host.y-25*size,123*size,90*size,0);
+  sprite('lesson-raccoon',host.x,host.y-(152+Math.abs(wave)*7)*size,190*size,202*size,wave*.14);
+  var badgeX=Math.min(W-115,host.x-82*size);
+  var badgeY=host.y-288*size;
+  var radius=42+61*size;
+  ctx.save();
+  ctx.fillStyle=lesson.correct?'#73914c':'#987448';
+  ctx.beginPath();
+  ctx.arc(badgeX,badgeY,radius+4,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle='#ffebba';
+  ctx.beginPath();
+  ctx.arc(badgeX,badgeY,radius,0,Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+  var name=lesson.shownAt===null?lesson.clue:lesson.answerModel;
+  var image=fruitArt[name] || name;
+  var art=pictures[image];
+  var scale=radius*1.53/Math.max(art.height,art.width);
+  sprite(image,badgeX,badgeY,art.width*scale,art.height*scale,0);
+ }
+
+ function fruitPosition(thing, p) {
+  var swing = reduced || thing.spent ? 0 : Math.sin(wakeBeat * 2.2 + thing.at) * 7 * p.scale;
+  return { x:p.x+swing, y:p.y-(thing.air?135:86)*p.scale+River.harvestPose(run,thing)*62*p.scale };
+ }
+
+ function rapidScene() {
+  run.rapids.forEach(function (rapid) {
+   var depth=rapid.at-run.distance;
+   if (depth<-9 || depth>56) return;
+   for (var i=0;i<4;i++) {
+    var z=depth-6-i*5+(waterTime*5.4+i)%5;
+    var streak=projection(rapid.x+(i%2?-.05:.05),z);
+    ctx.save();
+    ctx.globalAlpha=.40*clamp((z+10)/8,0,1);
+    sprite('foam',streak.x,streak.y,71*streak.scale,115*streak.scale,.035);
+    ctx.restore();
+   }
+   var toe=projection(rapid.x,depth-River.jumpRamp.length);
+   var lip=projection(rapid.x,depth);
+   if (toe.y>H+180) return;
+   var art=pictures['rapid-ramp'];
+   // Align the painted toe and lip with the points where the boat climbs and leaves the wood.
+   var toeX=art.width*.26, toeY=art.height*.92;
+   var sourceX=art.width*.51, sourceY=art.height*-.83;
+   var dx=lip.x-toe.x, dy=lip.y-toe.y-32*lip.scale;
+   var length=Math.hypot(dx,dy)/Math.hypot(sourceX,sourceY);
+   ctx.save();
+   ctx.translate(toe.x,toe.y);
+   ctx.rotate(Math.atan2(dy,dx));
+   ctx.scale(length,360*toe.scale/art.width);
+   ctx.rotate(-Math.atan2(sourceY,sourceX));
+   ctx.drawImage(art,-toeX,-toeY);
+   ctx.restore();
+  });
+ }
+
+ function drawThing(thing, p) {
+  var s = p.scale;
+  if (thing.bank) {
+   var fruit = fruitPosition(thing, p);
+   var endY = p.y - 171 * s;
+   var bankEdge = Math.min(W / 2 + 90, (endY - 367) * 4.6 + 90 * s);
+   var endX = W / 2 + thing.bank * bankEdge;
+   var tipX = fruit.x - thing.bank * 23 * s;
+   var width = Math.abs(endX - tipX);
+   var tipY = fruit.y - 35 * s;
+   var arch = tipY - endY;
+   var tilt = Math.atan2(-arch, width) * thing.bank;
+   sprite('branch', (endX + tipX) / 2, (endY + tipY) / 2, width + 16 * s,
+    Math.min(width * .51, 168 * s), tilt, thing.bank < 0);
+   if (!thing.spent || run.time-thing.pickedAt<River.picking.detach) {
+    var image=fruitArt[thing.model] || thing.model;
+    var art = pictures[image];
+    var diameter = 98 * s;
+    sprite(image, fruit.x, fruit.y, diameter * art.width / art.height,
+     diameter, Math.sin(wakeBeat * 2.4 + thing.at) * .085);
+   }
+   return;
+  }
+  var shape = scales[thing.type];
+  var bob = thing.type === 'rock' || reduced ? 0 : Math.sin(wakeBeat * 2.2 + thing.at) * 4 * s;
+  var angle = thing.type === 'rock' || reduced ? 0 : Math.sin(wakeBeat * 1.8 + thing.at) * .045;
+  sprite('foam', p.x, p.y - s * 2, shape[0] * 1.20 * s, 37 * s, angle);
+  sprite(thing.type, p.x, p.y - (shape[1] / 2 - shape[2]) * s + bob,
+   shape[0] * s, shape[1] * s, angle);
+ }
+
+ function drawThings(behind) {
+  for (var index = run.things.length - 1; index >= 0; index--) {
+   var thing = run.things[index];
+   var distance = thing.at - run.distance;
+   if (distance > River.reach || distance < -8 || (distance >= -1) !== behind) continue;
+   var p = projection(River.lateral(run, thing), distance);
+   if (p.y > H + 150) continue;
+   ctx.save();
+   ctx.globalAlpha = clamp((River.reach - distance) / 14, 0, 1);
+   drawThing(thing, p);
+   ctx.restore();
+  }
+ }
+
+ function paddle(side, phaseOffset, strength) {
+  var wave = Math.sin(oarPhase + phaseOffset);
+  var sweep = (.22 + wave * (.31 + strength * .22)) * side;
+  var lift = Math.cos(oarPhase + phaseOffset) * (8 + strength * 13);
+  var oar = pictures.paddle;
+  ctx.save();
+  ctx.translate(side * 30, -36 + lift);
+  ctx.rotate(sweep);
+  ctx.scale(-side, 1);
+  ctx.drawImage(oar, -141, -10, 155, 155 * oar.height / oar.width);
+  ctx.restore();
+ }
+
+ function hull() {
+  var position = projection(run.x, 0);
+  var stun = run.stun > 0 && !reduced ? Math.sin(run.stun * 21) * run.stun * .44 : 0;
+  var heading = run.velocity * .30 + stun;
+  var bob = reduced ? 0 : Math.sin(wakeBeat * 3) * 3;
+  var height = 241;
+  var boat = pictures.boat;
+  if (phase==='playing' && (run.lift<.34 || landTime)) {
+   ctx.save();
+   ctx.globalAlpha = .48+run.boost*.26+landTime*.22;
+   sprite('foam',position.x+4-run.velocity*23,position.y+60,
+    230+run.speed*2+landTime*56,255+run.speed*3,heading*.38);
+   ctx.restore();
+  }
+  ctx.save();
+  ctx.translate(position.x,position.y+bob-run.lift*71);
+  ctx.rotate(heading);
+  ctx.scale(1,1-.13*run.pitch);
+  paddle(-1, 0, Math.max(0, run.velocity));
+  paddle(1, Math.PI, Math.max(0, -run.velocity));
+  sprite('boat', 0, -18, height * boat.width / boat.height, height, 0);
+  var bump=Math.sin(Math.PI*basketTime/.29);
+  run.recentFruit.forEach(function (name,index) {
+   var image=fruitArt[name] || name;
+   var art=pictures[image];
+   sprite(image,(index-1)*15,-78+bump*8,23*art.width/art.height,23,(index-1)*.20);
+  });
+  if (run.stun > 0) {
+   for (var i = 0; i < 3; i++) {
+    var angle = wakeBeat * 6 + i * Math.PI * 2 / 3;
+    ctx.globalAlpha = clamp(run.stun * 2, 0, 1);
+    ctx.fillStyle = i % 2 ? '#fff4ba' : '#ffce62';
+    ctx.beginPath();
+    ctx.arc(Math.cos(angle) * 52, -59 + Math.sin(angle) * 18, 6 - i, 0, Math.PI * 2);
+    ctx.fill();
+   }
+  }
+  ctx.restore();
+ }
+
+ function drawEffects() {
+  var boat = projection(run.x, 0);
+  animations.forEach(function (part) {
+   if (part.time<River.picking.detach) return;
+   var fruit=part.thing;
+   var from=projection(fruit.x,fruit.at-run.distance);
+   var startY=from.y-((fruit.air?135:86)-27)*from.scale;
+   var progress=(part.time-River.picking.detach)/(River.picking.duration-River.picking.detach);
+   var ease=progress*(2-progress);
+   var arc=Math.sin(progress*Math.PI);
+   var x=from.x+(boat.x-from.x)*ease+fruit.bank*arc*44;
+   var y=startY+(boat.y-78-run.lift*71-startY)*ease-arc*69;
+   var w=98*from.scale*(1-ease)+23*ease;
+   var image=fruitArt[fruit.model] || fruit.model;
+   var art=pictures[image];
+   sprite(image,x,y,w*art.width/art.height,w,progress*.95);
+   if (!reduced) for (var i=0;i<2;i++) {
+    var side=i?1:-1;
+    ctx.save();
+    ctx.globalAlpha=1-progress;
+    sprite('gold-fern',from.x+side*(21+progress*46),startY-14+progress*47,20,12,side*(.4+progress*1.6));
+    ctx.restore();
+   }
+  });
+  if (hitTime > 0) {
+   ctx.save();
+   ctx.globalAlpha = hitTime * .42;
+   sprite('foam', boat.x, boat.y - 3, 395 - hitTime * 110, 160, run.hitSide * .31);
+   ctx.restore();
+  }
+ }
+
+ function render() {
+  if (world3d) {
+   world3d.render(run, {
+    playing: phase === 'playing', intro: phase === 'intro',
+    time: wakeBeat, waterTime: waterTime, oar: oarPhase, hit: hitTime, fruit: animations,
+    land:landTime,basket:basketTime,reduced:reduced
+   });
+   return;
+  }
+  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  riverside();
+  movingWater();
+  orchardScene();
+  rapidScene();
+  if (phase !== 'intro') drawThings(true);
+  drawLesson();
+  hull();
+  if (phase !== 'intro') drawThings(false);
+  drawEffects();
+ }
+
+ function frame(now) {
+  var elapsed = tickTime ? (now-tickTime)/1000 : 0;
+  var dt = Math.min(.080,elapsed);
+  tickTime = now;
+  if (!document.hidden && (phase==='playing' || phase==='intro')) {
+   waterTime += Math.min(elapsed,.20);
+  }
+  if (phase === 'playing') {
+   if (!run.ended) {
+    var steps = Math.max(1, Math.ceil(dt / .030));
+    for (var i = 0; i < steps && !run.ended; i++) advance(dt / steps);
+   }
+   else {
+    run.stun = Math.max(0, run.stun - dt);
+    hitTime = Math.max(0, hitTime - dt);
+    if (hitTime <= 0) end();
+   }
+   wakeBeat += dt;
+   if (phase==='playing') oarPhase += dt * (3.05 + run.speed * .17 + Math.abs(run.velocity) * 1.08);
+   var stroke = Math.floor(oarPhase / Math.PI);
+   if (stroke !== oarSound) {
+    oarSound = stroke;
+    if (!world3d && !run.ended && run.stun <= 0) Sound.play('paddle');
+   }
+   render();
+  } else if (phase==='intro' && !document.hidden && now-lastIntroFrame>=42) {
+   lastIntroFrame = now;
+   render();
+  }
+  window.requestAnimationFrame(frame);
+ }
+
+ function press(id, x) {
+  if (phase !== 'playing' || gesture || run.ended) return false;
+  gesture = { id: id, x: x, anchor: run.x };
+  target = run.x;
+  return true;
+ }
+
+ function move(id, x) {
+  if (!gesture || gesture.id !== id) return;
+  var width = canvas.getBoundingClientRect().width;
+  target = clamp(gesture.anchor + (x - gesture.x) / (width * .405), -.87, .87);
+ }
+
+ function release(id) {
+  if (gesture && gesture.id === id) gesture = null;
+ }
+
+ if (window.PointerEvent) {
+  canvas.addEventListener('pointerdown', function (event) {
+   if (event.button !== 0 || !press(event.pointerId, event.clientX)) return;
+   event.preventDefault();
+   canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', function (event) { move(event.pointerId, event.clientX); });
+  canvas.addEventListener('pointerup', function (event) { release(event.pointerId); });
+  canvas.addEventListener('pointercancel', function (event) { release(event.pointerId); });
+  canvas.addEventListener('lostpointercapture', function (event) { release(event.pointerId); });
+ } else {
+  canvas.addEventListener('touchstart', function (event) {
+   var touch = event.changedTouches[0];
+   if (press(touch.identifier, touch.clientX)) event.preventDefault();
+  }, { passive: false });
+  canvas.addEventListener('touchmove', function (event) {
+   if (!gesture) return;
+   Array.prototype.forEach.call(event.changedTouches, function (touch) { move(touch.identifier, touch.clientX); });
+   event.preventDefault();
+  }, { passive: false });
+  function endTouch(event) {
+   Array.prototype.forEach.call(event.changedTouches, function (touch) { release(touch.identifier); });
+  }
+  canvas.addEventListener('touchend', endTouch);
+  canvas.addEventListener('touchcancel', endTouch);
+  canvas.addEventListener('mousedown', function (event) { if (event.button === 0) press('mouse', event.clientX); });
+  window.addEventListener('mousemove', function (event) { move('mouse', event.clientX); });
+  window.addEventListener('mouseup', function () { release('mouse'); });
+ }
+
+ function sideButton(side) {
+  if (phase !== 'playing' || run.ended) return;
+  var from = target === null ? run.x : target;
+  target = clamp(from + side * .53, -.87, .87);
+ }
+
+ $('left').addEventListener('click', function () { sideButton(-1); });
+ $('right').addEventListener('click', function () { sideButton(1); });
+ $('pause').addEventListener('click', pause);
+ $('resume').addEventListener('click', resume);
+ $('again').addEventListener('click', start);
+ $('restart').addEventListener('click',start);
+ $('sound').addEventListener('click', function () {
+  audible = !audible;
+  save('sound', audible);
+  soundSetting();
+ });
+ function soundSetting() {
+  Sound.enable(audible);
+  $('sound').textContent = audible ? '声音开' : '声音关';
+  $('sound').setAttribute('aria-pressed', audible);
+ }
+ window.addEventListener('keydown', function (event) {
+  if (event.key === 'Escape') {
+   if (phase === 'playing') pause();
+   else if (phase === 'paused') resume();
+   return;
+  }
+  if (phase !== 'playing') return;
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+   event.preventDefault();
+   target = null;
+   if (event.key === 'ArrowLeft') keyLeft = true;
+   else keyRight = true;
+  }
+ });
+ window.addEventListener('keyup', function (event) {
+  if (event.key === 'ArrowLeft') keyLeft = false;
+  if (event.key === 'ArrowRight') keyRight = false;
+ });
+ window.addEventListener('blur', resetInput);
+ window.addEventListener('resize', size);
+ document.addEventListener('visibilitychange', function () { if (document.hidden) pause(); });
+
+ function load(id, format) {
+  return new Promise(function (resolve, reject) {
+   var art = new Image();
+   pictures[id] = art;
+   art.onload = resolve;
+   art.onerror = reject;
+   art.src = 'art/' + id + '.' + format;
+  });
+ }
+
+ size();
+ setupHearts();
+ soundSetting();
+ if (best > 0) {
+  $('record').textContent = '最多摘了 ' + best + ' 个';
+  $('record').hidden = false;
+ }
+ var assets = ['boat', 'foam', 'apple', 'pear', 'orange', 'rock', 'log', 'crate', 'branch', 'paddle', 'reeds', 'orchard-dock','rapid-ramp',
+  'lesson-raccoon','apple-red','apple-green','pear-green','pear-yellow','orange-cut','gold-fern']
+  .map(function (id) { return load(id, 'png'); });
+ assets.push(load('river', 'jpg'), load('gorge', 'jpg'),load('material-alder-paint','jpg'));
+ Promise.all(assets).then(function () {
+  if (window.FruitDrift3D) {
+   world3d = window.FruitDrift3D.create($('river-3d'), function () {
+    world3d = null;
+    $('river-3d').hidden = true;
+    game.dataset.renderer = '2d';
+    render();
+   }, function () { Sound.play('paddle'); },pictures);
+  }
+  return world3d ? world3d.ready.catch(function () { world3d = null; }) : null;
+ }).then(function () {
+  game.dataset.renderer = world3d ? '3d' : '2d';
+  if (world3d) {
+   $('river-3d').hidden = false;
+   world3d.resize(canvas.width, canvas.height);
+  }
+  state('intro');
+  render();
+  $('start').disabled = false;
+  $('start').addEventListener('click', start);
+  window.requestAnimationFrame(frame);
+ }).catch(function () {
+  $('start').textContent = '加载出错，点这里重试';
+  $('start').disabled = false;
+  $('start').addEventListener('click', function () { window.location.reload(); });
+ });
+}());
