@@ -55,3 +55,13 @@ blender --background --factory-startup --python-exit-code 1 --python art-source/
 - [岸边小浣熊](../../games/fruit-drift/art/lesson-raccoon.png)用 “Original North American raccoon orchard keeper with gray-brown fur, rust scarf and striped tail. Elevated front three-quarter full body, one paw raised, empty wicker basket in the other, soft cool shadows and peach light, matte gouache, genuine transparent background.”
 
 采摘的三维果枝绕树干弯下再回弹，`BasketFlex` 是篮筐的落果反馈节点，`Harvest` 保留篮内果实的定位。采摘树使用独立的 `PickingTree`，果枝只挂本次要摘的果实。辨认路线使用预先录好的普通话提示，切面出现时先问水果名称，作出选择后再读出名称。
+
+## 二十种新增水果
+
+用内置 ImageGen 生成五张双排果实图，第一排是完整果实，第二排按相同顺序展示切面。“Four evenly spaced columns and two rows on transparent alpha, whole fruit above, matching authentic cut flesh and seeds below, front three-quarter hand-painted gouache, generous gutters, no text or shadows.” 每组四种，顺序从香蕉、草莓、西瓜、葡萄起，按 [水果目录](../../games/fruit-drift/fruit-catalog.js) 排列。游戏使用裁切后重新排成五列的 [整果图集](../../games/fruit-drift/art/orchard-whole.png)和[切面图集](../../games/fruit-drift/art/orchard-cut.png)。
+
+[果皮图集](../../games/fruit-drift/art/orchard-peel.png)保留各自的表面特征。提示词用 “Fresh removed fruit peels with visible inner surface, including a striped watermelon rind, pineapple skin with hexagonal eyes, fuzzy kiwifruit skin, pink dragon fruit scales, thick spongy pomelo pith, bumpy lychee shell and porous orange peel.” [果核与籽图集](../../games/fruit-drift/art/orchard-pit.png)用 “Fruit-specific pits or seeds as the dominant shape with a little recognizable flesh, including a craggy peach stone, flattish fibrous mango stone, smooth cherry pit, narrow plum pit, glossy lychee and longan seeds, papaya's black seed cavity and pomegranate arils.”
+
+[岸边果篮](../../games/fruit-drift/art/market-pier.png)用 “Isolated short golden cedar landing with a shallow wicker produce tray, left end by the river, narrow walkway anchored to the right, painterly warm gouache, transparent alpha, no fruit or lettering.” 三维版本为河岸 Blender 文件里的 `MarketPier`。新增水果使用生成的立体风格图像，在场景中随果篮和小船移动。
+
+每趟设置两处认果点，按已作答次数逐步引入切面、果皮和果核或籽。题目用图和[普通话语音](../../games/fruit-drift/art/voice-field-guide.wav)提示。看到题目才记入近期记录，左右位置每趟重新分配。选错或滑过时，游戏继续运行。

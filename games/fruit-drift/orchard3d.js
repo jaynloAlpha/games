@@ -5,6 +5,7 @@
 
  function create(scene,kit,pictures) {
   var river=root.FruitDriftRiver;
+  var catalog=root.FruitDriftCatalog;
   var courseLayout = river.orchard;
   var center = root.FruitDriftWater.center;
   var dock = kit.object('OrchardDock');
@@ -28,31 +29,29 @@
    scene.add(post);
    return post;
   });
-  var fruitModels = {apple:[],pear:[],orange:[]};
-  Object.keys(fruitModels).forEach(function (type) {
-   for (var i=0;i<3;i++) {
-    var fruit = kit.object(type);
-    fruit.visible = false;
-    fruitModels[type].push(fruit);
-    scene.add(fruit);
-   }
-  });
+  var gifts=[];
+  var dockDelivery;
   var stars = new T.Group();
   var starShape = new T.OctahedronGeometry(.084);
   var glow = new T.MeshBasicMaterial({color:0xffdf85,transparent:true,depthWrite:false});
   for (var i=0;i<5;i++) stars.add(new T.Mesh(starShape,glow));
   scene.add(stars);
 
-  function decal(name) {
+  function texture(name) {
    var map=new T.Texture(pictures[name]);
    map.encoding=T.sRGBEncoding;
+   map.minFilter=T.LinearFilter;
+   map.generateMipmaps=false;
    map.needsUpdate=true;
+   return map;
+  }
+  function sprite(map) {
    return new T.Sprite(new T.SpriteMaterial({map:map,color:0xffffff,toneMapped:false,alphaTest:.18,transparent:true}));
   }
   var teacher=new T.Group();
   var step=kit.object('crate');
   step.scale.set(1.19,.74,1.15);
-  var raccoon=decal('lesson-raccoon');
+  var raccoon=sprite(texture('lesson-raccoon'));
   raccoon.scale.set(2.28,2.47,1);
   raccoon.center.set(.5,0);
   var badgeEdge=new T.Mesh(new T.CircleGeometry(1,36),new T.MeshBasicMaterial({color:0x967849,toneMapped:false}));
@@ -60,15 +59,14 @@
   badgeFace.position.z=.025;
   badgeEdge.add(badgeFace);
   var cards={};
-  ['pear','pear-yellow','apple','apple-red','apple-green','orange','orange-cut'].forEach(function (name) {
-   var image=name==='pear'?'pear-green':name==='apple'?'apple-red':name;
-   var card=decal(image);
-   var aspect=pictures[image].width/pictures[image].height;
-   card.scale.set(1.58*Math.min(1,aspect),1.58*Math.min(1,1/aspect),1);
-   card.position.z=.13;
-   badgeEdge.add(card);
-   cards[name]=card;
+  var cardNames=['pear-green','pear-yellow','apple-red','apple-green','orange','orange-cut'];
+  Object.keys(catalog.atlases).forEach(function (type) {
+   cardNames=cardNames.concat(catalog.atlases[type]);
   });
+  cardNames.forEach(function (name) { cards[name]=texture(name); });
+  var card=sprite(cards['apple-red']);
+  card.position.z=.13;
+  badgeEdge.add(card);
   badgeEdge.traverse(function (item) { item.layers.set(1); });
   teacher.add(step,raccoon,badgeEdge);
   scene.add(teacher);
@@ -89,9 +87,10 @@
    badgeEdge.position.set(-1.74,3.71+cardSize*.39,.84);
    badgeEdge.scale.setScalar(cardSize);
    badgeEdge.quaternion.copy(camera.quaternion);
-   Object.keys(cards).forEach(function (name) {
-    cards[name].visible=name===(resolved ? lesson.answerModel : lesson.clue);
-   });
+   var name=resolved ? catalog.image(lesson.model) : lesson.clue;
+   var aspect=pictures[name].width/pictures[name].height;
+   card.material.map=cards[name];
+   card.scale.set(1.62*Math.min(1,aspect),1.62*Math.min(1,1/aspect),1);
    badgeEdge.material.color.set(lesson.correct ? 0x74924e : 0x967849);
   }
 
@@ -123,10 +122,14 @@
    var landed = Boolean(event && event.delivered && dock.visible);
    var elapsed = landed ? run.time-event.deliveredAt : 0;
    var handoffX = landed ? event.handoffX*5.3+center(courseLayout.finish)-channel : 0;
-   var offset = 0;
-   Object.keys(fruitModels).forEach(function (type) {
-    fruitModels[type].forEach(function (fruit,index) {
-     fruit.visible = Boolean(landed && index<event.basket[type]);
+   if (event!==dockDelivery && landed) {
+    gifts.forEach(function (fruit) { scene.remove(fruit); });
+    gifts=event.gifts.slice(-8).map(function (type) { return kit.object(type); });
+    gifts.forEach(function (fruit) { scene.add(fruit); });
+    dockDelivery=event;
+   }
+   gifts.forEach(function (fruit,offset) {
+     fruit.visible=landed;
      if (!fruit.visible) return;
      var t = Math.max(0,Math.min(1,(elapsed-offset*.071)/.71));
      var eased = t*t*(3-2*t);
@@ -138,8 +141,6 @@
       T.MathUtils.lerp(landingZ-.63,z,eased));
      fruit.scale.setScalar(T.MathUtils.lerp(.13,.23,t));
      fruit.rotation.z = t*.69+offset*.80;
-     offset++;
-    });
    });
    var party = (elapsed-.44)/.84;
    stars.visible = Boolean(landed && event.bonus && party>0 && party<1 && !view.reduced);
@@ -156,7 +157,8 @@
    }
   }
 
-  return {update:update,warm:function (stage) {
+  return {update:update,warm:function (stage,renderer) {
+   Object.keys(cards).forEach(function (name) { renderer.initTexture(cards[name]); });
    var post=teacher.clone();
    post.traverse(function (item) { item.visible=true;item.frustumCulled=false; });
    stage.add(stars.clone(),post);

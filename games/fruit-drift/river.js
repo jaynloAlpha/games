@@ -1,19 +1,19 @@
 (function (root, factory) {
  'use strict';
- if (typeof module === 'object' && module.exports) module.exports = factory();
- else root.FruitDriftRiver = factory();
-}(typeof window === 'undefined' ? this : window, function () {
+ if (typeof module === 'object' && module.exports) module.exports = factory(require('./fruit-catalog.js'));
+ else root.FruitDriftRiver = factory(root.FruitDriftCatalog);
+}(typeof window === 'undefined' ? this : window, function (Catalog) {
  'use strict';
 
  var maxHealth = 3;
  var reach = 64;
  var safeTime = 4;
  var lanes = [-.60, 0, .60];
- var fruits = ['apple', 'pear', 'orange'];
+ var treeFruits = ['apple', 'pear', 'orange'];
+ var fruits = Object.keys(Catalog.names);
  var orchard = {flowStart:102, settle:124, join:231, marker:108, dockStart:303, finish:352};
  var jumpRamp = {length:3.72,height:.56,halfLane:.20,lead:27};
  var picking = {reach:.284, approach:5.4, detach:.105, duration:.47};
- var fruitTypes = {'apple-green':'apple','pear-yellow':'pear'};
  var obstacles = {
   rock: { radius: .19, drift: 0, height:.70 },
   log: { radius: .27, drift: .045, height:.39 },
@@ -40,11 +40,11 @@
   return run;
  }
 
- function createOrchard(random,pass) {
+ function createOrchard(random,progress) {
   var run = create(random);
   run.things.length = 0;
   run.next = orchard.finish+32;
-  run.course = {lane:0,basket:{apple:0,pear:0,orange:0},delivered:false,bonus:false,departed:false};
+  run.course = {lane:0,basket:{apple:0,pear:0,orange:0},gifts:[],delivered:false,bonus:false,departed:false};
   [
    ['apple',-.40,22,-1],['apple',.40,46,1],
    ['rock',0,143],['pear',-.62,152,-1],['orange',.58,155,1],
@@ -52,11 +52,12 @@
    ['pear',-.61,219,-1],['orange',.58,222,1],
    ['apple',.43,289,1]
   ].forEach(function (thing) { put(run,thing[0],thing[1],thing[2],thing[3],thing[4]); });
-  addLesson(run,91,'pear','pear','apple','find-pear');
-  var variation=(pass || 0)%3;
-  if (variation===1) addLesson(run,265,'apple-red','apple-green','pear','same-fruit');
-  else if (variation===2) addLesson(run,265,'pear','pear-yellow','orange','same-fruit');
-  else addLesson(run,265,'orange-cut','orange','apple','guess-fruit');
+  var modes=lessonKinds(progress);
+  var recent=progress && progress.recent || [];
+  var first=chooseQuestion(run,modes[0],recent);
+  var second=chooseQuestion(run,modes[1],recent.concat(first.key),first.answer);
+  addLesson(run,91,first,second.answer);
+  addLesson(run,265,second,first.answer);
   run.things.sort(function (a,b) { return a.at-b.at; });
   run.rapids.push({x:.58,at:185});
   return run;
@@ -68,17 +69,45 @@
  }
 
  function put(run, type, x, at, bank,air) {
-  var thing = {type:fruitTypes[type] || type, model:type,x:x,at:at,bank:bank || 0,air:Boolean(air),spent:false};
+  var thing = {type:Catalog.base(type),model:type,x:x,at:at,bank:bank || 0,air:Boolean(air),spent:false,
+   market:Boolean(bank && Catalog.whole.indexOf(type)!==-1)};
   run.things.push(thing);
   return thing;
  }
 
- function addLesson(run,at,clue,answer,other,prompt) {
-  var lesson={at:at, clue:clue, answer:fruitTypes[answer] || answer, answerModel:answer, prompt:prompt,
-   started:false, picked:false, shownAt:null, correct:false};
+ function lessonKinds(progress) {
+  var count=progress && progress.answered || 0;
+  if (count<2) return ['shape','shape'];
+  if (count<5) return ['shape','cut'];
+  if (count<9) return ['cut','peel'];
+  return [['shape','cut','peel'][(progress.passes || 0)%3],'pit'];
+ }
+
+ function chooseQuestion(run,kind,recent,exclude) {
+  var options=Catalog.groups[kind].filter(function (id) { return id!==exclude; });
+  var fresh=options.filter(function (id) { return recent.indexOf(kind+'/'+id)===-1; });
+  // A small pool, such as pits, cycles back to its oldest questions only after using every clue.
+  if (!fresh.length) {
+   var ordered=options.sort(function (a,b) { return recent.lastIndexOf(kind+'/'+a)-recent.lastIndexOf(kind+'/'+b); });
+   fresh=ordered.slice(0,2);
+  }
+  var recentFruit=recent.slice(-5).map(function (key) { return key.split('/')[1]; });
+  var varied=fresh.filter(function (id) { return recentFruit.indexOf(id)===-1; });
+  var pool=varied.length ? varied : fresh;
+  return Catalog.question(kind,pool[Math.floor(run.random()*pool.length)]);
+ }
+
+ function addLesson(run,at,question,exclude) {
+  var choice=fruits.filter(function (id) { return id!==question.answer && id!==exclude; });
+  var other=choice[Math.floor(run.random()*choice.length)];
+  var lesson={at:at,key:question.key,clue:question.clue,answer:question.answer,model:question.model,prompt:question.voice,
+   started:false,picked:false,shownAt:null,correct:false};
   var side=run.random()<.5 ? -1 : 1;
-  put(run,answer,side*.54,at,side).lesson=lesson;
-  put(run,other,-side*.54,at,-side).lesson=lesson;
+  // Both offers use the same kind of landing, including apples, pears and oranges in quizzes.
+  var answer=put(run,question.model,side*.54,at,side);
+  var distractor=put(run,other,-side*.54,at,-side);
+  answer.lesson=distractor.lesson=lesson;
+  answer.market=distractor.market=true;
   run.lessons.push(lesson);
  }
 
@@ -105,7 +134,11 @@
    run.fruit++;
    run.recentFruit.push(thing.model);
    if (run.recentFruit.length>3) run.recentFruit.shift();
-   if (run.course && !run.course.departed) run.course.basket[thing.type]++;
+   if (run.course && !run.course.departed) {
+    var course=run.course;
+    course.basket[thing.type]=(course.basket[thing.type] || 0)+1;
+    course.gifts.push(thing.model);
+   }
    run.events.push({type:'fruit',thing:thing,x:thing.x});
    if (thing.lesson && thing.lesson.shownAt===null) {
     var lesson=thing.lesson;
@@ -131,12 +164,14 @@
   var fruit = fruits[Math.floor(rand() * fruits.length)];
   var side = lanes[open] === 0 ? (rand() < .5 ? -1 : 1) : Math.sign(lanes[open]);
   var variant = run.wave++ % 5;
+  if (lanes[open]===0 && level>=2 && variant>=3) fruit=treeFruits[Math.floor(rand()*treeFruits.length)];
   if (variant===0 && run.course && run.course.departed) {
    var x = side*.56;
    var lip = at+12;
    run.rapids.push({x:x,at:lip});
+   var highFruit=treeFruits[Math.floor(rand()*treeFruits.length)];
    put(run,fruit,x,at,side);
-   put(run,fruit,x,lip+5.9,side,true);
+   put(run,highFruit,x,lip+5.9,side,true);
    run.next += 31+rand()*5;
    return;
   }
@@ -146,9 +181,13 @@
   if (level >= 2 && variant >= 3) {
    put(run, kinds[Math.floor(rand() * kinds.length)], lanes[3 - first - open], at + 1.9);
   }
-  put(run, fruit, lanes[open], at + (variant === 0 ? 0 : 2), side);
+  var fruitLane=Catalog.whole.indexOf(fruit)!==-1 ? side*.57 : lanes[open];
+  // Shore stations never occupy the center lane or share a lane with an obstacle.
+  if (fruitLane!==lanes[open] && first===lanes.indexOf(side*.60)) fruitLane=-fruitLane;
+  var bank=Math.sign(fruitLane) || side;
+  put(run, fruit, fruitLane, at + (variant === 0 ? 0 : 2), bank);
   if (variant === 0 || (level > 0 && variant === 2)) {
-   put(run, fruits[Math.floor(rand() * fruits.length)], lanes[open] * .94, at + 5.1, side);
+   put(run, treeFruits[Math.floor(rand() * treeFruits.length)], fruitLane*.94, at+5.1,bank);
   }
   run.next += 16 + level * 1.7 + rand() * 4.5;
  }

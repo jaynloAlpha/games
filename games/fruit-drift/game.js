@@ -2,6 +2,7 @@
  'use strict';
  var $ = function (id) { return document.getElementById(id); };
  var River = window.FruitDriftRiver;
+ var Catalog = window.FruitDriftCatalog;
  var Sound = window.FruitDriftSound;
  var game = $('game');
  var canvas = $('river');
@@ -35,8 +36,11 @@
  var animations = [];
  var heartFills = [];
  var displayed = {};
- var fruitNames = {apple:'苹果',pear:'梨',orange:'橙子'};
- var fruitArt = {pear:'pear-green','apple-green':'apple-green','pear-yellow':'pear-yellow'};
+ var fruitNames = Catalog.names;
+ var guide=read('fruit-guide',{}) || {};
+ if (!Array.isArray(guide.recent)) guide.recent=[];
+ guide.answered=Number.isFinite(guide.answered)?Math.max(0,Math.floor(guide.answered)):0;
+ guide.passes=Number.isFinite(guide.passes)?Math.max(0,Math.floor(guide.passes)):0;
  var scales = { rock: [203, 143, 17], log: [342, 115, 17], crate: [184, 167, 16] };
 
  function read(key, fallback) {
@@ -163,9 +167,7 @@
 
  function start() {
   Sound.unlock();
-  var pass=read('orchard-pass',0);
-  run = River.createOrchard(Math.random,pass);
-  save('orchard-pass',(pass+1)%3);
+  run = River.createOrchard(Math.random,guide);
   resetInput();
   animations = [];
   oarPhase = 0;
@@ -250,10 +252,16 @@
     else status('摘到了'+fruitNames[event.thing.type]);
    } else if (event.type==='lesson') {
     Sound.say(event.lesson.prompt);
-    status(event.lesson.prompt==='find-pear'?'帮我找一颗梨':'看看小动物手里的水果');
+    guide.recent.push(event.lesson.key);
+    guide.recent=guide.recent.slice(-80);
+    if (event.lesson===run.lessons[1]) guide.passes++;
+    save('fruit-guide',guide);
+    status('看看小动物手里的水果');
    } else if (event.type==='match') {
     Sound.say(event.lesson.answer);
     status((event.lesson.correct?'认对了，是':'小动物找的是')+fruitNames[event.lesson.answer]);
+    guide.answered++;
+    save('fruit-guide',guide);
    } else if (event.type === 'hit') {
     hitTime = .72;
     status('撞到了。体力剩 ' + Math.ceil(run.health));
@@ -370,18 +378,14 @@
   var height = width*art.height/art.width;
   sprite('orchard-dock',dock.x,dock.y-height*.36,width,height,0);
   if (!run.course.delivered) return;
-  var count = 0;
   var ship = projection(run.course.handoffX,dockDepth);
   var age = run.time-run.course.deliveredAt;
-  Object.keys(fruitNames).forEach(function (type) {
-   for (var i=0;i<Math.min(run.course.basket[type],3);i++) {
+  run.course.gifts.slice(-8).forEach(function (type,count) {
     var t = clamp((age-count*.071)/.71,0,1);
     var bowlX = dock.x+(-.015+(count%3-1)*.031)*width;
     var bowlY = dock.y-height*(.576+Math.floor(count/3)*.03);
-    sprite(type,ship.x+(bowlX-ship.x)*t,ship.y-77+(bowlY-ship.y+77)*t-
+    sprite(Catalog.image(type),ship.x+(bowlX-ship.x)*t,ship.y-77+(bowlY-ship.y+77)*t-
      (reduced?0:Math.sin(t*Math.PI)*81),34*dock.scale,36*dock.scale,t*.57);
-    count++;
-   }
   });
  }
 
@@ -408,14 +412,14 @@
   ctx.arc(badgeX,badgeY,radius,0,Math.PI*2);
   ctx.fill();
   ctx.restore();
-  var name=lesson.shownAt===null?lesson.clue:lesson.answerModel;
-  var image=fruitArt[name] || name;
+  var image=lesson.shownAt===null ? lesson.clue : Catalog.image(lesson.model);
   var art=pictures[image];
   var scale=radius*1.53/Math.max(art.height,art.width);
   sprite(image,badgeX,badgeY,art.width*scale,art.height*scale,0);
  }
 
  function fruitPosition(thing, p) {
+  if (thing.market) return {x:p.x+thing.bank*32*p.scale,y:p.y-57*p.scale};
   var swing = reduced || thing.spent ? 0 : Math.sin(wakeBeat * 2.2 + thing.at) * 7 * p.scale;
   return { x:p.x+swing, y:p.y-(thing.air?135:86)*p.scale+River.harvestPose(run,thing)*62*p.scale };
  }
@@ -455,18 +459,22 @@
   var s = p.scale;
   if (thing.bank) {
    var fruit = fruitPosition(thing, p);
-   var endY = p.y - 171 * s;
-   var bankEdge = Math.min(W / 2 + 90, (endY - 367) * 4.6 + 90 * s);
-   var endX = W / 2 + thing.bank * bankEdge;
-   var tipX = fruit.x - thing.bank * 23 * s;
-   var width = Math.abs(endX - tipX);
-   var tipY = fruit.y - 35 * s;
-   var arch = tipY - endY;
-   var tilt = Math.atan2(-arch, width) * thing.bank;
-   sprite('branch', (endX + tipX) / 2, (endY + tipY) / 2, width + 16 * s,
-    Math.min(width * .51, 168 * s), tilt, thing.bank < 0);
+   if (thing.market) {
+    var shoreX=W/2+thing.bank*riverHalf*1.37*s;
+    var span=Math.abs(shoreX-p.x);
+    sprite('market-pier',p.x+thing.bank*span*.51,p.y-8*s,span*1.16,span*.43,0,thing.bank<0);
+   } else {
+    var endY=p.y-171*s;
+    var bankEdge=Math.min(W/2+90,(endY-367)*4.6+90*s);
+    var endX=W/2+thing.bank*bankEdge;
+    var tipX=fruit.x-thing.bank*23*s;
+    var width=Math.abs(endX-tipX);
+    var tipY=fruit.y-35*s;
+    var tilt=Math.atan2(endY-tipY,width)*thing.bank;
+    sprite('branch',(endX+tipX)/2,(endY+tipY)/2,width+16*s,Math.min(width*.51,168*s),tilt,thing.bank<0);
+   }
    if (!thing.spent || run.time-thing.pickedAt<River.picking.detach) {
-    var image=fruitArt[thing.model] || thing.model;
+    var image=Catalog.image(thing.model);
     var art = pictures[image];
     var diameter = 98 * s;
     sprite(image, fruit.x, fruit.y, diameter * art.width / art.height,
@@ -532,7 +540,7 @@
   sprite('boat', 0, -18, height * boat.width / boat.height, height, 0);
   var bump=Math.sin(Math.PI*basketTime/.29);
   run.recentFruit.forEach(function (name,index) {
-   var image=fruitArt[name] || name;
+   var image=Catalog.image(name);
    var art=pictures[image];
    sprite(image,(index-1)*15,-78+bump*8,23*art.width/art.height,23,(index-1)*.20);
   });
@@ -555,17 +563,18 @@
    if (part.time<River.picking.detach) return;
    var fruit=part.thing;
    var from=projection(fruit.x,fruit.at-run.distance);
-   var startY=from.y-((fruit.air?135:86)-27)*from.scale;
+   var startY=from.y-(fruit.market?57:(fruit.air?135:86)-27)*from.scale;
    var progress=(part.time-River.picking.detach)/(River.picking.duration-River.picking.detach);
    var ease=progress*(2-progress);
    var arc=Math.sin(progress*Math.PI);
-   var x=from.x+(boat.x-from.x)*ease+fruit.bank*arc*44;
+   var fromX=from.x+(fruit.market?fruit.bank*32*from.scale:0);
+   var x=fromX+(boat.x-fromX)*ease+fruit.bank*arc*44;
    var y=startY+(boat.y-78-run.lift*71-startY)*ease-arc*69;
    var w=98*from.scale*(1-ease)+23*ease;
-   var image=fruitArt[fruit.model] || fruit.model;
+   var image=Catalog.image(fruit.model);
    var art=pictures[image];
    sprite(image,x,y,w*art.width/art.height,w,progress*.95);
-   if (!reduced) for (var i=0;i<2;i++) {
+   if (!reduced && !fruit.market) for (var i=0;i<2;i++) {
     var side=i?1:-1;
     ctx.save();
     ctx.globalAlpha=1-progress;
@@ -729,9 +738,23 @@
   return new Promise(function (resolve, reject) {
    var art = new Image();
    pictures[id] = art;
-   art.onload = resolve;
+   art.onload = function () { resolve(art); };
    art.onerror = reject;
    art.src = 'art/' + id + '.' + format;
+  });
+ }
+
+ function loadAtlas(kind) {
+  return load('orchard-'+kind,'png').then(function (atlas) {
+   var cell=atlas.width/5;
+   Catalog.atlases[kind].forEach(function (id,index) {
+    var tile=document.createElement('canvas');
+    tile.width=tile.height=cell;
+    var x=index%5*cell,y=Math.floor(index/5)*cell;
+    tile.getContext('2d').drawImage(atlas,x,y,cell,cell,0,0,cell,cell);
+    pictures[id]=tile;
+   });
+   delete pictures['orchard-'+kind];
   });
  }
 
@@ -743,9 +766,10 @@
   $('record').hidden = false;
  }
  var assets = ['boat', 'foam', 'apple', 'pear', 'orange', 'rock', 'log', 'crate', 'branch', 'paddle', 'reeds', 'orchard-dock','rapid-ramp',
-  'lesson-raccoon','apple-red','apple-green','pear-green','pear-yellow','orange-cut','gold-fern']
+  'lesson-raccoon','apple-red','apple-green','pear-green','pear-yellow','orange-cut','gold-fern','market-pier']
   .map(function (id) { return load(id, 'png'); });
  assets.push(load('river', 'jpg'), load('gorge', 'jpg'),load('material-alder-paint','jpg'));
+ assets=assets.concat(Object.keys(Catalog.atlases).map(loadAtlas));
  Promise.all(assets).then(function () {
   if (window.FruitDrift3D) {
    world3d = window.FruitDrift3D.create($('river-3d'), function () {

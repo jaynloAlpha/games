@@ -6,11 +6,11 @@
  var names = [
   'OrchardTree','PickingTree','BankWillow','BankSlate','GorgeLedge','BankThicket','BankFern','BankBlooms',
   'rock','CurrentRock','log','crate','apple','apple-green','pear','pear-yellow','orange','PickingLimb','BranchFoliage',
-  'OrchardDock','RouteFloat','RapidRamp'
+  'OrchardDock','MarketPier','RouteFloat','RapidRamp'
  ];
  var landscape = ['OrchardTree','PickingTree','BankWillow','BankSlate','GorgeLedge','BankThicket','BankFern','BankBlooms'];
 
- function load(manager) {
+ function load(manager,pictures) {
   var loader = new T.TextureLoader(manager);
   function ground(color, file) {
    var map = loader.load('art/' + file + '.jpg');
@@ -38,7 +38,7 @@
   var gorge = ground(0x8a7c94,'gorge-shale-paint');
 
   return new Promise(function (resolve,reject) {
-   new root.FruitDriftGLTFLoader(manager).load('art/riverbank.glb?v=11',resolve,undefined,reject);
+   new root.FruitDriftGLTFLoader(manager).load('art/riverbank.glb?v=12',resolve,undefined,reject);
   }).then(function (library) {
    var assets = {};
    var distant = {};
@@ -70,7 +70,33 @@
     return item;
    }
 
-   function object(name) { return mesh(name,0,0,0,1,1,1); }
+   var orchardFruit={};
+   root.FruitDriftCatalog.whole.forEach(function (id) {
+    var texture=new T.Texture(pictures[id]);
+    texture.encoding=T.sRGBEncoding;
+    texture.minFilter=T.LinearFilter;
+    texture.generateMipmaps=false;
+    texture.needsUpdate=true;
+    orchardFruit[id]=new T.SpriteMaterial({map:texture,alphaTest:.18,transparent:true});
+   });
+
+   function object(name) {
+    if (!orchardFruit[name]) return mesh(name,0,0,0,1,1,1);
+    return new T.Sprite(orchardFruit[name]);
+   }
+
+   function market(fruitX,side,name) {
+    var group=new T.Group();
+    var pier=object('MarketPier');
+    var length=Math.abs(side*8.45-fruitX)/6.35;
+    pier.scale.x=length;
+    pier.rotation.y=side>0?0:Math.PI;
+    var pick=object(name);
+    pick.position.set(side*1.51*length,.96,0);
+    pick.scale.setScalar(.96);
+    group.add(pier,pick);
+    return {group:group,pick:pick};
+   }
 
    function branch(fruitX,side,name,rise) {
     var group = new T.Group();
@@ -100,9 +126,9 @@
     return {group:group,pick:pick,tree:tree,flex:flex,span:treeX};
    }
 
-   function warmModels() { return names.map(object); }
+   function warmModels() { return names.concat(Object.keys(orchardFruit)).map(object); }
 
-   return {bank:bank,gorge:gorge,mesh:mesh,object:object,branch:branch,warmModels:warmModels};
+   return {bank:bank,gorge:gorge,mesh:mesh,object:object,market:market,branch:branch,warmModels:warmModels};
   });
  }
 

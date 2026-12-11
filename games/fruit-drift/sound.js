@@ -3,8 +3,9 @@
  var ctx, master, waterGain, water;
  var enabled = true;
  var active = false;
- var voiceNames = ['find-pear','same-fruit','guess-fruit','apple','pear','orange'];
+ var voiceNames = ['apple','pear','orange'];
  var voiceTracks = {};
+ var guideVoice,guideCues;
  var voiceSource;
  var voiceFiles = voiceNames.map(function (name) {
   return fetch('art/voice-'+name+'.wav').then(function (response) {
@@ -12,6 +13,12 @@
   }).catch(function () { return null; });
  });
  var basketNotes = {apple:[314,168,680],pear:[244,126,469],orange:[204,104,536]};
+ var guideFiles=Promise.all(['wav','json'].map(function (extension) {
+  return fetch('art/voice-field-guide.'+extension).then(function (response) {
+   if (!response.ok) throw new Error('Fruit guide audio unavailable');
+   return extension==='wav'?response.arrayBuffer():response.json();
+  });
+ })).catch(function () { return null; });
 
  function unlock() {
   if (!enabled) return;
@@ -38,6 +45,11 @@
       ctx.decodeAudioData(bytes,function (buffer) { voiceTracks[voiceNames[index]]=buffer; },function () {});
      });
     });
+    guideFiles.then(function (files) {
+     if (!files) return;
+     guideCues=files[1];
+     ctx.decodeAudioData(files[0],function (buffer) { guideVoice=buffer; },function () {});
+    });
     var current = ctx.createBufferSource();
     current.buffer = water;
     current.loop = true;
@@ -60,25 +72,29 @@
  }
 
  function say(name) {
-  if (!enabled || !active || !ctx || ctx.state!=='running' || !voiceTracks[name]) return;
+  if (!enabled || !active || !ctx || ctx.state!=='running') return;
+  var cue=guideCues && guideCues.cues[name];
+  var buffer=cue ? guideVoice : voiceTracks[name];
+  if (!buffer) return;
+  var duration=cue ? cue[1]/guideCues.rate : buffer.duration;
   if (voiceSource) voiceSource.stop();
   var source=ctx.createBufferSource();
   var gain=ctx.createGain();
   gain.gain.value=.80;
-  source.buffer=voiceTracks[name];
+  source.buffer=buffer;
   source.connect(gain);
   gain.connect(master);
   var t=ctx.currentTime;
   waterGain.gain.cancelScheduledValues(t);
   waterGain.gain.setTargetAtTime(.026,t,.07);
-  waterGain.gain.setTargetAtTime(.075,t+source.buffer.duration,.18);
+  waterGain.gain.setTargetAtTime(.075,t+duration,.18);
   source.onended=function () {
    if (voiceSource===source) voiceSource=null;
    source.disconnect();
    gain.disconnect();
   };
   voiceSource=source;
-  source.start();
+  source.start(0,cue ? cue[0]/guideCues.rate : 0,duration);
  }
 
  function chime(hz, endHz, gain, duration, delay, kind) {
@@ -122,7 +138,7 @@
    chime(696,190,.24,.105,.105,'triangle');
    chime(1330,624,.065,.058,.102);
   } else if (event === 'fruit') {
-   var notes=basketNotes[fruit];
+   var notes=basketNotes[fruit] || basketNotes.apple;
    chime(notes[0],notes[1],.28,.16,0,'triangle');
    chime(notes[2],notes[2]*.97,.085,.25,.055);
   } else if (event==='match') {

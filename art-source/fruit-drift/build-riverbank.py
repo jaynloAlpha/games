@@ -571,6 +571,23 @@ for ring in range(6):
            ("91603a","ae7950","ce9a64","dfb981"),7)
 p.cluster("Woven basket floor",(-2.45,.432,.14),(.42,.047,.34),CEDAR,PLANK,12,5,.08)
 
+p = prop("MarketPier",64)
+for index in range(9):
+    x=1.20+index*.622
+    p.boards("Cedar fruit landing",(x,.443+index*.018,0),(.605,.114,1.55))
+for z in (-.70,.70):
+    p.tube("Brace beneath landing",[(.96,.31,z),(3.61,.38,z),(6.42,.47,z)],
+           [.087,.099,.113],("244a42","335e51","557861","709081"),8)
+    for x in (1.41,3.39,5.76):
+        p.tube("Cedar landing pile",[(x,-.55,z),(x,.25,z),(x,.54,z)],
+               [.105,.086,.071],CEDAR,8)
+for ring in range(4):
+    width=.43+ring*.030
+    y=.54+ring*.045
+    oval=[(1.51+math.cos(i*TAU/16)*width,y,math.sin(i*TAU/16)*width*.87) for i in range(17)]
+    p.tube("Woven fruit tray rim",oval,[.026]*17,("91603a","ae7950","ce9a64","dfb981"),7)
+p.cluster("Tray floor",(1.51,.537,0),(.43,.045,.36),CEDAR,PLANK,12,5,.07)
+
 p=prop("RouteFloat",61)
 p.cluster("Low lying river float",(0,.082,0),(.399,.175,.395),
           ("34534a","427361","6e9372","97a677"),PLANK,14,8,.09)

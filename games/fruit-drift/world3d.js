@@ -305,7 +305,7 @@
    manager.onError = reject;
   });
   var kit;
-  var library = root.FruitDriftCraft.load(manager);
+  var library = root.FruitDriftCraft.load(manager,pictures);
   var banks = [bankGeometry(-1),bankGeometry(1)];
   var river = root.FruitDriftWater.create(manager,waterline(banks[1]));
   var orchard;
@@ -335,17 +335,6 @@
    kit = loaded[2];
    orchard = root.FruitDriftOrchard3D.create(scene,kit,pictures);
    while (craft.harvest.children.length) craft.harvest.remove(craft.harvest.children[0]);
-   fruitInBasket=['apple','apple-green','pear','pear-yellow','orange'].reduce(function (models,name) {
-    models[name]=[-1,0,1].map(function (slot) {
-     var fruit=kit.object(name);
-     fruit.position.set(slot*.18,.026,.05+Math.abs(slot)*.04);
-     fruit.scale.setScalar(.26);
-     fruit.visible=false;
-     craft.harvest.add(fruit);
-     return fruit;
-    });
-    return models;
-   },{});
    for (var i=0;i<tileCount;i++) {
     var tile = new T.Group();
     var forest = scenery(kit,301+i*104,false,banks,shadow);
@@ -370,7 +359,7 @@
   var things = new Map();
   var reusable = new Map();
   var drops = new Map();
-  var fruitInBasket;
+  var basketSlots=[null,null,null];
   var basketPoint = new T.Vector3();
   var shoreHits = Array.from({length:4},function () { return {rank:Infinity}; });
   var look = new T.Vector3();
@@ -381,7 +370,7 @@
    var stage = new T.Scene();
    stage.fog = fog;
    stage.add(sun.clone(),hemisphere.clone(),edge.clone(),craft.harvest.clone(),daze.clone());
-   orchard.warm(stage);
+   orchard.warm(stage,renderer);
    kit.warmModels().forEach(function (mesh) { stage.add(mesh); });
    var restoreParticles = effects.warm(stage);
    stage.traverse(function (mesh) {
@@ -406,7 +395,7 @@
   }
 
   function poolKey(thing) {
-   return modelFor(thing)+':'+thing.bank+':'+(thing.bank ? thing.x : 0)+':'+Number(thing.air);
+   return modelFor(thing)+':'+thing.bank+':'+(thing.bank ? thing.x : 0)+':'+Number(thing.air)+':'+Number(thing.market);
   }
 
   function modelFor(thing) {
@@ -418,6 +407,7 @@
    var key = poolKey(thing);
    var bucket = reusable.get(key);
    if (bucket && bucket.length) return bucket.pop();
+   if (thing.market) return kit.market(sideLanes(thing.x),thing.bank,thing.model);
    if (thing.bank) return kit.branch(sideLanes(thing.x),thing.bank,thing.model,thing.air ? .58 : 0);
    return { group:kit.object(modelFor(thing)) };
   }
@@ -438,12 +428,14 @@
     var bob = !thing.bank && thing.type!=='rock' && !view.reduced ? Math.sin(view.time*2.4+thing.at)*.054 : 0;
     entry.group.position.set(x,bob,-depth);
     if (entry.pick) {
-     detail(entry.tree,depth>29);
      var age=run.time-thing.pickedAt;
      entry.pick.visible = !thing.spent || age<River.picking.detach;
-     entry.flex.rotation.z = River.harvestPose(run,thing)/entry.span;
-     entry.pick.rotation.z = view.reduced || thing.spent ? 0 : Math.sin(view.time*2.4+thing.at)*.13;
-     entry.pick.scale.y = .90+(age>=0 && age<River.picking.detach ? age*.9 : 0);
+     if (entry.tree) {
+      detail(entry.tree,depth>29);
+      entry.flex.rotation.z = River.harvestPose(run,thing)/entry.span;
+      entry.pick.rotation.z = view.reduced || thing.spent ? 0 : Math.sin(view.time*2.4+thing.at)*.13;
+      entry.pick.scale.y = .90+(age>=0 && age<River.picking.detach ? age*.9 : 0);
+     }
     } else {
      entry.group.rotation.y = Math.sin(view.time*1.58+thing.at)*.10;
     }
@@ -468,7 +460,7 @@
     var effect=drops.get(part);
     if (!effect) {
      var fruit=kit.object(thing.model);
-     var leaves=parts.reduced ? [] : [kit.object('BranchFoliage'),kit.object('BranchFoliage')];
+     var leaves=parts.reduced || thing.market ? [] : [kit.object('BranchFoliage'),kit.object('BranchFoliage')];
      scene.add(fruit);
      leaves.forEach(function (leaf) { scene.add(leaf); });
      effect={fruit:fruit,leaves:leaves};
@@ -478,7 +470,8 @@
     var ease=p*(2-p);
     var x=sideLanes(thing.x)+bend(thing.at)-bend(run.distance);
     var z=run.distance-thing.at;
-    var startY=(thing.air?1.82:1.24)-.405;
+    var startY=thing.market ? .96 : (thing.air?1.82:1.24)-.405;
+    if (thing.market) x+=thing.bank*1.51*Math.abs(thing.bank*8.45-sideLanes(thing.x))/6.35;
     var arc=Math.sin(p*Math.PI);
     effect.fruit.position.set(T.MathUtils.lerp(x,basketPoint.x,ease)+arc*thing.bank*.61,
      T.MathUtils.lerp(startY,basketPoint.y+.04,ease)+arc*.88,
@@ -605,8 +598,19 @@
    craft.rider.rotation.z = -run.velocity*.04 + knock*.08;
    var bounce=Math.sin(Math.PI*(view.basket || 0)/.29);
    craft.basket.scale.y=1-.13*bounce;
-   Object.keys(fruitInBasket).forEach(function (name) {
-    fruitInBasket[name].forEach(function (fruit,index) { fruit.visible=run.recentFruit[index]===name; });
+   basketSlots.forEach(function (fruit,index) {
+    var name=run.recentFruit[index];
+    if (fruit && fruit.name===name) return;
+    if (fruit) craft.harvest.remove(fruit);
+    basketSlots[index]=null;
+    if (!name) return;
+    fruit=kit.object(name);
+    fruit.name=name;
+    var slot=index-1;
+    fruit.position.set(slot*.18,.026,.05+Math.abs(slot)*.04);
+    fruit.scale.setScalar(.26);
+    basketSlots[index]=fruit;
+    craft.harvest.add(fruit);
    });
    daze.visible = run.stun > 0;
    if (daze.visible) daze.children.forEach(function (star,index) {
