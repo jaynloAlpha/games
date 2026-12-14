@@ -59,6 +59,51 @@ def material(name, color, roughness=.72, metal=0):
 
 # Tinted versions of the project's generated material plates. The maps themselves
 # are baked into the exportable base color input below.
+relief_maps = {}
+
+
+def relief(mat, source, key, shader):
+    """Bake a small tangent-space detail normal per shared material plate."""
+    import numpy as np
+
+    strength = {"canvas-paint": .54, "weave": .68,
+                "alder-paint": .40, "wood": .32, "canoe-paint": .20, "felt": .38}
+    if key not in strength:
+        return
+    if key not in relief_maps:
+        # Keep broad painted shadows out of the relief. Wrapping the central
+        # differences preserves continuity at repeated material UV boundaries.
+        plate = source.copy()
+        plate.scale(256, 256)
+        pixels = np.empty(256*256*4, dtype=np.float32)
+        plate.pixels.foreach_get(pixels)
+        bpy.data.images.remove(plate)
+        rgba = pixels.reshape(256, 256, 4)
+        value = rgba[:, :, :3] @ np.array([.24, .68, .08], dtype=np.float32)
+        def slope(axis):
+            return np.roll(value, 1, axis) - np.roll(value, -1, axis)
+        dx, dy = slope(1), slope(0)
+        scale = .28 / max(.025, np.sqrt(np.mean(dx*dx + dy*dy)))
+        normal = np.stack((dx*scale, dy*scale, np.ones_like(dx)), axis=-1)
+        normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
+        rgba[:, :, :3] = normal*.5 + .5
+        rgba[:, :, 3] = 1
+        image = bpy.data.images.new(key + " relief", 256, 256, alpha=False)
+        image.colorspace_settings.name = "Non-Color"
+        image.pixels.foreach_set(pixels)
+        image.pack()
+        relief_maps[key] = image
+    tree = mat.node_tree
+    tex = tree.nodes.new("ShaderNodeTexImage")
+    tex.image = relief_maps[key]
+    tex.location = (-660, -360)
+    bump = tree.nodes.new("ShaderNodeNormalMap")
+    bump.location = (-325, -360)
+    bump.inputs["Strength"].default_value = strength[key]
+    tree.links.new(tex.outputs["Color"], bump.inputs["Color"])
+    tree.links.new(bump.outputs["Normal"], shader.inputs["Normal"])
+
+
 def tinted(name, color, map_name, roughness=.74, pigment=.0):
     from array import array
 
@@ -83,6 +128,7 @@ def tinted(name, color, map_name, roughness=.74, pigment=.0):
     tex.image = image
     shader = mat.node_tree.nodes.get("Principled BSDF")
     mat.node_tree.links.new(tex.outputs["Color"], shader.inputs["Base Color"])
+    relief(mat, source, map_name, shader)
     return mat
 
 
@@ -93,23 +139,32 @@ deck = tinted("Honey cedar floor", (.47, .207, .085), "alder-paint", .78, .14)
 dark_wood = tinted("Dark exposed cedar", (.31, .116, .048), "wood")
 ivory = material("Cream paint and seams", (.82, .61, .31), .80)
 wicker = tinted("Rattan weave", (.65, .32, .092), "weave")
-fur = tinted("Chestnut guard hairs", (.38,.159,.077), "beaver-paint", .89, .16)
-cheek = tinted("Warm oat muzzle", (.76,.50,.284), "felt")
-ear = material("Warm inner ear", (.33,.114,.087))
-orange = tinted("Russet jacket canvas", (.61, .119, .046), "canvas-paint", .91, .22)
+skin = material("Peach skin", (1,.566,.332))
+rose = material("Rose", (1,.245,.209))
+mouth = material("Cherry smile", (.163,.022,.032))
+iris = material("Chestnut eyes", (.169,.057,.026), .31)
+hair = material("Espresso hair", (.051,.021,.018), .54)
+strand = material("Sable hair", (.072,.029,.020), .53)
+yellow = tinted("Star tee", (1,.822,.374), "felt")
+shorts = tinted("Graphite canvas", (.058,.056,.081), "canvas-paint", .89)
+scarlet = material("Tee red", (.79,.024,.045))
+gingham = material("Tee gingham", (.89,.064,.078))
+thread = material("Tee thread", (1,.70,.57))
+slate = material("Tee grey", (.205,.189,.196))
+navy = tinted("Indigo canvas", (.037,.053,.132), "canvas-paint")
+gold = material("Marigold", (1,.429,.011))
+cream = material("Bucket ivory", (.98,.837,.610), .46)
+linen = material("Bucket grooves", (.83,.648,.438), .54)
+orange = tinted("Russet jacket canvas", (.88, .178, .024), "canvas-paint", .91, .22)
 quilt = material("Dark quilt seams", (.25, .046, .024))
-scarf = tinted("Deep teal scarf", (.049, .270, .242), "felt")
+scarf = tinted("Deep teal scarf", (.016, .342, .344), "felt")
 scarf_edge = material("Woven scarf border", (.14,.38,.302))
 paddle_face = tinted("Oxblood paddle face", (.49,.083,.049), "wood")
 strap = material("Brown leather", (.117, .046, .025))
-tail_mat = tinted("Dark scaled tail", (.139,.071,.048), "weave")
 brass = material("Aged brass", (.68, .391, .088), .36, metal=.40)
-nose = material("Nose and pupils", (.040, .019, .013), .34)
+nose = material("Nose and pupils", (.029, .009, .010), .34)
 tooth = material("Warm enamel", (.94,.60,.31), .53)
 glint = material("Warm eye highlights", (.94,.86,.70), .36)
-fruit_red = material("Apple skin", (.72, .052, .021), .38)
-leaf_green = material("Apple leaf", (.16, .29, .064))
-fruit_green = material("Golden pear skin", (.62,.53,.13), .43)
 
 
 def surface(name, coords, faces, mat, parent=hero, uvs=None, smooth=True):
@@ -148,8 +203,9 @@ def sphere(name, location, size, mat, parent=hero, segments=16, rings=12, shape=
 def pipe(name, coords, radius, mat, parent=hero, closed=False, resolution=5):
     curve = bpy.data.curves.new(name, "CURVE")
     curve.dimensions = "3D"
-    curve.resolution_u = resolution
-    curve.bevel_resolution = 2
+    # Preserve the silhouette on the gunwale, spend fewer vertices on woven fibre.
+    curve.resolution_u = min(resolution, 1 if len(coords) >= 18 else 3)
+    curve.bevel_resolution = 1 if radius >= .018 else 0
     curve.bevel_depth = radius
     curve.use_fill_caps = True
     spline = curve.splines.new("BEZIER")
@@ -215,6 +271,12 @@ make_shell(0, teal)
 make_shell(.067, dark_wood, True)
 for side in (-1,1):
     pipe("Rounded gunwale", [shell_row(*s,side) for s in sections], .055, pine)
+    for station in (3, 7, 9, 10):
+        z,width,keel,sheer = sections[station]
+        for winding in range(3):
+            wrap = [(side*(width+.059*math.cos(a)),sheer+.060*math.sin(a),
+                     z+(winding-1)*.031) for a in (i*math.tau/10 for i in range(10))]
+            pipe("Gunwale lashing",wrap,.013,ivory,closed=True,resolution=1)
     pipe("Ivory sheer stripe", [shell_row(*s,side*.83) for s in sections], .014, ivory)
     pipe("Raised cedar inlay", [shell_row(*s,side*.56) for s in sections], .013, pine)
     for seam in (.68,.91):
@@ -229,7 +291,13 @@ for i in range(3, len(sections)-3):
     neighbor_width = min(sections[i-1][1], width, sections[i+1][1])
     plank("Fitted deck slat",0,max(.201,keel+.11),z,neighbor_width*1.45,.058,.28,deck)
 plank("Paddler bench",0,.43,.20,1.47,.11,.35,pine)
-plank("Basket bench",0,.43,-.84,1.18,.10,.32,pine)
+for side in (-1,1):
+    for z in (.095,.305):
+        sphere("Recessed brass pin",(side*.657,.487,z),(.024,.009,.024),brass,hero,10,5)
+    sphere("Padded seat",(side*.14,.485,.16),(.280,.037,.145),lap,hero,16,8)
+    pipe("Stern rib",[(0,.285,1.02),(side*.26,.316,1.02),(side*.39,.406,1.02),
+                      (side*.415,.585,1.02)],.027,pine)
+plank("Basket bench",0,.43,.824,.862,.10,.32,pine)
 for z,y in ((-1.78,.77),(1.36,.71)):
     sphere("Hammered stem tip",(0,y,z),(.11,.062,.19),brass)
 pipe("Stern tow loop",[(-.104,.694,1.39),(-.077,.601,1.54),
@@ -239,17 +307,12 @@ for turn in range(4):
     pipe("Tow loop whipping",[(-.053,.628,z),(0,.594,z+.014),(.054,.628,z)],
          .013,ivory,resolution=3)
 
-for side in (-1,1):
-    for j in range(3):
-        z = -.84 + j*.050
-        pipe("Wrapped basket lashing",[(side*.633,.50,z),(side*.679,.63,z),(side*.734,.57,z),(side*.724,.46,z)],.019,ivory)
-
 def basket_point(turn, y, radius):
-    return (math.sin(turn)*radius,y,-.83+math.cos(turn)*radius*.80)
+    return (math.sin(turn)*radius,y,.83+math.cos(turn)*radius*.80)
 
 
 basket = object_in("BasketFlex",None,hero)
-sphere("Inset basket floor",(0,.490,-.83),(.313,.023,.254),dark_wood,basket)
+sphere("Inset basket floor",(0,.490,.83),(.313,.023,.254),dark_wood,basket)
 for row in range(7):
     radius=.297 + math.sin(row*.216)*.102
     ring = [basket_point(i*math.pi/16,.502+row*.035+math.cos(i*math.pi)*.009,radius)
@@ -262,17 +325,23 @@ for segment in range(18):
     pipe("Basket warp",stave,.016,wicker,basket,resolution=2)
 rim = [basket_point(i*math.pi/12,.726,.405) for i in range(24)]
 pipe("Bound wicker rim",rim,.038,pine,basket,closed=True,resolution=3)
-harvest = object_in("Harvest",None,basket,(0,.736,-.83))
-for name,x,y,z,r,mat in (("Red apple",-.153,.023,.060,.116,fruit_red),
-                          ("Russet apple",.092,.081,-.091,.113,fruit_red),
-                          ("Golden pear",.123,.028,.113,.110,fruit_green),
-                          ("Small pear",-.041,.014,-.159,.094,fruit_green)):
-    sphere(name,(x,y,z),(r,r*(1.23 if mat==fruit_green else .96),r),
-           mat,harvest,segments=16,rings=11)
-    pipe("Fruit stem",[(x,y+r*.79,z),(x-.017,y+r*1.33,z+.009)],.012,strap,harvest)
-    leaf = sphere("Fruit leaf",(x+.042,y+r*1.15,z-.007),(.069,.015,.033),leaf_green,harvest,10,7)
-    leaf.rotation_mode="QUATERNION"
-    leaf.rotation_quaternion=rotation(rz=.38,ry=.32)
+pipe("Wicker arch",[(.365*math.cos(i*math.pi/16),.734+.240*math.sin(i*math.pi/16),
+                      .810-.078*math.sin(i*math.pi/16)) for i in range(17)],.022,wicker,basket)
+# Gingham cloth tucked into the stern basket, behind the fruit.
+cloth,faces=[],[]
+for row,(y,z,width) in enumerate(((.69,1.04,.134),(.773,1.122,.164),(.77,1.17,.164),
+                                 (.71,1.19,.147),(.62,1.178,.085),(.561,1.16,.012))):
+    for j in range(11):
+        x=.114+(j/5-1)*width
+        cloth.append((x,y+.008*math.cos(j*1.5),z-.95*x*x+.008*math.cos(j*1.5)))
+        if row<5 and j<10:
+            n=row*11+j
+            faces.append((n,n+1,n+12,n+11))
+napkin=surface("Picnic napkin",cloth,faces,cream,basket)
+napkin.data.materials.append(paddle_face)
+for face in napkin.data.polygons:
+    face.material_index=int(face.index%10 in (2,7) or face.index//10==3)
+harvest = object_in("Harvest",None,basket,(0,.756,.860))
 
 def body_loft(name, rows, parent, mat, segments=32):
     # Each station gives height, half-width, muzzle-side depth, back depth and center.
@@ -305,144 +374,332 @@ def unwrap_seam(obj):
 
 rider = object_in("RiderLean",None,hero,(0,.51,.17))
 torso = object_in("Chest",None,rider,(0,.166,-.024))
-head = object_in("Head",None,torso,(0,.518,-.095))
-
-body_loft("Seated haunches",[
-    (-.018,.162,.139,.160,.080),(.035,.298,.246,.248,.075),
-    (.136,.353,.255,.273,.067),(.237,.319,.248,.251,.039),
-    (.322,.254,.199,.203,.019),(.368,.174,.125,.151,.019),
-],rider,fur)
-body_loft("Continuous canvas jacket",[
-    (-.036,.245,.205,.228,.040),(.026,.331,.288,.287,.028),
-    (.127,.383,.292,.312,.017),(.252,.401,.295,.302,-.006),
-    (.350,.371,.278,.268,-.021),(.421,.293,.228,.219,-.020),
-    (.478,.208,.162,.156,-.026),(.505,.169,.135,.132,-.027),
-],torso,orange)
-# Seams sit directly on the tailored surface and follow the shape of the body.
-for y,width,front,back,z,mat in (
-    (.037,.338,.287,.295,.027,quilt),(.185,.396,.300,.315,.006,quilt),
-):
-    contour=[]
-    for i in range(20):
-        angle=i*math.tau/20
-        c=math.cos(angle)
-        contour.append((width*math.sin(angle),y+.015*math.sin(angle)**2,z-c*(front if c>=0 else back)))
-    pipe("Inset curved vest seam",contour,.009,mat,torso,True,resolution=3)
+# Bucket Captain, in boat coordinates.
+head = object_in("Head",None,torso,(0,.835,-.036))
+sphere("Neck",(0,.516,-.04),(.133,.119,.137),skin,torso)
+body_loft("Navy shorts",[
+    (-.022,.194,.158,.174,.050),(.03,.293,.227,.228,.051),
+    (.108,.348,.234,.245,.045),(.197,.320,.209,.216,.040),
+    (.283,.246,.188,.190,.018),
+],rider,shorts)
 for side in (-1,1):
-    pipe("Shoulder topstitch",[(side*.089,.453,.119),(side*.24,.407,.145),
-                               (side*.306,.357,.162),(side*.334,.292,.181)],
-         .006,ivory,torso,resolution=3)
-    foot=sphere("Flattened hind paw",(side*.237,.065,-.233),(.143,.094,.192),fur,rider,24,16)
-    foot.rotation_mode="QUATERNION"
-    foot.rotation_quaternion=rotation(.13,side*.19,side*.06)
-    for i in range(3):
-        x=side*.227+(i-1)*.058
-        pipe("Hind paw toe fold",[(x,.100,-.343),(x+.008,.094,-.372)],
-             .006,strap,rider,resolution=2)
-
-tail = object_in("Tail",None,rider,(0,.065,.29))
-tail.rotation_mode="QUATERNION"
-tail_profile=[
-    (0,.102,.067,.033),(.125,.153,.058,.010),(.291,.219,.053,-.027),
-    (.467,.259,.046,-.073),(.624,.264,.043,-.109),
-    (.749,.222,.037,-.137),(.839,.150,.029,-.149),
-    (.893,.064,.018,-.151),(.905,.022,.010,-.151)
+    thigh=body_loft("Loose shorts",[
+        (-.170,.129,.100,.115,0),(-.161,.142,.106,.124,0),
+        (-.126,.144,.111,.124,0),(-.112,.139,.108,.114,0),
+        (.031,.149,.130,.137,0),(.118,.153,.124,.133,0),
+        (.172,.121,.099,.105,0)
+    ],rider,shorts,22)
+    thigh.location=point((side*.205,.121,-.142))
+    thigh.rotation_mode="QUATERNION"
+    thigh.rotation_quaternion=rotation(math.pi*.5,side*.10,0)
+    cuff=[(.141*math.sin(i*math.tau/24),-.127,.116*math.cos(i*math.tau/24))
+          for i in range(24)]
+    pipe("Shorts cuff",[TO_BLENDER.transposed() @ (thigh.location+thigh.rotation_quaternion @ point(p))
+                        for p in cuff],.004,navy,rider,True)
+    leg=body_loft("Bent knee and calf",[
+        (-.171,.063,.066,.071,-.412),(-.116,.077,.076,.078,-.406),
+        (-.051,.084,.081,.089,-.391),(.008,.096,.091,.102,-.370),
+        (.060,.098,.101,.123,-.354),(.119,.110,.111,.135,-.335),
+        (.163,.102,.108,.119,-.317),(.197,.078,.073,.094,-.302),
+        (.209,.038,.036,.052,-.298)
+    ],rider,skin,18)
+    leg.location=point((side*.228,0,0))
+    sphere("Sock cuff",(side*.228,-.060,-.392),(.102,.073,.108),cream,rider,20,12)
+    sphere("Canvas sneaker",(side*.221,-.164,-.454),(.138,.116,.198),cream,rider,24,14)
+    sphere("Rubber sole",(side*.221,-.222,-.459),(.138,.057,.197),linen,rider,16,8)
+    for k in range(2):
+        strap_points=[]
+        for i in range(15):
+            a=(i-7)*.171
+            length=-.37-k*.265
+            r=math.sqrt(1-length*length)
+            strap_points.append((side*.221+.138*r*math.sin(a),-.164+.116*r*math.cos(a),-.454+.198*length))
+        pipe("Shoe strap",strap_points,.019,ivory,rider,resolution=1)
+# The shirt and the open waistcoat have independent profiles. Keep the print
+# on the cotton, even where the vest turns back over the shoulder.
+# Rows: height, half-width, front depth, back depth, half opening in radians.
+tee_rows = [
+    (-.041,.321,.271,.272,0),(-.028,.344,.298,.292,0),
+    (.001,.349,.308,.288,0),(.032,.340,.298,.286,0),
+    (.070,.333,.310,.279,0),(.176,.324,.320,.270,0),
+    (.294,.318,.310,.252,0),(.360,.303,.287,.236,0),
+    (.405,.266,.244,.213,0),(.463,.177,.172,.152,0),
 ]
-tail_vertices,tail_uv,tail_faces=[],[],[]
-for row,(z,width,thickness,height) in enumerate(tail_profile):
-    for i in range(28):
-        angle=i*math.tau/28
-        tail_vertices.append((width*math.cos(angle),height+thickness*math.sin(angle),z))
-        tail_uv.append((i/28,z/.91))
-        if row<len(tail_profile)-1:
-            n,j=row*28+i,row*28+(i+1)%28
-            tail_faces.append((n,j,j+28,n+28))
-tail_faces.extend((tuple(reversed(range(28))),tuple(range(len(tail_vertices)-28,len(tail_vertices)))))
-unwrap_seam(surface("Flattened paddle tail",tail_vertices,tail_faces,tail_mat,tail,tail_uv))
-for side in (-1,1):
-    for i in range(6):
-        base=.255+i*.087
-        marks=[]
-        for x in (-.184,-.095,.0,.095,.184):
-            z=base+side*x*.51
-            low,high=next((a,b) for a,b in zip(tail_profile,tail_profile[1:]) if a[0]<=z<=b[0])
-            t=(z-low[0])/(high[0]-low[0])
-            width,thickness,height=(low[k]+(high[k]-low[k])*t for k in (1,2,3))
-            depth=1-(x/width)**2
-            if depth>.26:
-                marks.append((x,height+thickness*math.sqrt(depth)+.002,z))
-        if len(marks)>1:
-            pipe("Subtle tail scale",marks,.004,strap,tail,resolution=2)
+vest_rows = [
+    (.033,.344,.340,.323,.876),(.043,.374,.360,.346,.780),
+    (.071,.395,.371,.361,.734),(.120,.394,.372,.362,.722),
+    (.143,.377,.354,.344,.712),(.154,.362,.348,.322,.736),
+    (.175,.384,.370,.343,.727),(.234,.389,.365,.340,.696),
+    (.322,.374,.352,.314,.674),(.395,.338,.312,.264,.648),
+    (.437,.279,.268,.228,.617),(.472,.219,.220,.178,.491),
+]
 
-body_loft("Wrapped teal collar",[
-    (.414,.221,.206,.202,-.023),(.451,.248,.209,.229,-.034),
-    (.488,.245,.205,.234,-.034),(.523,.221,.183,.198,-.032),
-    (.554,.192,.165,.163,-.032),
+
+def dress_point(row, u):
+    y,w,f,b,gap=row
+    angle=gap+u*(math.tau-2*gap)
+    c=math.cos(angle)
+    return (w*math.sin(angle),y,-c*(f if c>0 else b))
+
+
+def garment(name,rows,mat):
+    verts,uv,faces=[],[],[]
+    count=52
+    for j,row in enumerate(rows):
+        for i in range(count+1):
+            n=len(verts)
+            verts.append(dress_point(row,i/count))
+            uv.append((i/count,j/(len(rows)-1)))
+            if i<count and j<len(rows)-1:
+                faces.append((n,n+count+1,n+count+2,n+1))
+    mesh=surface(name,verts,faces,mat,torso,uv)
+    if mat==orange:
+        inner=mesh.modifiers.new("Padded lining","SOLIDIFY")
+        inner.thickness=.022
+        edge=mesh.modifiers.new("Rolled front edges","BEVEL")
+        edge.width=.009
+        edge.segments=2
+        edge.limit_method="ANGLE"
+        edge.angle_limit=1.0
+
+
+garment("Loose cotton tee",tee_rows,yellow)
+garment("Quilted flotation vest",vest_rows,orange)
+pipe("Tee hem",[dress_point(tee_rows[2],i/48) for i in range(48)],
+     .005,ivory,torso,True)
+for row,m,r in ((0,scarf,.012),(5,quilt,.007)):
+    pipe("Jacket waist",[dress_point(vest_rows[row],i/48) for i in range(49)],r,m,torso)
+for u in (0,1):
+    pipe("Bound opening",[dress_point(row,u) for row in vest_rows],.012,scarf,torso)
+    trim=.014 if u==0 else .986
+    pipe("Inset thread",[dress_point(row,trim) for row in vest_rows[1:-1]],.004,ivory,torso)
+    for j in (3,7):
+        x,y,z=dress_point(vest_rows[j],trim)
+        sphere("Brass snap",(x,y,z-.007),(.015,.016,.010),brass,torso,10,6)
+for u in (.075,.37,.63,.925):
+    pipe("Quilt seam",[dress_point(row,u) for row in vest_rows[1:-1]],.005,quilt,torso)
+
+
+def print_point(x,y,back=False,offset=.005):
+    rows=vest_rows if back else tee_rows
+    for a,b in zip(rows,rows[1:]):
+        if y<=b[0]:
+            break
+    t=(y-a[0])/(b[0]-a[0])
+    def depth(row):
+        return row[3 if back else 2]*math.sqrt(1-(x/row[1])**2)
+    z=(1-t)*depth(a)+t*depth(b)+offset
+    return x,y,z if back else -z
+
+
+def star_patch(x,y,r,angle,mat,back=False):
+    # Subdivide each point of the star so the tips follow the cloth curvature.
+    boundary=[]
+    for i in range(10):
+        a=angle+i*math.pi/5
+        d=r if i%2==0 else r*.435
+        boundary.append(Vector((x+d*math.sin(a),y+d*math.cos(a))))
+    center=Vector((x,y))
+    verts,faces,uv=[],[],[]
+    steps=4
+    ring=steps*len(boundary)
+    verts.append(print_point(x,y,back))
+    uv.append((.5,.5))
+    for j in range(1,steps+1):
+        for i,p in enumerate(boundary):
+            q=boundary[(i+1)%10]
+            for k in range(steps):
+                pos=center.lerp(p.lerp(q,k/steps),j/steps)
+                verts.append(print_point(*pos,back))
+                uv.append(tuple((pos-center)*(.5/r)+Vector((.5,.5))))
+                a=len(verts)-1
+                b=1+(j-1)*ring+(i*steps+k+1)%ring
+                face=(0,a,b) if j==1 else (a-ring,a,b,b-ring)
+                faces.append(face[::-1] if back else face)
+    surface("Stitched star" if back else "Printed star",verts,faces,mat,torso,uv)
+    if back:
+        for i,p in enumerate(boundary):
+            q=boundary[(i+1)%10]
+            for j in range(3):
+                pipe("Backstitch",[print_point(*center.lerp(p.lerp(q,t),.88),True,.011)
+                                   for t in (j/3+.02,j/3+.247)],.0037,ivory,torso,resolution=1)
+    if mat==gingham:
+        # The photo's red star has crossing pale threads. Clip each thread
+        # against the star, including the separated tips on the same row.
+        for axis in (0,1):
+            for line in range(-5,6):
+                v=center[axis]+line*.016
+                cuts=[]
+                for i,p in enumerate(boundary):
+                    q=boundary[(i+1)%10]
+                    if (p[axis]<=v)!=(q[axis]<=v):
+                        cuts.append(p.lerp(q,(v-p[axis])/(q[axis]-p[axis])))
+                cuts.sort(key=lambda pt:pt[1-axis])
+                for a,b in zip(cuts[::2],cuts[1::2]):
+                    pipe("Gingham weave",[print_point(*a.lerp(b,k/5),offset=.008)
+                                          for k in range(6)],.0019,thread,torso,resolution=1)
+
+
+# Right and left here are the captain's own right and left.
+star_patch(.137,.242,.085,.08,gingham)
+star_patch(-.008,.288,.102,-.29,navy)
+star_patch(-.152,.231,.058,.09,gold)
+star_patch(.096,.098,.059,-.19,scarlet)
+star_patch(-.101,.118,.067,.05,slate)
+star_patch(0,.286,.137,0,navy,True)
+body_loft("Knitted collar",[
+    (.443,.201,.183,.195,-.029),(.471,.269,.229,.230,-.025),
+    (.501,.276,.225,.237,-.028),(.548,.235,.19,.212,-.027),
+    (.567,.184,.168,.171,-.033),
 ],torso,scarf)
-pipe("Collar folded edge",[(-.215,.481,.077),(-.12,.495,.184),(.022,.502,.196),
-                          (.148,.486,.159),(.221,.465,.086)],.011,scarf_edge,torso,resolution=3)
-scarf_tail = object_in("FlyingScarf",None,torso,(-.135,.52,.212))
-scarf_tail.rotation_mode = "QUATERNION"
-strip = [(.016,.021,-.016,.089),(-.116,.019,.079,.099),(-.254,-.034,.19,.112),
-         (-.392,-.078,.32,.117),(-.517,-.049,.472,.112),(-.623,-.036,.570,.108)]
-front, back, uv = [], [], []
-for i,(x,y,z,width) in enumerate(strip):
-    for j in range(5):
-        t=j*.5-1
-        front.append((x+t*width*.62,y+.045*t+.017*(1-t*t),z+t*width*.81))
-        back.append((x+t*width*.62,y+.045*t-.014,z+t*width*.81))
-        uv.append((j/4,i/(len(strip)-1)))
-faces = [(i,i+1,i+6,i+5) for i in range(len(front)-5) if i%5!=4]
-scarf_count=len(front)
-surface("Bias-cut scarf ribbon",front+back,faces+
-        [tuple(vertex+scarf_count for vertex in reversed(face)) for face in faces],
-        scarf,scarf_tail,uv+uv)
-for edge in (0,4):
-    pipe("Scarf selvage",front[edge::5],.010,scarf_edge,scarf_tail,resolution=3)
-for i in range(5):
-    x,y,z=front[-5+i]
-    pipe("Scarf fringe",[(x,y,z),(x-.020,y-.024,z+.049)],.010,scarf_edge,scarf_tail,resolution=3)
+pipe("Scarf fold",[(-.236,.485,.083),(-.11,.463,.2),(.07,.489,.211),
+                   (.176,.522,.140),(.242,.502,.055)],.018,scarf_edge,torso)
+sphere("Scarf knot",(-.164,.475,.166),(.102,.081,.085),scarf,torso)
+ribbons=[]
+for layer in range(2):
+    pivot=object_in(("FlyingScarf","SecondRibbon")[layer],None,torso,(-.164,.475,.166))
+    pivot.rotation_mode="QUATERNION"
+    ribbons.append(pivot)
+    vertices,uv,faces=[],[],[]
+    for row in range(17):
+        u=row/16
+        for j in range(5):
+            t=(j-2)*.5
+            a=u+.042*t*t*u**4
+            w=(.055+.045*math.sin(u*2.25))
+            x=-(.88-.10*layer)*a+t*w*.32
+            y=(.14-.27*layer)*a+.062*math.sin(7*a+layer)*u+w*t*.77
+            z=(.406+.168*layer)*a+.077*math.sin(6*a)+w*(-t*.64+.23*(1-t*t))
+            vertices.append((x,y,z))
+            uv.append((u,j/4))
+            if j<4 and row<16:
+                n=row*5+j
+                faces.append((n,n+1,n+6,n+5))
+    surface("Silk ribbon",vertices,faces,scarf,pivot,uv)
+    for j in (0,4):
+        pipe("Selvage",vertices[j::5],.008,scarf_edge,pivot,resolution=2)
+    for frac,radius in ((.44,.006),(.91,.004)):
+        trim=[]
+        for i in range(0,len(vertices),5):
+            a=Vector(vertices[i])
+            b=Vector(vertices[i+1])
+            trim.append(tuple(a.lerp(b,frac)+Vector((0,.004,.004))))
+        pipe("Gold border",trim,radius,ivory,pivot,resolution=1)
+# A rounded vinyl-toy face. The mouth and cheek markings conform to the
+# cheek surface so they stay flush when the head turns towards a branch.
+def cheek_shape(v):
+    v.x*=1-.12*v.z
+    v.z*=1-.09*max(0,-v.z)**2
 
 
-body_loft("Continuous cheek and nape sculpt",[
-    (-.219,.133,.139,.124,-.076),(-.177,.225,.221,.191,-.051),
-    (-.101,.313,.268,.245,-.018),(.007,.365,.264,.274,.010),
-    (.121,.354,.233,.284,.015),(.220,.306,.229,.251,.029),
-    (.286,.229,.187,.201,.041),(.323,.124,.107,.120,.046),
-    (.331,.044,.046,.044,.039),
-],head,fur,40)
-sphere("Lower jaw",(0,-.141,-.243),(.221,.101,.136),fur,head,26,17)
-sphere("Mouth shadow",(0,-.104,-.348),(.135,.052,.030),nose,head,20,14)
+def cheek_z(x,y):
+    h=y/.342
+    for _ in range(4):
+        h=y/(.342*(1-.09*max(0,-h)**2))
+    return -.039-.341*math.sqrt(max(.0,1-h*h-(x/(.418*(1-.12*h)))**2))
+
+
+sphere("Soft cheeks",(0,0,-.039),(.418,.342,.341),skin,head,52,36,cheek_shape)
+sphere("Bob",(0,.065,.071),(.458,.391,.383),hair,head,40,24)
+sphere("Nape",(0,-.009,.130),(.424,.285,.318),hair,head,32,18)
+for i in range(-3,4):
+    x=.101*i
+    y=.217+.049*(i/3)**2+.013*math.sin(i*2.1)
+    z=-.339+.117*(i/3)**2
+    lock=sphere("Rounded fringe",(x,y,z),(.086,.147,.055),
+                strand if i in (-2,1) else hair,head,20,12)
+    lock.rotation_mode="QUATERNION"
+    lock.rotation_quaternion=rotation(.19,-x*1.88,-.24+.14*i)
+
+# Round glossy eyes with one warm lower reflection and a pair of catchlights.
 for side,label in ((-1,"L"),(1,"R")):
-    rim=sphere("Rounded ear "+label,(side*.291,.219,.021),(.117,.125,.089),fur,head,24,16)
-    rim.rotation_mode="QUATERNION"
-    rim.rotation_quaternion=rotation(.15,-side*.32,-side*.28)
-    sphere("Shaded ear interior",(side*.304,.235,-.045),(.077,.089,.028),ear,head,22,14)
-    muzzle=sphere("Joined muzzle pad",(side*.113,-.047,-.268),(.166,.099,.148),cheek,head,30,18)
-    muzzle.rotation_mode="QUATERNION"
-    muzzle.rotation_quaternion=rotation(.05,side*.16,-side*.093)
-    eye=object_in("Blink"+label,None,head,(side*.210,.078,-.213))
+    sphere("Ear",(side*.401,-.084,-.040),(.078,.086,.067),skin,head)
+    sphere("Ear shell",(side*.429,-.083,-.092),(.034,.043,.018),rose,head,14,10)
+    curl=sphere("Side curl",(side*.371,.081,-.172),(.065,.170,.105),hair,head,20,14)
+    curl.rotation_mode="QUATERNION"
+    curl.rotation_quaternion=rotation(.13,side*.12,-side*.08)
+    eye=object_in("Blink"+label,None,head,(side*.178,-.047,cheek_z(.178,-.047)))
     eye.rotation_mode="QUATERNION"
-    eye.rotation_quaternion=rotation(-.07,-side*.39,side*.06)
-    sphere("Soft eyelid rim",(0,.001,-.012),(.091,.101,.034),fur,eye,24,16)
-    sphere("Brown eye",(0,.002,-.037),(.070,.080,.034),nose,eye,24,16)
-    sphere("Eye highlight",(-.015,.027,-.062),(.016,.017,.010),glint,eye,14,10)
-    pipe("Soft brow",[(side*.132,.170,-.228),(side*.187,.181,-.236),
-                     (side*.244,.156,-.200)],.015,fur,head,resolution=4)
-    for i in range(2):
-        x=side*(.204+i*.016)
-        y=-.057-i*.033
-        pipe("Fine muzzle whisker",[(x,y,-.371),(x+side*.045,y-.009,-.398),
-                                   (x+side*.104,y-.019,-.402+i*.010)],
-             .004,strap,head,resolution=3)
-    plank("Paired beaver incisor",side*.042,-.122,-.397,.068,.086,.042,tooth,head)
-sphere("Broad satin nose",(0,-.004,-.399),(.115,.050,.052),nose,head,26,16)
+    eye.rotation_quaternion=rotation(.11,-side*.37,0)
+    sphere("Lash line",(0,.006,.001),(.065,.081,.025),hair,eye,24,16)
+    sphere("Toffee iris",(0,-.002,-.008),(.061,.074,.028),iris,eye,24,16)
+    sphere("Cocoa pupil",(0,.012,-.020),(.056,.058,.021),nose,eye,22,14)
+    sphere("Catch light",(-.016,.032,-.041),(.018,.019,.005),glint,eye,14,8)
+    sphere("Sky dot",(.020,-.023,-.036),(.008,.009,.004),glint,eye,10,6)
+    brow=object_in("Brow"+label,None,head,(side*.178,.058,cheek_z(.178,.058)))
+    line=pipe("Brows",[(-side*.041,-.012,-.018),(0,.003,-.008),
+                       (side*.041,-.012,.010)],.010,hair,brow)
+    for bp,r in zip(line.data.splines[0].bezier_points,(.21,1,.14)):
+        bp.radius=r
+    # Peach blush on the curved face.
+    vertices=[(side*.272,-.133,cheek_z(.272,-.133)-.005)]
+    for i in range(28):
+        angle=math.tau*i/28
+        x=side*.272+.057*math.cos(angle)
+        y=-.133+.029*math.sin(angle)
+        vertices.append((x,y,cheek_z(x,y)-.005))
+    surface("Blush",vertices,[(0,(i+1)%28+1,i+1) for i in range(28)],rose,head)
+    pivot=object_in("Pigtail"+label,None,head,(side*.352,-.082,.190))
+    sphere("Ribbon tie",(0,0,0),(.082,.086,.085),scarf,pivot,16,10)
+    sphere("Bobble",(side*.066,.014,-.027),(.051,.051,.054),gold,pivot,16,10)
+    for i in range(3):
+        curl=sphere("Ponytail",(side*(.127-.019*i),-.084+.027*i,.056+.065*i),
+                    (.111,.143,.086),strand if i==1 else hair,pivot,18,12)
+        curl.rotation_mode="QUATERNION"
+        curl.rotation_quaternion=rotation(-.21,.15,side*(.48+.19*i))
+# A small open smile with a rounded pink tongue.
+for name,mat,lo,hi,bias in (("Smile",mouth,0,1,.006),("Tongue",rose,.56,.98,.010)):
+    vertices,faces=[],[]
+    for i in range(25):
+        u=(i-12)/12
+        x=u*.072
+        for j in range(5):
+            a=lo+(hi-lo)*j/4
+            y=-.111-.007*(1-u*u)-a*.066*math.sqrt(max(0,1-u*u))
+            vertices.append((x,y,cheek_z(x,y)-bias))
+            if i<24 and j<4:
+                p=i*5+j
+                faces.append((p,p+5,p+6,p+1))
+    surface(name,vertices,faces,mat,head)
+
+
+# The upside-down bin has a flared rolled lip, a closed inset base, and
+# eighteen recessed flutes which fade out toward the top and bottom.
+hat=object_in("BucketHat",None,head,(0,.204,.004))
+hat.rotation_mode="QUATERNION"
+hat.rotation_quaternion=rotation(-.063,.038,-.062)
+hat.scale=(1.19,1.21,1.025)
+profile=[(-.018,.373,0),(-.025,.399,0),(-.020,.418,0),(-.007,.426,0),
+         (.009,.424,0),(.021,.414,0),(.027,.405,0),(.046,.401,0),
+         (.051,.400,.46),(.063,.397,1),(.249,.355,1),(.261,.352,.46),
+         (.266,.351,0),(.279,.348,0),(.291,.341,0),(.298,.327,0),
+         (.296,.306,0),(.283,.293,0),(.282,.260,0),(.284,.08,0)]
+vertices,faces=[],[]
+segments=144
+for j,(level,r,indent) in enumerate(profile):
+    for i in range(segments):
+        theta=i*math.tau/segments
+        radius=r-indent*(.012 if i%8 in (2,3,4,5,6) else 0)
+        vertices.append((radius*math.sin(theta),level,-radius*math.cos(theta)*.968))
+        n=j*segments+i
+        b=j*segments+(i+1)%segments
+        if j<len(profile)-1:
+            faces.append((n,n+segments,b+segments,b))
+faces.append(tuple(reversed(range(len(vertices)-segments,len(vertices)))))
+shell=surface("Fluted ivory bucket",vertices,faces,cream,hat)
+shell.data.materials.append(linen)
+for face in shell.data.polygons:
+    if 8<=face.index//segments<=10 and face.index%8 in (2,3,4,5):
+        face.material_index=1
+
+# Plain ivory rolled rim as in the original Bucket Captain portrait.
 paddles = []
+hands = []
 grasp_points = []
 for side, label in ((-1,"L"),(1,"R")):
     paddle = object_in("Oar"+label,None,rider)
     paddle.rotation_mode="QUATERNION"
-    pipe("Turned oar shaft",[(side*-.13,0,0),(side*.49,-.145,0),(side*1.16,-.414,.029)],.047,pine,paddle)
+    pipe("Turned oar shaft",[(side*-.045,.014,0),(side*.49,-.145,0),(side*1.16,-.414,.029)],.047,pine,paddle)
     outline=[(1.03,-.028),(1.22,-.082),(1.42,-.135),(1.56,-.151),
              (1.65,-.114),(1.69,-.05),(1.69,.061),(1.644,.129),
              (1.55,.154),(1.37,.125),(1.20,.079),(1.03,.033)]
@@ -474,16 +731,18 @@ for side, label in ((-1,"L"),(1,"R")):
         grip.append((side*x,-.30*x+.05*math.cos(turn),.049*math.sin(turn)))
     pipe("Spiral handle whipping",grip,.010,strap,paddle,resolution=2)
     blade=object_in("Blade"+label,None,paddle,(side*1.58,-.575,.038))
-    paw=object_in("Grip"+label,None,paddle,(0,0,0))
-    sphere("Paw wrapped around the shaft",(-side*.018,.026,.032),(.106,.072,.078),fur,paw,22,14)
+    # A single mitten grip astride the shaft, with an opposed thumb. The
+    # wrist is concentric with the pivot even when the oar is raised in play.
+    hand=object_in("Grip"+label,None,paddle)
+    hand.rotation_mode="QUATERNION"
+    sphere("Rounded palm",(0,.006,.014),(.116,.113,.117),skin,hand,22,14)
+    sphere("Thumb pad",(-side*.068,-.033,-.059),(.055,.058,.062),skin,hand,16,10)
     for i in range(3):
-        x=(i-1)*.046
-        pipe("Curled paddle finger",[(x,.043,.062),(x,.064,.021),
-                   (x+side*.006,.045,-.025),(x+side*.012,.012,-.052)],
-             .022,fur,paw,resolution=3)
-    pipe("Opposed thumb",[(-side*.058,.005,.056),(-side*.077,-.019,.027),
-                         (-side*.046,-.038,-.018)],.026,fur,paw,resolution=3)
-    wrist=object_in("Wrist"+label,None,paw,(-side*.069,.016,.039))
+        x=(i-1)*.050
+        sphere("Curved knuckle",(x,.026-side*.31*x,-.057),
+               (.050,.076,.054),skin,hand,14,10)
+    wrist=object_in("Wrist"+label,None,hand)
+    hands.append(hand)
     paddles.append(paddle)
     grasp_points.append((blade.location.copy(),wrist.location.copy()))
 
@@ -500,15 +759,15 @@ def key(obj, frame, loc=False, rot=False, scale=False):
 # One cycle per paddle, with the right side delayed by half a cycle.
 # Time, hand across/up/forward, blade water height, travel angle and feather.
 stroke=[
-    (0.00,.536,.546,-.238,.244,-.67,.25),
-    (.085,.568,.528,-.253,-.049,-.65,.04),
-    (.180,.570,.485,-.172,-.206,-.47,.04),
-    (.320,.530,.474,.010,-.196,.02,-.08),
-    (.440,.482,.488,.194,-.062,.53,.08),
-    (.535,.495,.566,.210,.199,.70,.43),
-    (.666,.532,.603,.125,.422,.56,.93),
-    (.799,.539,.592,-.062,.497,.12,1.03),
-    (.917,.548,.577,-.213,.399,-.42,.64),
+    (0.00,.526,.387,-.364,.244,-.57,.25),
+    (.085,.537,.367,-.373,-.049,-.56,.04),
+    (.180,.546,.328,-.338,-.206,-.39,.04),
+    (.320,.568,.312,-.252,-.196,.02,-.08),
+    (.440,.553,.318,-.175,-.062,.43,.08),
+    (.535,.530,.369,-.148,.199,.57,.43),
+    (.666,.515,.408,-.177,.422,.46,.93),
+    (.799,.507,.424,-.268,.497,.10,1.03),
+    (.917,.513,.403,-.338,.399,-.35,.64),
 ]
 
 
@@ -538,31 +797,31 @@ def paddle_pose(index,t):
     advance=math.sqrt(blade.length_squared-dy*dy)
     direction=point((side*advance*math.cos(travel),dy,advance*math.sin(travel)))
     tilt=Quaternion(direction.normalized(),side*feather) @ blade.rotation_difference(direction)
-    return grip,tilt
+    return grip,tilt,Quaternion(blade.normalized(),-side*feather*.88)
 
 
 def chest_pose(t):
     angle=t*math.tau
     return rotation(.070+.105*math.cos(angle*2+.23),
-                    .217*math.cos(angle-.38),-.083*math.sin(angle+.62))
+                    .145*math.cos(angle-.38),-.052*math.sin(angle+.62))
 
 
 def arm_points(index,grip,oar_turn,chest_turn):
     side=(-1,1)[index]
-    shoulder=point((side*.302,.318,.021))
+    shoulder=point((side*.314,.315,-.026))
     wrist=chest_turn.inverted() @ (grip+oar_turn @ grasp_points[index][1]-torso.location)
     reach=wrist-shoulder
     forward=reach.normalized()
-    preferred=point((side*.55,-.74,.52))
+    preferred=point((side*.92,-.78,.68))
     pole=(preferred-forward*preferred.dot(forward)).normalized()
-    sleeve_len,paw_len=.259,.249
-    along=(sleeve_len**2-paw_len**2+reach.length_squared)/(2*reach.length)
+    sleeve_len,forearm_len=.265,.262
+    along=(sleeve_len**2-forearm_len**2+reach.length_squared)/(2*reach.length)
     assert 0<along<sleeve_len, "Grip must be reachable without stretching the arm"
     elbow=shoulder+forward*along+pole*math.sqrt(sleeve_len*sleeve_len-along*along)
     return shoulder,elbow,wrist
 
 
-rest=[arm_points(i,*paddle_pose(i,0),chest_pose(0)) for i in range(2)]
+rest=[arm_points(i,*paddle_pose(i,0)[:2],chest_pose(0)) for i in range(2)]
 rig=object_in("Paddler armature",bpy.data.armatures.new("Paddler"),torso)
 rig.show_in_front=True
 bpy.context.view_layer.objects.active=rig
@@ -580,43 +839,52 @@ rig.select_set(False)
 
 
 def sleeve_mesh(label,stations):
-    shoulder,elbow,wrist=stations
-    upper,lower=(elbow-shoulder).normalized(),(wrist-elbow).normalized()
-    rows=[
-        (-.13,.113,0),(.12,.144,0),(.36,.136,0),(.64,.119,.09),
-        (.83,.110,.21),(.96,.102,.38),(1.07,.097,.64),
-        (1.18,.090,.87),(1.40,.086,1),(1.65,.079,1),(1.89,.064,1),(2.01,.056,1),
-    ]
-    vertices,coords,faces=[],[],[]
-    sides=14
-    for row,(along,radius,weight) in enumerate(rows):
-        center=shoulder.lerp(elbow,along) if along<=1 else elbow.lerp(wrist,along-1)
-        axis=upper.lerp(lower,weight).normalized()
+    # Two overlapping, rounded volumes. Each ring belongs to exactly one bone,
+    # so the inner elbow never collapses or twists when the blade feathers.
+    vertices,coords,faces,materials,weights=[],[],[],[],[]
+    sides=18
+
+    def sweep(start,end,rows,bone):
+        axis=(end-start).normalized()
         width=axis.cross(Vector((0,0,1))).normalized()
         height=axis.cross(width)
-        for i in range(sides):
-            a=i*math.tau/sides
-            offset=radius*(width*math.cos(a)+height*.90*math.sin(a))
-            vertices.append(TO_BLENDER.transposed() @ (center+offset))
-            coords.append((i/sides,row/(len(rows)-1)))
-            if row<len(rows)-1:
-                n,b=row*sides+i,row*sides+(i+1)%sides
-                faces.append((n,b,b+sides,n+sides))
-    faces.extend((tuple(reversed(range(sides))),tuple(range(len(vertices)-sides,len(vertices)))))
-    mesh=surface("Continuous sleeve and forepaw "+label,vertices,faces,orange,rig,coords)
+        base=len(vertices)
+        for row,(along,radius,mat) in enumerate(rows):
+            center=start.lerp(end,along)
+            for i in range(sides):
+                a=i*math.tau/sides
+                offset=radius*(width*math.cos(a)+height*math.sin(a))
+                vertices.append(TO_BLENDER.transposed() @ (center+offset))
+                coords.append((i/sides,row/(len(rows)-1)))
+                weights.append(bone)
+                if row<len(rows)-1:
+                    n=base+row*sides+i
+                    b=base+row*sides+(i+1)%sides
+                    faces.append((n,b,b+sides,n+sides))
+                    materials.append(mat)
+        faces.extend([tuple(reversed(range(base,base+sides))),tuple(range(len(vertices)-sides,len(vertices)))])
+        materials.extend([rows[0][2],rows[-1][2]])
+
+    shoulder,elbow,wrist=stations
+    sweep(shoulder,elbow,[
+        (-.32,.034,0),(-.24,.089,0),(-.08,.118,0),(.17,.132,0),
+        (.43,.131,0),(.54,.137,1),(.575,.139,0),(.61,.130,0),(.63,.087,2),
+        (.74,.090,2),(.97,.093,2),(1.14,.084,2),(1.26,.059,2),(1.33,.022,2)
+    ],0)
+    sweep(elbow,wrist,[
+        (-.34,.02,2),(-.25,.060,2),(-.15,.085,2),(0,.094,2),
+        (.24,.096,2),(.51,.090,2),(.76,.077,2),(.96,.069,2),(1,.032,2)
+    ],1)
+    mesh=surface("Puff sleeve and bent arm "+label,vertices,faces,yellow,rig,coords)
     unwrap_seam(mesh)
-    mesh.data.materials.append(quilt)
-    mesh.data.materials.append(fur)
-    for face in mesh.data.polygons:
-        band=face.index//sides
-        face.material_index=0 if band<4 else 1 if band==4 else 2
-    mesh.data.polygons[-2].material_index=0
-    bones=[mesh.vertex_groups.new(name=part+label) for part in ("UpperArm","Forearm")]
-    for row,(_,_,weight) in enumerate(rows):
-        indices=list(range(row*sides,(row+1)*sides))
-        bones[0].add(indices,1-weight,"REPLACE")
-        bones[1].add(indices,weight,"REPLACE")
-    deform=mesh.modifiers.new("Weighted elbow deformation","ARMATURE")
+    mesh.data.materials.append(ivory)
+    mesh.data.materials.append(skin)
+    for face,index in zip(mesh.data.polygons,materials):
+        face.material_index=index
+    for i,part in enumerate(("UpperArm","Forearm")):
+        group=mesh.vertex_groups.new(name=part+label)
+        group.add([j for j,value in enumerate(weights) if value==i],1,"REPLACE")
+    deform=mesh.modifiers.new("Elbow hinge","ARMATURE")
     deform.object=rig
 
 
@@ -645,16 +913,18 @@ for step in range(49):
     t=(step%48)/48
     beat=t*math.tau
     torso.rotation_quaternion=chest_pose(t)
-    head.rotation_quaternion=rotation(-.048*math.cos(beat*2),
-                                      -.105*math.cos(beat-.20),.025*math.sin(beat+.19))
-    scarf_tail.rotation_quaternion=rotation(.068*math.sin(beat-.52),
-                                           .173*math.cos(beat-.70),.05*math.sin(beat*2-.40))
-    tail.rotation_quaternion=rotation(.018+.029*math.sin(beat*2-.76),
-                                      .061*math.sin(beat-.70),.027*math.cos(beat-.63))
-    for obj in (torso,head,scarf_tail,tail):
+    head.rotation_quaternion=rotation(-.054*math.cos(beat*2),
+                                      -.135*math.cos(beat-.20),.034*math.sin(beat+.19))
+    for layer,ribbon in enumerate(ribbons):
+        phase=beat-.77*layer
+        ribbon.rotation_quaternion=rotation(.068*math.sin(phase-.52),
+                                            .105*math.cos(phase-.70),.073*math.sin(phase*2-.40))
+    for obj in (torso,head,*ribbons):
         key(obj,frame,rot=True)
     for i,paddle in enumerate(paddles):
-        grip,tilt=paddle_pose(i,t)
+        grip,tilt,unroll=paddle_pose(i,t)
+        hands[i].rotation_quaternion=unroll
+        key(hands[i],frame,rot=True)
         paddle.location,paddle.rotation_quaternion=grip,tilt
         key(paddle,frame,loc=True,rot=True)
         pose_arm(chains[i],arm_points(i,grip,tilt,torso.rotation_quaternion),frame)
@@ -665,7 +935,7 @@ ship_scene.world.use_nodes = True
 ship_scene.world.node_tree.nodes.get("Background").inputs["Strength"].default_value = .43
 camera = object_in("Stern review",bpy.data.cameras.new("Stern review"),location=(3.9,4.5,5.8),collection=preview)
 camera.rotation_euler=(point((0,.74,-.27))-camera.location).to_track_quat("-Z","Y").to_euler()
-camera.data.lens=54
+camera.data.lens=57
 ship_scene.camera=camera
 for label, xyz, power, size, color in (
     ("Soft key",(-3,6,-1),630,5,(1,.81,.62)),("Rim",(3,4,1),380,4,(.77,.92,1)),
@@ -679,12 +949,12 @@ ship_scene.render.resolution_x=940
 ship_scene.render.resolution_y=760
 ship_scene.render.resolution_percentage=100
 ship_scene.render.engine="CYCLES"
-ship_scene.cycles.samples=24
+ship_scene.cycles.samples=8
 ship_scene.cycles.use_denoising=True
 ship_scene.render.film_transparent=True
 bpy.ops.file.pack_all()
 bpy.context.preferences.filepaths.save_version=0
-bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE / "canoe-beaver.blend"),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE / "canoe-captain.blend"),compress=True)
 
 # Merge by material within each rig pivot only in the export copy.
 for obj in bpy.context.selected_objects:
@@ -709,24 +979,51 @@ for group in mesh_sets.values():
     bpy.context.view_layer.objects.active=group[0]
     bpy.ops.object.join()
     bpy.context.view_layer.objects.active.select_set(False)
+sys.dont_write_bytecode=True
+sys.path.insert(0,str(SOURCE))
+from occlusion import bake
+bpy.context.view_layer.update()
+islands=defaultdict(list)
 for obj in asset.objects:
+    if obj.type=="MESH":
+        islands[obj.parent].append(obj)
     obj.select_set(True)
+for meshes in islands.values():
+    bake(meshes,.17,.72)
 bpy.ops.export_scene.gltf(
-    filepath=str(ART / "canoe-beaver.glb"),export_format="GLB",use_selection=True,
+    filepath=str(ART / "canoe-captain.glb"),export_format="GLB",use_selection=True,
     use_active_scene=True,export_yup=True,export_apply=True,export_animations=True,
     export_animation_mode="SCENE",export_anim_scene_split_object=False,
+    export_vertex_color="NAME",export_vertex_color_name="Contact",
     export_image_format="JPEG",export_jpeg_quality=87
 )
 if "--preview" in sys.argv:
     ship_scene.frame_set(13)
-    ship_scene.render.filepath=str(SOURCE.parent.parent / "target" / "drift-hero-review.png")
+    ship_scene.render.filepath=str(SOURCE.parent.parent / "target" / "captain-review.png")
     bpy.ops.render.render(write_still=True)
-    camera.location=point((4.5,3.5,-5.0))
+    camera.location=point((1.4,2.4,-5.4))
     camera.rotation_euler=(point((0,.76,-.10))-camera.location).to_track_quat("-Z","Y").to_euler()
-    ship_scene.render.filepath=str(SOURCE.parent.parent / "target" / "drift-hero-portrait.png")
+    ship_scene.render.filepath=str(SOURCE.parent.parent / "target" / "captain-portrait.png")
     bpy.ops.render.render(write_still=True)
     camera.location=point((2.62,2.96,4.35))
     camera.rotation_euler=(point((0,.92,.22))-camera.location).to_track_quat("-Z","Y").to_euler()
-    camera.data.lens=74
-    ship_scene.render.filepath=str(SOURCE.parent.parent / "target" / "fruit-drift-beaver-close.png")
+    camera.data.lens=61
+    ship_scene.render.filepath=str(SOURCE.parent.parent / "target" / "captain-close.png")
     bpy.ops.render.render(write_still=True)
+
+if "--atlas" in sys.argv:
+    # Orthographic, straight down the boat's axis. The canvas fallback places
+    # collected fruit over this projection of the Harvest locator.
+    camera.data.type="ORTHO"
+    camera.data.ortho_scale=5.2
+    camera.location=point((0,7.6,5.2))
+    camera.rotation_euler=(point((0,.72,-.10))-camera.location).to_track_quat("-Z","Y").to_euler()
+    ship_scene.render.resolution_x=384
+    ship_scene.render.resolution_y=320
+    ship_scene.cycles.samples=6
+    ship_scene.render.image_settings.color_mode="RGBA"
+    ship_scene.view_settings.view_transform="Standard"
+    for index in range(12):
+        ship_scene.frame_set(1+4*index)
+        ship_scene.render.filepath=str(SOURCE.parent.parent / "target" / f"captain-row-{index}.png")
+        bpy.ops.render.render(write_still=True)

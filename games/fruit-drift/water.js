@@ -9,28 +9,69 @@
   return Math.sin(distance * .035) * 3.45 + Math.sin(distance * .096) * .42;
  }
 
- function create(manager,shoreline) {
+ // Shared projection keeps the painted valley and distant water exactly registered.
+ var valleyShader=[
+  root.FruitDriftJourney.atmosphere,
+  'uniform sampler2D panorama;',
+  'vec3 plate(float id,vec2 uv){',
+  ' float horizon=id>=4.0 ? .298 : .166;',
+  ' uv.y+=horizon;',
+  ' vec2 cell=vec2(mod(id,2.),2.-floor(id*.5));',
+  ' return texture2D(panorama,(cell+clamp(uv,vec2(.009,.015),vec2(.991,.985)))/vec2(2.,3.)).rgb;',
+  '}',
+  'vec3 valley(vec3 dir){',
+  ' float angle=atan(dir.x,-dir.z);',
+  ' float az=1.34*angle;',
+  ' vec2 uv=vec2(.5+az/sqrt(1.+3.84*az*az),.115+2.06*dir.y/max(.68,-dir.z));',
+  ' uv.x+=.008*sin(moment.x*.14)*smoothstep(.15,.48,uv.y);',
+  ' vec3 col=plate(reaches.x,uv);',
+  ' if(reaches.z>0.) col=mix(col,plate(reaches.y,uv),reaches.z);',
+  ' vec3 overhead=mix(vec3(.20,.45,.76),vec3(.57,.22,.18),climate.z);',
+  ' overhead=mix(overhead,vec3(.014,.025,.11),climate.w);',
+  ' return mix(col,overhead,smoothstep(.39,.78,uv.y));',
+  '}'
+ ].join('\n');
+
+ function create(manager,shoreline,panorama,fine,vertexTextures) {
   var loader = new T.TextureLoader(manager);
   var bed = loader.load('art/riverbed.jpg');
   var stroke = loader.load('art/water-gouache.jpg');
   bed.wrapS = bed.wrapT = stroke.wrapS = stroke.wrapT = T.RepeatWrapping;
   bed.encoding = T.sRGBEncoding;
-  var geometry = new T.PlaneGeometry(52, 118, 38, 78);
+  var waves=root.FruitDriftWaves.create(fine);
+  // Concentrate vertices where a blade can displace the surface. Same mesh
+  // through the horizon, so there is no seam between local and distant waves.
+  var geometry = new T.PlaneGeometry(52,118,fine ? 118 : 66,fine ? 140 : 91);
   geometry.rotateX(-Math.PI / 2);
+  var pos=geometry.attributes.position;
+  for (var i=0;i<pos.count;i++) {
+   var u=pos.getX(i)/26, v=pos.getZ(i)/59;
+   pos.setX(i,u*12+Math.sign(u)*14*Math.pow(Math.max(0,(Math.abs(u)-.6)/.4),2));
+   pos.setZ(i,45+v*14-90*Math.pow(Math.max(0,(-v-.43)/.57),2));
+  }
   var uniforms = {
-   time:{value:0}, travel:{value:0}, channel:{value:0}, boatX:{value:0}, flowStrength:{value:1},
+   panorama:{value:panorama}, time:{value:0}, travel:{value:0}, channel:{value:0}, boatX:{value:0}, flowStrength:{value:1},
+   submerged:{value:null},viewport:{value:new T.Vector2()},
+   sunMask:{value:null},sunSpace:{value:new T.Matrix4()},sunAmount:{value:0},
+   foothills:{value:[new T.Vector2(),new T.Vector2(),new T.Vector2()]},
    pace:{value:0}, canyon:{value:0}, reflection:{value:null}, reflectMix:{value:0},
    reflectMatrix:{value:new T.Matrix4()}, bed:{value:bed}, stroke:{value:stroke},
    shoreProfile:{value:shoreline.map}, shoreLayout:{value:shoreline.layout},
    orchardRoute:{value:new T.Vector3()},
    rapids:{value:Array.from({length:3},function () { return new T.Vector3(); })},
-   wake:{value:Array.from({length:6}, function () { return new T.Vector3(0, -20, 0); })},
+   ripples:{value:waves.map}, rippleOrigin:{value:waves.origin},
    contacts:{value:Array.from({length:8}, function () { return new T.Vector4(0,0,1,1); })},
    contactPose:{value:Array.from({length:8}, function () { return new T.Vector3(1,0,0); })},
-   shallows:{value:new T.Color(0x559d8c)}, deep:{value:new T.Color(0x194f6c)},
+   shallows:{value:new T.Color(0x52b898)}, deep:{value:new T.Color(0x146c83)},
    light:{value:new T.Vector3(-.38,.43,-.82).normalize()}
   };
+  root.FruitDriftJourney.bind(uniforms);
+  var patch=[
+   'uniform sampler2D ripples; uniform vec2 rippleOrigin;',
+   'vec2 fieldUV(vec2 p){ return .5+(p+rippleOrigin)/vec2(16.,12.); }'
+  ].join('\n');
   var vertex = [
+   vertexTextures ? patch : '',
    'uniform float time,travel;',
    'varying vec3 surface;',
    'float surfaceHeight(vec2 p){',
@@ -42,17 +83,36 @@
    'void main(){',
    '  vec4 p=modelMatrix*vec4(position,1.0);',
    '  p.y+=surfaceHeight(p.xz);',
+   vertexTextures ? '  p.y+=(texture2D(ripples,fieldUV(p.xz)).a*255.-128.)*.001;' : '',
    '  surface=p.xyz;',
    '  gl_Position=projectionMatrix*viewMatrix*p;',
    '}'
   ].join('\n');
   var fragment = [
+   patch,
    'uniform float time,travel,channel,boatX,flowStrength,pace,canyon,reflectMix;',
-   'uniform vec3 shallows,deep,light,wake[6];',
+   'uniform vec3 shallows,deep,light;',
    'uniform vec4 contacts[8],shoreLayout;',
    'uniform vec3 orchardRoute,rapids[3];',
    'uniform vec3 contactPose[8];',
    'uniform sampler2D reflection,bed,stroke,shoreProfile;',
+   'uniform vec2 viewport,foothills[3]; uniform sampler2D submerged;',
+   '#include <packing>',
+   'uniform sampler2D sunMask; uniform mat4 sunSpace; uniform float sunAmount;',
+   'float projectedShade(vec3 p){',
+   ' vec3 coord=(sunSpace*vec4(p,1.)).xyz;',
+   ' vec2 border=min(coord.xy,1.-coord.xy);',
+   ' float weight=smoothstep(.005,.09,min(border.x,border.y));',
+   ' if(weight<=0. || coord.z<0. || coord.z>1.) return 0.;',
+   ' float shade=0.;',
+   ' for(int i=0;i<4;i++){',
+   '  vec2 du=(vec2(mod(float(i),2.),floor(float(i)*.5))-.5)*.002;',
+   '  float depth=unpackRGBAToDepth(texture2D(sunMask,coord.xy+du));',
+   '  shade+=step(depth+.0016,coord.z);',
+   ' }',
+   ' return .25*weight*shade;',
+   '}',
+   valleyShader,
    'uniform mat4 reflectMatrix;',
    'varying vec3 surface;',
    'float riverCenter(float s){return sin(s*.035)*3.45+sin(s*.096)*.42;}',
@@ -126,6 +186,9 @@
    '    sin(bankFlow*3.83-.58*lateral+1.03*pull+bankPaint*2.7),margin);',
    '  vec2 bevel=vec2(.018*cos(first)+.019*cos(second)+.016*ribbon,',
    '    .021*cos(first)-.019*cos(second)+.036*ribbon+.017*ripple)+contact.zw*flowStrength;',
+   '  vec4 field=texture2D(ripples,fieldUV(water));',
+   '  vec2 slope=(field.rg*255.-128.)/256.;',
+   '  bevel+=slope*.93;',
    '  vec3 N=normalize(vec3(-bevel.x,1.0,-bevel.y));',
    '  vec3 V=normalize(cameraPosition-surface);',
    '  float facing=clamp(dot(N,V),0.0,1.0);',
@@ -140,10 +203,13 @@
    '  vec2 uv=projected.xy/max(.01,projected.w);',
    '  vec2 warped=uv+bevel*vec2(.10,.14)*(1.0-.38*shore);',
    '  vec3 painted=texture2D(reflection,clamp(warped,.001,.999)).rgb;',
-   '  float valid=step(.002,uv.x)*step(uv.x,.998)*step(.002,uv.y)*step(uv.y,.998);',
-   '  float mirrorFade=1.0-smoothstep(27.0,62.0,-water.y);',
+   '  vec2 border=min(uv,1.-uv);',
+   '  float valid=smoothstep(.003,.09,min(border.x,border.y));',
+   '  float mirrorFade=(1.0-smoothstep(27.0,62.0,-water.y))*(1.-.74*smoothstep(.28,.59,V.y));',
    '  reflected=mix(reflected,painted*vec3(.74,.87,.86),valid*reflectMix*mirrorFade);',
-   '  vec3 col=mix(green,reflected,.12+fresnel*.54);',
+   '  vec3 col=mix(green,reflected,.091+fresnel*.50);',
+   '  vec4 swimmers=texture2D(submerged,gl_FragCoord.xy/viewport+bevel*.072);',
+   '  col=mix(col,swimmers.rgb*vec3(.65,.89,.84)+green*.32,swimmers.a*(1.-fresnel)*.69);',
    '  col+=vec3(.014,.038,.038)*(grain-.39)+vec3(.015,.032,.037)*ribbon*(.48+.52*fleck);',
    '  col*=1.0-.20*smoothstep(.36,.78,-ribbon)*(.47+.53*fleck);',
    '  float lightPatch=exp(-abs(lateral+1.1+.031*water.y)*.42);',
@@ -155,6 +221,13 @@
    '  col+=glass*(.32+.68*glints)*lightPatch*mix(vec3(1.0,.86,.57),vec3(1.0,.67,.39),canyon);',
    '  col+=paintedCrest*mix(vec3(.056,.131,.134),vec3(.17,.114,.069),canyon)*(.57+.43*lightPatch);',
    '  col+=gildedCrest*vec3(.36,.24,.102);',
+   // Break the reflection into bands following the current and the local surface normal.
+   '  float sight=(water.x-cameraPosition.x)/max(1.0,cameraPosition.z-water.y);',
+   '  float track=abs(sight-bearing+bevel.x*.83+.012*pull);',
+   '  float beam=(1.0-smoothstep(.012,.158,track))*smoothstep(1.0,25.0,-water.y);',
+   '  float scatter=sin(centerFlow*5.7+pull*1.7+grain*9.0+ripple);',
+   '  float sparkle=smoothstep(.60,.98,scatter*.59+.43*glints+.28*fleck);',
+   '  col+=glintColor*beam*(.088+.75*sparkle)*(1.0-.52*shore);',
    '  float routeFoam=0.0;',
    '  if(orchardRoute.z>.5){',
    '   float riverAt=-reach;',
@@ -196,19 +269,35 @@
    '  float crest=smoothstep(.83,.984,ribbonLane)*smoothstep(.43,.65,fleck+.095*ripple);',
    '  float depthFade=1.0-smoothstep(30.0,72.0,-water.y);',
    '  float flowingCreases=crest*depthFade*flowStrength*(.13+.14*shore);',
-   '  float trail=0.0;',
-   '  for(int i=0;i<6;i++){',
-   '   vec3 w=wake[i]; float apart=abs(water.y-w.y);',
-   '   float crest=abs(abs(water.x-w.x)-(.47+float(i)*.13+.053*ribbon));',
-   '   trail+=w.z*(1.0-smoothstep(.017,.23+float(i)*.022,crest))*(1.0-smoothstep(.14,1.19,apart));',
-   '  }',
+   '  float lace=smoothstep(.20,.73,fleck+.20*ripple+.23*sin(16.0*lateral+centerFlow*4.2));',
+   '  float crestSlope=length(slope);',
+   '  float trail=field.b*(.48+.72*lace)+smoothstep(.068,.24,crestSlope)*(.24+.51*lace);',
+   '  col*=1.-smoothstep(.01,.19,-slope.y)*.33;',
+   '  col+=vec3(.21,.45,.48)*smoothstep(.015,.145,dot(slope,vec2(-.5,.86)))*(.35+.65*glints);',
    '  float shadow=(1.0-smoothstep(.30,1.20,abs(water.x-boatX)))*(1.0-smoothstep(.75,2.05,abs(water.y)));',
    '  col*=1.0-shadow*.41-contact.y*.32;',
-   '  float foam=wash*.72+flowingCreases+contact.x*.86+trail*pace*(.41+.48*glints)+routeFoam;',
+   '  float stern=water.y+1.39;',
+   '  float pressure=abs(abs(water.x-boatX)-.12-.57*sqrt(max(0.0,stern))-.045*ripple-.063*ribbon);',
+   '  float bowWave=(1.0-smoothstep(.03,.18,pressure))*smoothstep(.0,.36,stern)',
+   '    *(1.0-smoothstep(1.2,3.7,stern))*(.12+.27*glints+.52*lace);',
+   '  col+=vec3(.018,.118,.087)*(pace*bowWave+trail);',
+   '  float foam=wash*.92+flowingCreases+contact.x+pace*bowWave+trail+routeFoam;',
+   '  for(int i=0;i<3;i++){',
+   '   vec2 delta=water-foothills[i];',
+   '   float dist=length(delta*vec2(1.,.57))+.19*ripple;',
+   '   foam+=(1.-smoothstep(.12,1.33,dist))*(.64+.49*glints);',
+   '   foam+=(1.-smoothstep(.41,2.,dist))*smoothstep(.82,.96,sin(dist*13.-time*6.))*.6;',
+   '  }',
    '  col=mix(col,mix(vec3(.62,.91,.88),vec3(.97,.85,.63),canyon),clamp(foam,0.0,.91));',
-   '  float haze=smoothstep(45.0,100.0,-water.y);',
-   '  vec3 air=mix(vec3(.32,.39,.49),vec3(.58,.34,.31),canyon);',
-   '  gl_FragColor=vec4(mix(max(vec3(.010,.019,.023),col),air,haze*.91),1.0);',
+   '  float dapples=sin(2.7*water.x+sin(reach)+moment.x*.66)+cos(reach*3.2-water.x*.61+moment.x*.71);',
+   '  col*=1.-(.26+climate.x*.53)*margin*(1.-smoothstep(-.85,.37,dapples));',
+   '  if(sunAmount>.0) col*=mix(vec3(1.),vec3(.45,.66,.81),sunAmount*projectedShade(surface+vec3(bevel.x,0.,bevel.y)));',
+   '  col=mix(col,col*vec3(1.31,.86,.81)+vec3(.093,.018,.005),climate.z);',
+   '  col*=mix(vec3(1.),vec3(.20,.31,.72),climate.w);',
+   '  col+=climate.w*beam*vec3(.053,.28,.43)*(.34+sparkle);',
+   '  float haze=smoothstep(34.0,76.0,-water.y);',
+   '  if(haze>0.0) col=mix(col,valley(-V),haze);',
+   '  gl_FragColor=vec4(max(vec3(.010,.019,.023),col),1.0);',
    '  #include <encodings_fragment>',
    '}'
   ].join('\n');
@@ -216,7 +305,7 @@
   var mesh = new T.Mesh(geometry,material);
   mesh.position.z=-45;
   return {
-   mesh:mesh,uniforms:uniforms,
+   mesh:mesh,uniforms:uniforms,waves:waves,
    heightAt:function (x,z) {
     var s=z-uniforms.travel.value+uniforms.time.value*swellDrift;
     return swells.reduce(function (height,wave) {
@@ -272,5 +361,5 @@
   };
  }
 
- root.FruitDriftWater = {create:create,center:center,mirror:mirror};
+ root.FruitDriftWater = {create:create,center:center,mirror:mirror,valleyShader:valleyShader};
 }(window));

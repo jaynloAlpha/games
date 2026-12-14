@@ -3,25 +3,22 @@
  var T = root.THREE;
  var River = root.FruitDriftRiver;
  if (!T || !River || !root.FruitDriftCraft || !root.FruitDriftWater || !root.FruitDriftWaterEffects ||
-  !root.FruitDriftHero || !root.FruitDriftOrchard3D) return;
+  !root.FruitDriftHero || !root.FruitDriftOrchard3D || !root.FruitDriftHabitat || !root.FruitDriftJourney) return;
  var span = 17;
  var tileCount = 6;
  var laneWidth = 5.30;
  var bankColumns = [[6.00,-.28],[6.40,-.14],[6.62,.08],[6.98,.29],[7.78,.48],
   [8.95,.72],[11.1,1.14],[15,1.63],[24,3.20]];
- var bankRows = 12;
- var bankStart = -span*.54;
- var bankStep = span*.09;
+ var bankRows = 30;
+ var bankStart = -span*.5;
+ var bankStep = span/bankRows;
  var eyeDepth = 7.62;
  var obstacleFootprints = {rock:[.94,.62,1],log:[1.50,.34,2],crate:[.75,.58,3]};
 
  function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
  function blend(t) { return t*t*(3 - 2*t); }
  var bend = root.FruitDriftWater.center;
- function canyon(distance) {
-  var d = ((distance % 500) + 500) % 500;
-  return blend(clamp((d-217)/35,0,1)) * blend(clamp((500-d)/36,0,1));
- }
+ var journey = root.FruitDriftJourney;
 
  function randomFor(seed) {
   return function () {
@@ -38,7 +35,7 @@
     var detail = Math.sin(z/span*Math.PI*2+i*.22) * (i < 3 ? .14 : .27);
     positions.push(side*(edge[0]+detail),edge[1]+detail*.42,z);
     uv.push(Math.abs(edge[0])*.29,z*.31);
-    var shade = .81 + .13*Math.cos(z*.42+i*.72+side) - (i===2 ? .19 : 0);
+    var shade = .86 + .14*Math.cos(z*2*Math.PI/span+i*.72+side) - (i===2 ? .19 : 0);
     colors.push(shade*.96,shade,shade*.86);
     if (j===bankRows || i===bankColumns.length-1) return;
     var n = j*bankColumns.length+i;
@@ -102,6 +99,10 @@
    instances.userData.near = items[0].userData.near;
    instances.userData.distant = items[0].userData.distant;
    instances.instanceMatrix.needsUpdate = true;
+   instances.userData.mantle=items[0].name.endsWith('Leaves');
+   instances.castShadow=!instances.userData.mantle && /Tree|Willow|AlpineFir|Thicket|Ledge|Slate/.test(items[0].name);
+   instances.userData.caster=instances.castShadow;
+   instances.receiveShadow=true;
    instances.frustumCulled = false;
    group.add(instances);
   });
@@ -109,39 +110,40 @@
  }
 
  function detail(mesh,far) {
+  if (mesh.userData.mantle) mesh.visible=!far;
+  if (mesh.userData.distant && mesh.children.length) mesh.children[0].visible=!far;
   if (mesh.userData.distant) mesh.geometry = far ? mesh.userData.distant : mesh.userData.near;
  }
 
  function terrainDetail(group,far) {
   if (group.userData.far === far) return;
   group.userData.far = far;
-  group.children.forEach(function (mesh) { detail(mesh,far); });
+  group.children.forEach(function (mesh) {
+   mesh.castShadow=!far && Boolean(mesh.userData.caster);
+   detail(mesh,far);
+  });
  }
 
- function contactShadow() {
-  var dimension = 32;
-  var rgba = new Uint8Array(dimension*dimension*4);
-  for (var y=0;y<dimension;y++) {
-   for (var x=0;x<dimension;x++) {
-    var i = (x+y*dimension)*4;
-    var distance = Math.hypot((x+.5)/dimension-.5,(y+.5)/dimension-.5)*2;
-    rgba[i] = 36; rgba[i+1] = 41; rgba[i+2] = 25;
-    rgba[i+3] = Math.round(Math.pow(Math.max(0,1-distance),1.5)*112);
+ // Bake soft contact shadows into the sloping bank, with no transparent planes.
+ function groundShadow(geometry,trees,side) {
+  var color=geometry.attributes.color, position=geometry.attributes.position;
+  for (var i=0;i<position.count;i++) {
+   var x=position.getX(i), z=position.getZ(i), density=0;
+   for (var j=0;j<trees.length;j++) {
+    var t=trees[j], dx=(x-t.x)/t.height, dz=(z-t.z)/t.height;
+    var canopy=Math.max(0,1-((dx-.4)*(dx-.4)+(dz-.85)*(dz-.85))*.107);
+    var root=Math.max(0,1-dx*dx*.59-dz*dz*.7);
+    density=Math.max(density,.63*canopy+.32*root);
    }
+   var fade=clamp((span*.5-Math.abs(z))*.78,0,1);
+   density*=fade*(.89+.11*Math.sin(x*4+side*z*3.5));
+   color.setXYZ(i,color.getX(i)*(1-density),color.getY(i)*(1-.84*density),color.getZ(i)*(1-.47*density));
   }
-  var texture = new T.DataTexture(rgba,dimension,dimension);
-  texture.magFilter = T.LinearFilter;
-  texture.minFilter = T.LinearFilter;
-  texture.needsUpdate = true;
-  var geometry = new T.PlaneGeometry(1,1);
-  geometry.rotateX(-Math.PI/2);
-  return {
-   geometry:geometry,
-   material:new T.MeshBasicMaterial({ map:texture,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2 })
-  };
  }
 
- function scenery(kit, seed, dry, bank, shadow) {
+ function scenery(kit, seed, region, bank) {
+  var dry=region===2, pine=region>=4, forest=region===1;
+  var trees = [];
   var random = randomFor(seed);
   var parts = {};
   var riverRocks = [];
@@ -153,12 +155,21 @@
   }
   function plant(name,x,y,z,sx,sy,sz,turn) {
    var model = kit.mesh(name,x,y,z,sx,sy,sz);
+   if (name==='BankFern' || name==='BankBlooms' || name==='BankThicket') {
+    trees.push({x:x,z:z,height:sx*(name==='BankThicket' ? .63 : .32)});
+   }
    model.rotation.y = turn;
    add(model);
+   if (name==='OrchardTree' || name==='BankWillow') {
+    var mantle=kit.mesh(name+'Leaves',x,y,z,sx,sy,sz);
+    mantle.rotation.y=turn;
+    add(mantle);
+   }
   }
 
   [-1,1].forEach(function (side) {
    var forward = random() < .5 ? 0 : 1;
+   var grove=randomFor(seed+side*53);
    for (var i=0;i<4;i++) {
     var z = -7.1+i*4.5+random()*1.35;
     var edge = side*(6.62+random()*.86);
@@ -169,31 +180,40 @@
     var tuft = .78+random()*.68;
     var tuftX = edge+side*(.55+random()*.50), tuftZ = z+.59;
     var ground = bank[side<0 ? 0 : 1];
-    plant(i%3===forward ? 'BankBlooms' : 'BankFern',
+    var gravelZ=z-1.07;
+    var gravelX=side*(6.65+grove()*.39);
+    plant('StreamBed',gravelX,bankHeight(ground,gravelX,gravelZ)-.025,gravelZ,.74,.86,.89,turn);
+    plant(region===4 ? 'MoonCaps' : i%3===forward ? 'BankBlooms' : 'BankFern',
      tuftX,bankHeight(ground,tuftX,tuftZ)-.047,tuftZ,tuft,tuft,tuft,random()*6);
     if (i%2===forward || (!dry && i===0 && forward===1)) {
      var x = side*(8.62+random()*1.96);
-     var height = (dry ? .63 : .85)+random()*.38;
-     var contact = new T.Mesh(shadow.geometry,shadow.material);
-     contact.position.set(x,.63+Math.max(0,Math.abs(x)-8.90)*.16,z+.21);
-     contact.scale.set(height*4,1,height*3.7);
-     add(contact);
-     plant(dry || (i+forward)%3===2 ? 'BankWillow' : 'OrchardTree',
-      x,.59,z,height,height,height,random()*6);
+     var height = (dry ? .58 : .73)+random()*.57;
+     trees.push({x:x,z:z,height:height});
+     if (forest) height*=1.29;
+     plant(pine ? 'AlpineFir' : dry || forest || (i+forward)%3===2 ? 'BankWillow' : 'OrchardTree',
+      x,bankHeight(ground,x,z)-.12,z,height,height,height,random()*6);
     }
     if (!dry) {
+     if (grove()<.68) {
+      var shrubX=side*(7.55+grove()*1.18), shrubZ=z-1.55;
+      var size=.48+grove()*.41;
+      plant('BankThicket',shrubX,bankHeight(ground,shrubX,shrubZ)-.12,shrubZ,
+       size,size*.76,size*1.25,grove()*6);
+     }
      var mass = 1.15+random()*.68;
      plant('BankThicket',side*(11.18+random()*2.01),1.0,z+.6,mass,mass,mass,random()*6);
      if (i%2!==forward && random()>.21) {
-      plant('BankWillow',side*(13.33+random()*2.14),1.2,z-.83,.98,.85+random()*.34,.95,random()*6);
+      plant(pine ? 'AlpineFir' : 'BankWillow',side*(13.33+random()*2.14),1.2,z-.83,.98,.85+random()*.34,.95,random()*6);
      }
     }
    }
    if (dry) {
+    var ridge = .67+.19*Math.cos(seed+side);
     for (var layer=0;layer<3;layer++) {
      for (var ledge=0;ledge<3;ledge++) {
       plant('GorgeLedge',side*(12.6+layer*1.29+random()*.81),
-       1.15+layer*1.14,-6.44+ledge*5.54+random(),2.38+random()*.81,1.74,3.74,
+       1.04+layer*ridge*1.48,-6.44+ledge*5.54+random(),2.38+random()*.81,
+       2.19+layer*.74+.51*Math.sin(ledge*2+seed+side),3.74,
        side*Math.PI*0.5+(random()-.5)*.43);
      }
     }
@@ -206,32 +226,71 @@
   }
   var group = bake(parts);
   group.userData.riverRocks = riverRocks;
+  group.userData.trees = trees;
   bank.forEach(function (geometry) {
    var land = new T.Mesh(geometry.clone(),dry ? kit.gorge : kit.bank);
+   land.receiveShadow=true;
    land.userData.rest = geometry.attributes.position;
+   land.userData.color = geometry.attributes.color;
    group.add(land);
   });
   return group;
  }
 
- function shapeBank(group, distance) {
+ function shapeBank(group, distance, run) {
   var shift = bend(distance);
   var matrix = new T.Matrix4();
+  // Leave actual space on the shore for the landing, the keeper and both trays.
+  function occupied(x,z) {
+   var at=distance-z, side=x<0 ? -1 : 1;
+   var falls=root.FruitDriftHabitat.falls;
+   for (var f=0;f<falls.length;f++) {
+    if (falls[f].side===side && Math.abs(at%(journey.span*6)-falls[f].at)<3.92 && Math.abs(x)<11.7) return true;
+   }
+   if (Math.abs(x)>10.6) return false;
+   if (side>0 && run.course) {
+    if (Math.abs(at-River.orchard.finish)<3.1) return true;
+    for (var j=0;j<run.lessons.length;j++) {
+     if (Math.abs(at-run.lessons[j].at-13)<2.1) return true;
+    }
+   }
+   for (var i=0;i<run.things.length;i++) {
+    var item=run.things[i];
+    if (item.bank!==side) continue;
+    if ((item.market || Math.abs(x)>7.72) && Math.abs(at-item.at)<2.12) return true;
+   }
+   return false;
+  }
+  group.userData.riverRocks.forEach(function (rock) { rock.hidden=occupied(rock.x,rock.z); });
+  var trees=group.userData.trees.filter(function (tree) { return !occupied(tree.x,tree.z); });
   group.children.forEach(function (object) {
    var rest = object.userData.rest;
    if (object.isInstancedMesh) {
-    rest.forEach(function (base,index) {
+    object.count=0;
+    rest.forEach(function (base) {
+     if (occupied(base.elements[12],base.elements[14])) return;
      matrix.copy(base);
      matrix.elements[12] += bend(distance-base.elements[14])-shift;
-     object.setMatrixAt(index,matrix);
+     object.setMatrixAt(object.count++,matrix);
     });
     object.instanceMatrix.needsUpdate = true;
    } else {
     var position = object.geometry.attributes.position;
     var uv = object.geometry.attributes.uv;
+    var color = object.geometry.attributes.color;
+    color.copyArray(object.userData.color.array);
+    position.copyArray(rest.array);
+    groundShadow(object.geometry,trees,Math.sign(rest.getX(0)));
+    color.needsUpdate = true;
     for (var i=0;i<position.count;i++) {
      var at = distance-rest.getZ(i);
      position.setX(i,rest.getX(i)+bend(at)-shift);
+     // Level the bank under the deck. Keep the wet edge unchanged for the foam profile.
+     if (run.course && rest.getX(i)>6.8) {
+      var bankCut = blend(clamp(3.1-Math.abs(at-River.orchard.finish),0,1));
+      var level = .30+Math.max(0,rest.getX(i)-9.25)*.34;
+      position.setY(i,rest.getY(i)-bankCut*Math.max(0,rest.getY(i)-level));
+     }
      uv.setY(i,-at*.31);
     }
     position.needsUpdate = true;
@@ -243,9 +302,11 @@
  }
 
  function sky(manager) {
-  var backdrop = new T.TextureLoader(manager).load('art/ink-dusk-panorama.jpg');
+  var backdrop = new T.TextureLoader(manager).load('art/river-skies.jpg');
   backdrop.encoding = T.sRGBEncoding;
-  var uniforms = { evening:{value:0}, panorama:{value:backdrop} };
+  backdrop.generateMipmaps=false;
+  backdrop.minFilter=T.LinearFilter;
+  var uniforms=root.FruitDriftJourney.bind({panorama:{value:backdrop}});
   var material = new T.ShaderMaterial({
    side:T.BackSide, depthWrite:false, fog:false, uniforms:uniforms,
    vertexShader:[
@@ -253,21 +314,17 @@
     'void main(){ direction=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }'
    ].join('\n'),
    fragmentShader:[
-    'uniform float evening; uniform sampler2D panorama; varying vec3 direction;',
+    'varying vec3 direction;',
+    root.FruitDriftWater.valleyShader,
     'void main(){',
-    ' vec3 dir=normalize(direction);',
-    ' float angle=atan(dir.x,-dir.z);',
-    ' vec2 uv=vec2(.50+angle*.71,.17+1.38*dir.y/max(.48,-dir.z));',
-    ' vec3 col=texture2D(panorama,clamp(uv,.004,.996)).rgb;',
-    ' vec3 dusk=col*vec3(1.14,.91,1.12)+vec3(.035,.012,.008);',
-    ' gl_FragColor=vec4(mix(col,dusk,evening*.65),1.0);',
+    ' gl_FragColor=vec4(valley(normalize(direction)),1.0);',
     ' #include <encodings_fragment>',
     '}'
    ].join('\n')
   });
   var dome = new T.Mesh(new T.SphereGeometry(122,24,14),material);
   dome.renderOrder = -10;
-  return {mesh:dome,evening:uniforms.evening};
+  return {mesh:dome,panorama:backdrop};
  }
 
  function create(canvas, fallback, onPaddle, pictures) {
@@ -275,7 +332,7 @@
   try {
    if (T.ColorManagement) T.ColorManagement.legacyMode = false;
    renderer = new T.WebGLRenderer({
-    canvas: canvas, alpha: false, antialias: false,
+    canvas: canvas, alpha: false, antialias: !root.matchMedia('(pointer: coarse)').matches,
     powerPreference: 'low-power', failIfMajorPerformanceCaveat: false
    });
    if (!renderer.capabilities.isWebGL2 && !renderer.extensions.has('ANGLE_instanced_arrays')) {
@@ -291,7 +348,7 @@
   var scene = new T.Scene();
   var camera = new T.PerspectiveCamera(49,1.5,.12,149);
   camera.layers.enable(1);
-  var fog = new T.Fog(0x777f94,31,87);
+  var fog = new T.Fog(0xa4959b,19,107);
   scene.fog = fog;
   var hemisphere = new T.HemisphereLight(0xe1eee5,0x466270,1.24);
   var sun = new T.DirectionalLight(0xffdfa2,1.77);
@@ -305,13 +362,15 @@
    manager.onError = reject;
   });
   var kit;
-  var library = root.FruitDriftCraft.load(manager,pictures);
+  var library = root.FruitDriftCraft.load(manager);
   var banks = [bankGeometry(-1),bankGeometry(1)];
-  var river = root.FruitDriftWater.create(manager,waterline(banks[1]));
-  var orchard;
+  var atmosphere = sky(manager);
+  var coarse = root.matchMedia('(pointer: coarse)').matches;
+  var fine = !coarse && renderer.capabilities.maxTextureSize>=4096;
+  var river = root.FruitDriftWater.create(manager,waterline(banks[1]),atmosphere.panorama,fine,renderer.capabilities.vertexTextures);
+  var orchard,habitat;
   var reflection = root.FruitDriftWater.mirror(renderer,river);
   scene.add(river.mesh);
-  var atmosphere = sky(manager);
   scene.add(atmosphere.mesh);
   var craft;
   var effects = root.FruitDriftWaterEffects(manager,scene,river,onPaddle);
@@ -320,30 +379,54 @@
    scene.add(craft.group);
    canvas.dataset.heroModel = 'gltf';
   });
-  var warmFog = new T.Color(0xb98d91), coolFog = new T.Color(0x78829a);
-  var warmSun = new T.Color(0xffb882), coolSun = new T.Color(0xffe0a5);
   var frameIndex = 0;
-  var coarse = root.matchMedia('(pointer: coarse)').matches;
+  var finish=fine ? journey.lens(renderer) : null;
+  canvas.dataset.quality = fine ? 'high' : 'light';
+  if (fine) {
+   renderer.shadowMap.enabled=true;
+   renderer.shadowMap.type=T.PCFSoftShadowMap;
+   renderer.shadowMap.autoUpdate=false;
+   sun.castShadow=true;
+   sun.position.set(-10,16,-19);
+   sun.target.position.set(0,0,-8);
+   scene.add(sun.target);
+   Object.assign(sun.shadow.camera,{left:-17,right:17,top:15,bottom:-15,near:.1,far:53});
+   sun.shadow.camera.updateProjectionMatrix();
+   sun.shadow.mapSize.set(1024,1024);
+   sun.shadow.normalBias=.026;
+   sun.shadow.bias=-.00042;
+   river.mesh.onBeforeRender=function () {
+    if (!sun.shadow.map) return;
+    river.uniforms.sunMask.value=sun.shadow.map.texture;
+    river.uniforms.sunSpace.value=sun.shadow.matrix;
+    river.uniforms.sunAmount.value=.76;
+   };
+  }
   var quality = 1;
   var slowFrames = 0;
   var lastTime = 0;
   var viewWidth = 1;
   var viewHeight = 1;
-  var shadow = contactShadow();
   var tiles = [];
   var ready = Promise.all([imagesReady,heroReady,library]).then(function (loaded) {
    kit = loaded[2];
+   habitat=root.FruitDriftHabitat.create(scene,renderer,kit,river,fine);
    orchard = root.FruitDriftOrchard3D.create(scene,kit,pictures);
-   while (craft.harvest.children.length) craft.harvest.remove(craft.harvest.children[0]);
    for (var i=0;i<tileCount;i++) {
     var tile = new T.Group();
-    var forest = scenery(kit,301+i*104,false,banks,shadow);
-    var gorge = scenery(kit,621+i*167,true,banks,shadow);
-    tile.add(forest,gorge);
+    var banksByRegion=[];
+    for (var region=0;region<6;region++) {
+     var bank=scenery(kit,301+i*104+region*67,region,banks);
+     bank.visible=false;
+     tile.add(bank);
+     banksByRegion.push(bank);
+    }
     scene.add(tile);
-    tiles.push({ group:tile, forest:forest, gorge:gorge, index:null, terrain:null });
+    tiles.push({group:tile,banks:banksByRegion,index:null,terrain:null});
    }
    warmGameplay();
+   // Include the night and waterfall materials before the first trip.
+   renderer.compile(scene,camera);
    canvas.dataset.riverbankModel = 'gltf';
   });
 
@@ -407,7 +490,7 @@
    var key = poolKey(thing);
    var bucket = reusable.get(key);
    if (bucket && bucket.length) return bucket.pop();
-   if (thing.market) return kit.market(sideLanes(thing.x),thing.bank,thing.model);
+   if (thing.market) return kit.market(thing.bank,thing.model);
    if (thing.bank) return kit.branch(sideLanes(thing.x),thing.bank,thing.model,thing.air ? .58 : 0);
    return { group:kit.object(modelFor(thing)) };
   }
@@ -424,8 +507,9 @@
      things.set(thing,entry);
      scene.add(entry.group);
     }
-    var x = sideLanes(River.lateral(run,thing)) + bend(thing.at) - bend(run.distance);
-    var bob = !thing.bank && thing.type!=='rock' && !view.reduced ? Math.sin(view.time*2.4+thing.at)*.054 : 0;
+    var x = (thing.market ? 0 : sideLanes(River.lateral(run,thing))) + bend(thing.at) - bend(run.distance);
+    var floating=!thing.bank && thing.type!=='rock' && !view.reduced;
+    var bob = floating ? river.heightAt(x,-depth) : 0;
     entry.group.position.set(x,bob,-depth);
     if (entry.pick) {
      var age=run.time-thing.pickedAt;
@@ -433,11 +517,15 @@
      if (entry.tree) {
       detail(entry.tree,depth>29);
       entry.flex.rotation.z = River.harvestPose(run,thing)/entry.span;
-      entry.pick.rotation.z = view.reduced || thing.spent ? 0 : Math.sin(view.time*2.4+thing.at)*.13;
+      entry.hinge.rotation.z = view.reduced || thing.spent ? 0 : Math.sin(view.time*2.4+thing.at)*.13;
       entry.pick.scale.y = .90+(age>=0 && age<River.picking.detach ? age*.9 : 0);
+      entry.pick.position.y = -entry.stem*entry.pick.scale.y;
      }
     } else {
-     entry.group.rotation.y = Math.sin(view.time*1.58+thing.at)*.10;
+     var yaw=Math.sin(thing.at+(floating ? view.time*1.58 : 0))*.10;
+     var pitch=floating ? river.heightAt(x,-depth-.5)-river.heightAt(x,-depth+.5) : 0;
+     var roll=floating ? river.heightAt(x+.5,-depth)-river.heightAt(x-.5,-depth) : 0;
+     entry.group.rotation.set(pitch,yaw,roll);
     }
    });
    things.forEach(function (entry,thing) {
@@ -463,21 +551,23 @@
      var leaves=parts.reduced || thing.market ? [] : [kit.object('BranchFoliage'),kit.object('BranchFoliage')];
      scene.add(fruit);
      leaves.forEach(function (leaf) { scene.add(leaf); });
-     effect={fruit:fruit,leaves:leaves};
+     var source=things.get(thing);
+     var offset=new T.Vector3();
+     if (source) source.pick.getWorldPosition(offset).sub(source.group.position);
+     effect={fruit:fruit,leaves:leaves,offset:offset};
      drops.set(part,effect);
     }
     var p=clamp((part.time-River.picking.detach)/(River.picking.duration-River.picking.detach),0,1);
     var ease=p*(2-p);
-    var x=sideLanes(thing.x)+bend(thing.at)-bend(run.distance);
-    var z=run.distance-thing.at;
-    var startY=thing.market ? .96 : (thing.air?1.82:1.24)-.405;
-    if (thing.market) x+=thing.bank*1.51*Math.abs(thing.bank*8.45-sideLanes(thing.x))/6.35;
+    var x=(thing.market ? 0 : sideLanes(thing.x))+bend(thing.at)-bend(run.distance)+effect.offset.x;
+    var z=run.distance-thing.at+effect.offset.z;
+    var startY=effect.offset.y;
     var arc=Math.sin(p*Math.PI);
-    effect.fruit.position.set(T.MathUtils.lerp(x,basketPoint.x,ease)+arc*thing.bank*.61,
+    effect.fruit.position.set(T.MathUtils.lerp(x,basketPoint.x,ease)+(thing.market ? 0 : arc*thing.bank*.61),
      T.MathUtils.lerp(startY,basketPoint.y+.04,ease)+arc*.88,
      T.MathUtils.lerp(z,basketPoint.z,ease));
-    effect.fruit.scale.setScalar(T.MathUtils.lerp(.90,.26,blend(clamp((p-.45)/.55,0,1))));
-    effect.fruit.rotation.z=p*.94;
+    effect.fruit.scale.setScalar(T.MathUtils.lerp(thing.market ? .98 : .90,.26,blend(clamp((p-.45)/.55,0,1))));
+    effect.fruit.rotation.set(-arc*.43,thing.bank*p*1.36,thing.bank*p*.94);
     effect.leaves.forEach(function (leaf,index) {
      var sign=index ? 1 : -1;
      leaf.position.set(x+sign*(.16+.62*p),startY+.28-.75*p*p,z+sign*.33*p);
@@ -513,6 +603,7 @@
    tiles.forEach(function (tile) {
     if (!tile.draw || Math.abs(tile.group.position.z)>36) return;
     tile.terrain.userData.riverRocks.forEach(function (rock) {
+     if (rock.hidden) return;
      var z = tile.group.position.z+rock.z;
      if (z<-23 || z>6) return;
      var rank = Math.abs(z+4);
@@ -563,39 +654,69 @@
      resize(viewWidth,viewHeight);
     }
    }
-   var evening = canyon(run.distance);
-   var current = bend(run.distance);
-   fog.color.copy(coolFog).lerp(warmFog,evening);
-   sun.color.copy(coolSun).lerp(warmSun,evening);
-   atmosphere.evening.value = evening;
+   var climate=journey.update(run,view,river.uniforms,fog,sun);
+   var current=bend(run.distance);
    var absoluteTile = Math.floor(run.distance/span);
    for (var i=0;i<tileCount;i++) {
     var index = absoluteTile + i - 1;
     var distance = index*span+(span*.5);
     var offset = run.distance-distance;
     var tile = tiles[((index%tileCount)+tileCount)%tileCount];
-    var dry = canyon(distance)>.4;
-    var terrain = dry ? tile.gorge : tile.forest;
-    if (tile.index !== index) {
-     shapeBank(terrain,distance);
+    var terrain=tile.banks[journey.reach(distance)];
+    if (tile.terrain!==terrain) {
+     if (tile.terrain) tile.terrain.visible=false;
+     terrain.visible=true;
+    }
+    if (tile.index !== index || tile.run !== run || (tile.pending && run.next>distance+span*.5+3)) {
+     shapeBank(terrain,distance,run);
      tile.index = index;
+     tile.run = run;
+     tile.pending = run.next<=distance+span*.5+3;
     }
     tile.terrain = terrain;
-    tile.far = offset < -28;
+    tile.far = offset < (fine ? -24 : -18);
     tile.draw = offset < eyeDepth+span*.54+3.2;
     tile.group.visible = tile.draw;
     terrainDetail(terrain,tile.far);
     tile.group.position.set(bend(distance)-current,0,offset);
-    tile.forest.visible = !dry;
-    tile.gorge.visible = dry;
    }
-   var x = sideLanes(run.x);
-   var steady = view.reduced ? 0 : Math.sin(view.time*3.1)*.042;
+   var portrait=view.intro;
+   var x = portrait ? .85 : sideLanes(run.x);
+   var uniforms = river.uniforms;
+   uniforms.time.value = view.waterTime === undefined ? view.time : view.waterTime;
+   uniforms.travel.value = run.distance;
+   var afloat = view.reduced ? 0 : 1-clamp(run.lift*2,0,1);
+   var bow = river.heightAt(x,-1.25), stern = river.heightAt(x,1.25);
+   var heave = (bow+stern+river.heightAt(x,0)*2)*.25*afloat;
+   var roll = (river.heightAt(x+.6,0)-river.heightAt(x-.6,0))*.55*afloat;
    var knock = run.stun && !view.reduced ? Math.sin(run.stun*20)*run.stun : 0;
-   craft.group.position.set(x,steady+run.lift,0);
-   craft.group.rotation.set(steady*.83+run.pitch,-run.velocity*.27+knock*.31,-run.velocity*.13+knock*.24);
-   craft.pose(view.oar,view.time);
-   craft.rider.rotation.z = -run.velocity*.04 + knock*.08;
+   craft.group.position.set(x,heave+run.lift,0);
+   craft.group.rotation.set((bow-stern)*.4*afloat+run.pitch,-run.velocity*.27+knock*.31,
+    roll-run.velocity*.13+knock*.24);
+   if (portrait) craft.group.rotation.y=-2.89;
+   var gaze=0;
+   if (!view.reduced && !view.intro && !run.stun) {
+    for (var k=0;k<run.things.length;k++) {
+     var target=run.things[k], gap=target.at-run.distance;
+     if (!target.bank || target.spent || gap<0 || gap>11) continue;
+     if (target.lesson && target.bank*run.x<.06) continue;
+     gaze=clamp((target.x-run.x)*.68,-.42,.42)*Math.sin(gap*Math.PI/11);
+     break;
+    }
+   }
+   var clearance=0;
+   if (!view.intro && Math.abs(x)>3.04) {
+    var gapToPier=run.course && x>0 ? Math.abs(run.distance-River.orchard.finish)-1.62 : Infinity;
+    for (var j=0;j<run.things.length;j++) {
+     var item=run.things[j];
+     if (item.market && item.bank*x>0) gapToPier=Math.min(gapToPier,Math.abs(run.distance-item.at)-.78);
+    }
+    clearance=Math.sign(x)*blend(clamp(Math.abs(x)-3.04,0,1))*blend(clamp((6-gapToPier)/4,0,1));
+   }
+   var idle=portrait && !view.reduced ? view.waterTime : 0;
+   craft.pose(portrait ? 1.43+.18*Math.sin(idle*1.65) : view.oar,portrait ? idle : view.time,gaze,view.reduced ? 0 : .22*run.boost+.08*run.lift,
+    knock*.22-run.pitch*.32,clearance,run,view);
+   craft.rider.rotation.z = -run.velocity*.04 + knock*.08-roll*.58;
    var bounce=Math.sin(Math.PI*(view.basket || 0)/.29);
    craft.basket.scale.y=1-.13*bounce;
    basketSlots.forEach(function (fruit,index) {
@@ -615,15 +736,12 @@
    daze.visible = run.stun > 0;
    if (daze.visible) daze.children.forEach(function (star,index) {
     var phase = view.time*6+index*Math.PI*2/3;
-    star.position.set(x+Math.sin(phase)*.42,1.74+Math.cos(phase)*.11,Math.cos(phase)*.35);
+    star.position.set(x+Math.sin(phase)*.45,2.08+Math.cos(phase)*.11,Math.cos(phase)*.35);
    });
-   var uniforms = river.uniforms;
-   uniforms.time.value = view.waterTime === undefined ? view.time : view.waterTime;
-   uniforms.travel.value = run.distance;
    uniforms.boatX.value = x;
    uniforms.channel.value = current;
-   uniforms.pace.value = view.playing ? (.52+run.speed*.029+run.boost*.24)*(1-clamp(run.lift*.78,0,.85)) : 0;
-   uniforms.canyon.value = evening;
+   uniforms.pace.value = view.playing ? (.52+run.speed*.029+run.boost*.24)*(1-clamp(run.lift*9,0,1)) : 0;
+   uniforms.canyon.value = climate.z;
    uniforms.flowStrength.value = view.reduced ? .63 : 1;
    uniforms.orchardRoute.value.set(River.orchard.flowStart,River.orchard.join,
     run.course && !run.course.departed ? 1 : 0);
@@ -640,15 +758,28 @@
    effects.update(run,view,bend,craft);
    var cameraX = x*.38;
    var turn = bend(run.distance+15)-current;
-   var fov = 49+(view.reduced?0:run.boost*3.4);
+   var jump=view.reduced ? 0 : run.lift;
+   var landing=view.reduced ? 0 : Math.sin((.64-view.land)*16)*view.land;
+   var fov = 49+(view.reduced ? 0 : run.boost*3.4+jump*1.5);
+   if (portrait) fov=Math.max(41,2*Math.atan(.54/camera.aspect)*180/Math.PI);
    if (Math.abs(camera.fov-fov)>.04) {
     camera.fov=fov;
     camera.updateProjectionMatrix();
    }
-   camera.position.set(cameraX-turn*.23,5.62,eyeDepth);
-   look.set(cameraX*.65+turn*.72,.97,-8.36);
+   // Widen the landing shot gradually so the basket stays in frame through the handoff.
+   var dock = run.distance-River.orchard.finish;
+   var delivery = !run.course || view.reduced ? 0 :
+    blend(clamp((dock+22)/20,0,1))*blend(clamp((27-dock)/21,0,1));
+   camera.position.set(cameraX-turn*.23+delivery*.63,5.25+delivery*1.37+jump*.60-.26*landing,eyeDepth+delivery*2.15+jump*.18);
+   look.set(cameraX*.65+turn*.72+delivery*1.66, .53-2.83*delivery+jump*.82,-8.36+4.36*delivery);
+   if (portrait) {
+    camera.position.set(-.14,2.85,5.2);
+    look.set(-.14,.93,0);
+   }
    camera.lookAt(look);
-   orchard.update(run,view,current,camera);
+   atmosphere.mesh.position.copy(camera.position);
+   orchard.update(run,view,current,camera,basketPoint);
+   habitat(run,view,camera,climate,frameIndex);
    if (reflection.due(frameIndex)) {
     tiles.forEach(function (tile) {
      tile.group.visible = tile.draw && tile.group.position.z>-47;
@@ -660,8 +791,10 @@
      terrainDetail(tile.terrain,tile.far);
     });
    }
+   if (fine) renderer.shadowMap.needsUpdate=true;
    frameIndex++;
    renderer.render(scene,camera);
+   if (finish && quality>.85) finish(camera);
   }
 
   canvas.addEventListener('webglcontextlost',function (event) {

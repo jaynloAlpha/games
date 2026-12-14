@@ -51,9 +51,7 @@
   var teacher=new T.Group();
   var step=kit.object('crate');
   step.scale.set(1.19,.74,1.15);
-  var raccoon=sprite(texture('lesson-raccoon'));
-  raccoon.scale.set(2.28,2.47,1);
-  raccoon.center.set(.5,0);
+  var raccoon=kit.object('OrchardKeeper');
   var badgeEdge=new T.Mesh(new T.CircleGeometry(1,36),new T.MeshBasicMaterial({color:0x967849,toneMapped:false}));
   var badgeFace=new T.Mesh(new T.CircleGeometry(.94,36),new T.MeshBasicMaterial({color:0xffebba,toneMapped:false}));
   badgeFace.position.z=.025;
@@ -81,7 +79,8 @@
    var wave=lesson.correct && !view.reduced && age<1.4 ? Math.sin(age*12)*Math.sin(Math.PI*age/1.4) : 0;
    teacher.position.set(7.46+center(bankAt)-channel,.04,run.distance-bankAt);
    raccoon.position.set(.07,.74+Math.abs(wave)*.12,.10);
-   raccoon.material.rotation=wave*.15;
+   raccoon.rotation.set(.04,Math.atan2(camera.position.x-teacher.position.x,
+    camera.position.z-teacher.position.z),wave*.14,'YXZ');
    var distance=Math.max(0,bankAt-run.distance);
    var cardSize=1.08+distance*.027;
    badgeEdge.position.set(-1.74,3.71+cardSize*.39,.84);
@@ -94,7 +93,7 @@
    badgeEdge.material.color.set(lesson.correct ? 0x74924e : 0x967849);
   }
 
-  function update(run,view,channel,camera) {
+  function update(run,view,channel,camera,basket) {
    teach(run,view,channel,camera);
    var visibleRamps=0;
    run.rapids.forEach(function (rapid) {
@@ -109,7 +108,7 @@
    var event = run.course;
    var landingZ = run.distance-courseLayout.finish;
    dock.visible = Boolean(event && landingZ>-57 && landingZ<17);
-   dock.position.set(8.02+center(courseLayout.finish)-channel,0,landingZ);
+   dock.position.set(9.22+center(courseLayout.finish)-channel,0,landingZ);
    var markerZ = run.distance-courseLayout.marker;
    markers.forEach(function (marker,index) {
     var side = index ? 1 : -1;
@@ -121,7 +120,6 @@
    });
    var landed = Boolean(event && event.delivered && dock.visible);
    var elapsed = landed ? run.time-event.deliveredAt : 0;
-   var handoffX = landed ? event.handoffX*5.3+center(courseLayout.finish)-channel : 0;
    if (event!==dockDelivery && landed) {
     gifts.forEach(function (fruit) { scene.remove(fruit); });
     gifts=event.gifts.slice(-8).map(function (type) { return kit.object(type); });
@@ -131,18 +129,20 @@
    gifts.forEach(function (fruit,offset) {
      fruit.visible=landed;
      if (!fruit.visible) return;
-     var t = Math.max(0,Math.min(1,(elapsed-offset*.071)/.71));
+     // The canoe keeps moving. Launch from the live bow, not a point fixed to the shore.
+     var delay = view.reduced ? 0 : offset*.012;
+     var t = Math.max(0,Math.min(1,(elapsed-delay)/(view.reduced ? .14 : .38)));
      var eased = t*t*(3-2*t);
-     var x = -2.45 + (offset%3-1)*.245 + dock.position.x;
-     var z = .13 + Math.floor(offset/3)*.24-.14 + landingZ;
+     var x = -2.45 + (offset%3-1)*.222 + dock.position.x;
+     var z = .14 + (Math.floor(offset/3)-1)*.19 + landingZ;
      var y = .60+.079*(offset%2);
-     var hop = view.reduced ? 0 : Math.sin(t*Math.PI)*.70;
-     fruit.position.set(T.MathUtils.lerp(handoffX,x,eased),T.MathUtils.lerp(.80,y,eased)+hop,
-      T.MathUtils.lerp(landingZ-.63,z,eased));
+     var hop = view.reduced ? 0 : Math.sin(t*Math.PI)*(.94+.13*(offset%3));
+     fruit.position.set(T.MathUtils.lerp(basket.x,x,eased),T.MathUtils.lerp(basket.y,y,eased)+hop,
+      T.MathUtils.lerp(basket.z,z,eased));
      fruit.scale.setScalar(T.MathUtils.lerp(.13,.23,t));
      fruit.rotation.z = t*.69+offset*.80;
    });
-   var party = (elapsed-.44)/.84;
+   var party = (elapsed-.32)/.46;
    stars.visible = Boolean(landed && event.bonus && party>0 && party<1 && !view.reduced);
    if (stars.visible) {
     glow.opacity = Math.sin(party*Math.PI);

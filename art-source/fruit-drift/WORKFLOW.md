@@ -1,26 +1,36 @@
 # 水果漂流的角色美术
 
-[小船和河狸的设定图](canoe-beaver-design.jpg)确定了船体配色、围巾和夹克的材质。[河狸新转面与动作设定](beaver-turnaround.jpg)补充了头颈轮廓、背影和宽扁尾巴。体态参考了[史密森尼国家动物园](https://nationalzoo.si.edu/animals/beaver)。入水、躯干转动和出水回桨参考了 [Paddle Canada 的前划说明](https://manuals.paddlecanada.com/en/canoe/canoe-strokes-resource-document/)。
+[桶桶队长的漂流设定](bucket-captain-skiff.md)沿用[桶桶队长原图](../../games/bucket-captain/assets/hero.png)中的桶帽、刘海和星星衫。船壳和桨沿用[早期船型](canoe-beaver-design.jpg)。入水、躯干转动和出水回桨参考了 [Paddle Canada 的前划说明](https://manuals.paddlecanada.com/en/canoe/canoe-strokes-resource-document/)。角色尺寸、动作幅度和相位按游戏镜头调整。
 
 ## 在 Blender 中修改
 
-打开 [canoe-beaver.blend](canoe-beaver.blend)。`Playable asset` 包含船壳、船舷、甲板、篮筐、河狸和双桨。模型与动作以可编辑的对象、网格、曲线和关键帧保存，材质贴图已打包。切换到 `Model review` 中的相机可以预览游戏常见角度。
+打开 [canoe-captain.blend](canoe-captain.blend)。`Playable asset` 包含船壳、船舷、甲板、篮筐、桶桶队长和双桨。模型与动作以可编辑的对象、网格、曲线和关键帧保存，材质贴图已打包。切换到 `Model review` 中的相机可以预览游戏常见角度。
 
-划桨循环在 30 fps 下使用第 1 至 49 帧，首尾姿势一致。两臂用各自的肩肘骨链，蒙皮权重在肘部混合。手和桨共用握点，双桨交替够桨、入水、推水和翻桨抬回。`BladeL`、`BladeR` 穿过实时波面时触发水花和划水声。`Harvest` 下的水果在拾取后显示。
+划桨循环在 30 fps 下使用第 1 至 49 帧，首尾姿势一致。两臂用各自的肩肘骨链。圆头上臂和前臂在肘部重叠，每圈顶点只跟随一根骨骼。手腕和握把共用轴心，翻桨时握拳造型绕桨轴反向补偿 88% 的翻转角度。运行时从第一个关键帧开始采样，跳过 GLB 开头的空白时间。左右手和桨各自共用握点，双桨交替够桨、入水、推水和翻桨抬回。`BladeL`、`BladeR` 穿过实时波面时触发水花和划水声。`Harvest` 下的水果在拾取后显示。
 
 ## 导出和检查
 
-把 `Playable asset` 导出到 [canoe-beaver.glb](../../games/fruit-drift/art/canoe-beaver.glb)。导出时保留 `RiderLean`、`Harvest`、`BladeL` 和 `BladeR`，把双桨、前臂和上半身的轨道导入同一个循环动画。编辑源文件时可另存一份导出副本，按父级和材质合并静态网格以减少绘制次数。
+把 `Playable asset` 导出到 [canoe-captain.glb](../../games/fruit-drift/art/canoe-captain.glb)。导出时保留 `RiderLean`、`GripL/R`、`WristL/R`、`Head`、`PigtailL/R`、`FlyingScarf`、`SecondRibbon`、`BrowL/R`、`BlinkL/R`、`BasketFlex`、`Harvest`、`BladeL` 和 `BladeR`，把双桨、前臂和上半身的轨道导入同一个循环动画。编辑源文件时可另存一份导出副本，按父级和材质合并静态网格以减少绘制次数。
 
-这版的 Blender 源文件和游戏模型可以从同一份脚本重新生成。运行下方命令会重建两个文件，并把预览渲染到 `target/drift-hero-review.png`、`target/drift-hero-portrait.png` 和 `target/fruit-drift-beaver-close.png`。
+这版的 Blender 源文件和游戏模型可以从同一份脚本重新生成。运行下方命令会重建两个文件，并把预览渲染到 `target/captain-review.png`、`target/captain-portrait.png` 和 `target/captain-close.png`。
 
 ```powershell
-blender --background --factory-startup --python-exit-code 1 --python art-source/fruit-drift/build-hero.py -- --preview
+blender --background --factory-startup --python-exit-code 1 --python art-source/fruit-drift/build-hero.py -- --preview --atlas
 ```
+
+加上 `--atlas` 后会输出 12 张透明的 384 × 320 划桨帧，文件名从 `target/captain-row-0.png` 到 `target/captain-row-11.png`。按帧序从左至右排成四列三行，保存成 [captain-row.png](../../games/fruit-drift/art/captain-row.png)。二维模式用同一划桨相位选帧。调整船尾篮位置时，同步修改 `game.js` 里的 `basketY`。
 
 在水果漂流里检查移动和暂停、桨叶入水，以及篮筐拾取水果后的显示。在窄屏布局下确认船和桨叶仍在可见范围内。
 
 [河狸与小船的材质原图](fur-canvas-cedar.jpg)分为毛束、帆布、船漆和桤木。导出脚本将这些贴图的色彩与模型的材质配色合并，打包到 GLB 里。
+
+## 近景材质和水面联调
+
+在 Blender 4.5 中执行上述脚本时，`relief()` 按原始材质纹理的明度梯度生成 256 × 256 的切线空间细节法线。12 种材质共享 6 张法线贴图，强度在各材质的 Normal Map 节点上调整。这些贴图只描述局部表面起伏，模型轮廓和接触遮蔽由网格和顶点色负责。
+
+船边的 [波纹模拟](../../games/fruit-drift/wave-field.js) 覆盖 16 × 12 米。桌面使用 160 × 120 网格和 60 Hz 固定步长，轻量档使用 96 × 72 和 30 Hz。纹理 RG 存坡度，B 存泡沫，A 存高度。波纹随水流漂移，船前进和转弯时按整格搬移数据，剩余的位移由着色器采样坐标补足。修改范围、流速或编码时请同步检查 [水面着色器](../../games/fruit-drift/water.js) 和 [入水反馈](../../games/fruit-drift/water-effects.js)。
+
+执行 `node scripts/check-fruit-waves.cjs` 可离线检查两档模拟的腾空、落水、暂停、转弯、重开、单桨入水、衰减和障碍物扰流。在游戏中还需确认桨叶离水后泡沫留在水中，左右水花随航向分离，靠近浮木时浮木随波倾斜且礁石静止。
 
 ## 两岸模型与绘画材质
 
@@ -62,6 +72,45 @@ blender --background --factory-startup --python-exit-code 1 --python art-source/
 
 [果皮图集](../../games/fruit-drift/art/orchard-peel.png)保留各自的表面特征。提示词用 “Fresh removed fruit peels with visible inner surface, including a striped watermelon rind, pineapple skin with hexagonal eyes, fuzzy kiwifruit skin, pink dragon fruit scales, thick spongy pomelo pith, bumpy lychee shell and porous orange peel.” [果核与籽图集](../../games/fruit-drift/art/orchard-pit.png)用 “Fruit-specific pits or seeds as the dominant shape with a little recognizable flesh, including a craggy peach stone, flattish fibrous mango stone, smooth cherry pit, narrow plum pit, glossy lychee and longan seeds, papaya's black seed cavity and pomegranate arils.”
 
-[岸边果篮](../../games/fruit-drift/art/market-pier.png)用 “Isolated short golden cedar landing with a shallow wicker produce tray, left end by the river, narrow walkway anchored to the right, painterly warm gouache, transparent alpha, no fruit or lettering.” 三维版本为河岸 Blender 文件里的 `MarketPier`。新增水果使用生成的立体风格图像，在场景中随果篮和小船移动。
+[岸边果篮](../../games/fruit-drift/art/market-pier.png)用 “Isolated short golden cedar landing with a shallow wicker produce tray, left end by the river, narrow walkway anchored to the right, painterly warm gouache, transparent alpha, no fruit or lettering.” 三维版本为河岸 Blender 文件里的 `MarketPier`。图集保留给认果提示、界面和二维兼容模式。
 
 每趟设置两处认果点，按已作答次数逐步引入切面、果皮和果核或籽。题目用图和[普通话语音](../../games/fruit-drift/art/voice-field-guide.wav)提示。看到题目才记入近期记录，左右位置每趟重新分配。选错或滑过时，游戏继续运行。
+
+## 山谷与立体果园
+
+[落日山谷](../../games/fruit-drift/art/orchard-valley.jpg)用内置 ImageGen 生成。画面要点为 “Painterly gouache sunset over a river valley, glowing apricot sky, layered blue mountains, forest silhouettes, a distant central opening with the sun reflected on water, no text.” 天幕和远水在 [water.js](../../games/fruit-drift/water.js) 中共用投影，调整日落位置时也要检查河面高光和弯道两端。
+
+`riverbank.blend` 里的 23 种水果共用 25 个独立网格，苹果和梨各有两种配色。每个整果从果枝或托盘到小船、码头沿用同一模型。托盘按果实包围盒底部摆放。枝头水果的旋转支点放在果梗顶端。小浣熊 `OrchardKeeper`、岸边托盘、终点藤篮使用闭合截面的藤圈。重新导出后应检查藤圈接缝和提篮底部。
+
+服装沿用原照片中的浅黄短袖、五颗彩星和深色短裤，保留漂流设定的橙色背心与青色围巾。`tee_rows` 和 `vest_rows` 分别控制衣身和背心轮廓。`print_point()` 把正面的五颗星和背后的绣星贴合到对应曲面。改动后同时检查正面握桨、背面回桨和低配模式的 12 帧图集。
+
+船和桶桶队长共 71,302 个三角面。`Head`、`FlyingScarf`、`OarL` 和 `OarR` 在采样划桨动作后叠加转头、迎风和靠岸抬桨。`PigtailL`、`PigtailR`、`BrowL` 和 `BrowR` 分别控制双辫和眉毛。以 1.6 秒的双桨循环为基准，辫子每 0.8 秒轻摆一次。运行时随速度和转向变化。船体取样船首、船尾和两舷的实时波高。试航时在 91 米和 265 米分别贴近两岸检查船桨间距，在 352 米观察从船尾交果。开启减少动态效果时保持固定跟随镜头。
+
+## 六段河道
+
+[journey.js](../../games/fruit-drift/journey.js) 将 612 米分为六段，依次为晨光果园、林间溪谷、瀑布峡谷、秋日枫林、萤火森林和雪山湖。每段结束前的 38 米让天空、水色和日照渐变，按前方 17 米处选色。原来的单幅落日背景保留作色彩参考。检查新效果可分别在 11、124、234、314、435 和 535 米截图。
+
+重建时保留同目录的 [occlusion.py](occlusion.py)。脚本在导出阶段按活动关节分组，将局部环境遮蔽烘焙到顶点色。船和桶桶队长使用 `Contact`，岸边模型使用 `Paint`。树叶用曲面网格贴合各簇树冠。叶簇、蝴蝶和枫叶共用一张打包进 GLB 的透明图集。更新图集后重新运行河岸导出脚本。
+
+桌面模式使用实时阴影与屏幕空间柔光。触屏模式保留烘焙遮蔽，减少近景范围、倒影和水下折射更新频率。场景对象由 [habitat.js](../../games/fruit-drift/habitat.js) 控制。开发时可用浏览器的 `#river-3d` 元素检查 `data-quality` 属性，`high` 和 `light` 分别对应两档。两档都应测试暂停、重新开始和 612 米处的循环衔接。
+
+以下两张素材均由内置 ImageGen 生成。保存前将天空转为 JPEG，将透明素材压缩为 768 × 704 PNG。
+
+### [天空图集](../../games/fruit-drift/art/river-skies.jpg)
+
+```text
+A production sky texture atlas for an original animated children's 3D rafting adventure game. One square sheet, exactly 2 equal columns by 3 equal rows of landscape paintings touching at straight seams, no gutters frames writing or margins. Each of the six rectangles is a distinct beautiful hand painted distant panorama, designed to dissolve into the next. All have identical composition, low eye level from a wide river looking forward, distant shoreline horizon 75 percent down each panel, still water in bottom quarter, V shaped valley opening at horizontal center. Focus on dramatic skies and distinct iconic landmarks centered just above the horizon. Distant mountains, no close foreground, no people, no boats. Lush animated feature art direction, graphic gouache brushwork, soft atmosphere, vivid luminous colour, bold value shapes, painterly, cinematic.
+Top left: sunny spring morning, peach pink cumulus, buttery sun just left of center, apple-green rolling hills and a charming tiny red roofed windmill on a hill.
+Top right: secret towering spruce forest river, turquoise jade mossy mountains with natural stone arch over distant river and warm sun shafts breaking through canopy.
+Middle left: dramatic tall silver waterfalls tumbling into a misty blue lagoon among tall flat-topped cliffs, bright misty sun and a delicate small rainbow.
+Middle right: rich autumn red maple hills with dreamy violet layered distant mountains at golden sunset, glowing orange sun.
+Bottom left: enchanted night, deep indigo violet pines beside a lake, pale soft glowing crescent moon low above center, stars and blue aurora.
+Bottom right: stunning snowcapped alpine peaks and fluffy white billowing clouds around a deep clear blue mountain lake in sparkling light.
+Exactly SIX equal independent panoramic rectangles. No text, labels, UI, dividing lines or figures.
+```
+
+### [树叶与蝴蝶图集](../../games/fruit-drift/art/woodland.png)
+
+```text
+Game asset sprite atlas on fully transparent alpha. A clean 2 by 2 grid, FOUR separate isolated elements with 10% clear space around each and no overlap. Original children's adventure game painterly gouache, crisp expressive chunky shapes and rich hand-painted highlights with deep emerald shadows and backlit golden edges, no outlines. Top left: one dense round spray of 18 individual overlapping bright spring green oval apple leaves with a small curved twig, front view. Top right: lush irregular thick bushy tuft of weeping willow leaves curving downward, blue-green and jade, sunny tips, no stem sticking out. Bottom left: one large isolated scarlet maple leaf with golden edges, veins and short stem, top view. Bottom right: one small yellow and orange butterfly, top view wings wide open fully symmetric, head facing up, no shadow, no additional decorations. Absolutely no background or square tiles or text.
+```

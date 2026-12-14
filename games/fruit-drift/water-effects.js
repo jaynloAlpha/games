@@ -3,6 +3,63 @@
  var T = root.THREE;
  if (!T) return;
 
+ // One instanced draw for the glinting tips of a splash. Each drop starts at
+ // the blade/hull in river space, then retains some of its forward momentum.
+ function droplets(scene,water) {
+  var count=root.matchMedia('(pointer: coarse)').matches ? 36 : 84;
+  var drops=new T.InstancedMesh(new T.SphereGeometry(1,6,4),
+   new T.MeshBasicMaterial({color:0xe2fcff}),count*2);
+  drops.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  drops.frustumCulled=false;
+  drops.layers.set(1);
+  drops.count=0;
+  scene.add(drops);
+  var ring=Array.from({length:count},function () {return {alive:false};});
+  var cursor=0, pose=new T.Object3D();
+  function burst(x,z,side,time,speed,force) {
+   var n=Math.round(force*(count>40 ? 14 : 8));
+   for (var i=0;i<n;i++) {
+    var d=ring[cursor++%count];
+    var angle=cursor*2.39996, r=.5+.5*Math.cos(angle*3.7);
+    d.x=x+side*.15*r; d.z=z+.17*Math.cos(angle); d.born=time; d.alive=true;
+    d.vx=side*(1.45+Math.cos(angle)*1.39)*force;
+    d.vy=(1.12+2.29*r)*force;
+    d.vz=Math.sin(angle)*1.68-speed*(.49+.31*r);
+    d.size=(.014+.021*(.5+.5*Math.sin(angle*2.31)))*Math.sqrt(force);
+   }
+  }
+  function move(t,channel,distance,clear) {
+   var visible=0;
+   for (var i=0;i<count;i++) {
+    var d=ring[i];
+    if (!d.alive) continue;
+    var age=t-d.born;
+    var x=d.x-channel+age*d.vx, z=d.z+distance+age*d.vz;
+    var y=.075+age*(d.vy-6.3*age);
+    if (clear || y<water.heightAt(x,z)) {d.alive=false;continue;}
+    // The short water fingers break into free droplets as they rise.
+    if (age<.21) {
+     var width=d.size*(2.55-age*10);
+     var extent=(1-age/.21)*.5;
+     pose.position.set(x-age*d.vx*extent,y*(1-extent),z);
+     pose.scale.set(width,Math.hypot(age*d.vx,y)*extent,width);
+     pose.rotation.z=-Math.atan2(age*d.vx,y);
+     pose.updateMatrix();
+     drops.setMatrixAt(visible++,pose.matrix);
+    }
+    var speed=d.vy-12.6*age;
+    pose.position.set(x,y,z);
+    pose.scale.set(d.size,d.size*(1+.23*Math.abs(speed)),d.size);
+    pose.rotation.z=-Math.atan2(d.vx,speed);
+    pose.updateMatrix();
+    drops.setMatrixAt(visible++,pose.matrix);
+   }
+   drops.count=visible;
+   drops.instanceMatrix.needsUpdate=visible>0;
+  }
+  return {burst:burst,move:move};
+ }
+
  function effects(manager,scene,water,onPaddle) {
   var loader = new T.TextureLoader(manager);
   function image(file) {
@@ -10,20 +67,20 @@
    map.encoding = T.sRGBEncoding;
    return map;
   }
-  var maps = { spray:image('paddle-splash'),foam:image('curl-foam'),bubbles:image('bubbles') };
+  var maps = { foam:image('curl-foam'),bubbles:image('bubbles') };
   var board = new T.PlaneGeometry(1,1);
   var holder = new T.Group();
   scene.add(holder);
   var pool = [];
   var active = [];
-  var trail = [];
+  var waves=water.waves;
+  var drops=droplets(scene,water);
   var blades = [-1,-1];
   var time = 0;
   var distance = -1;
   var impact = 0;
   var landing = 0;
   var point = new T.Vector3();
-  var span = .82;
 
   function particle(kind) {
    var material = new T.MeshBasicMaterial({
@@ -70,8 +127,8 @@
   }
 
   function update(run, view, center, craft) {
-   if (time > view.time || distance > run.distance) {
-    trail.length = 0;
+   var reset=time>view.time || distance>run.distance;
+   if (reset) {
     active.forEach(release);
     active.length = 0;
     blades[0] = blades[1] = -1;
@@ -82,61 +139,56 @@
    distance = run.distance;
    var channel = center(distance);
    var boatX = craft.group.position.x;
-   if (view.playing && !run.ended && run.speed > .6 && run.lift<.30) {
-    var previous = trail[0];
-    if (!previous || distance - previous.at >= span) {
-     trail.unshift({x:boatX+channel,at:distance,time:time});
-     if (trail.length > 6) trail.pop();
-    }
-   }
-   water.uniforms.wake.value.forEach(function (sample,index) {
-    var segment = trail[index];
-    if (segment) sample.set(segment.x-channel,distance-segment.at+1.06-(time-segment.time)*2.35,Math.max(0,1-index*.15));
-    else sample.set(0,-20,0);
-   });
-
    craft.group.updateMatrixWorld(true);
    craft.blades.forEach(function (blade,index) {
     blade.getWorldPosition(point);
     var clearance = point.y-water.heightAt(point.x,point.z);
+    var probe=waves.probes[index];
+    probe.x=point.x;
+    probe.z=point.z;
+    probe.depth=-clearance;
     if (view.playing && !run.ended && run.speed > 1 && clearance <= 0 && blades[index] > 0) {
-     var size = view.reduced ? .52 : .72 + Math.min(.22,Math.abs(run.velocity)*.19);
      var turn = index===0 ? -.31 : .31;
-     emit('spray',point.x+channel,point.z,size,turn,distance);
-     emit('foam',point.x+channel,point.z,1.17,turn,distance);
+     emit('foam',point.x+channel,point.z,view.reduced ? .72 : 1.17,turn,distance);
+     if (!view.reduced) drops.burst(point.x+channel,point.z-distance,index ? 1 : -1,time,run.speed,.74);
      if (onPaddle && run.stun <= 0) onPaddle();
+    }
+    if (view.playing && !view.reduced && run.speed>1 && run.lift<.05 && clearance>0 && blades[index]<=0 && blades[index]!==-1) {
+     drops.burst(point.x+channel,point.z-distance,index ? 1 : -1,time,run.speed,.42);
     }
     blades[index] = clearance;
    });
    if (view.hit > impact + .18) {
-    emit('spray',boatX+channel+.53,-.89,1.86,-.21,distance);
-    emit('spray',boatX+channel-.62,-.61,1.18,.29,distance);
+    if (!view.reduced) for (var side=-1;side<=1;side+=2) {
+     drops.burst(boatX+channel+side*.54,-.87-distance,side,time,run.speed,side===run.hitSide ? .69 : 1.25);
+    }
     emit('bubbles',boatX+channel,-.93,2.34,.26,distance);
    }
    if (view.land>landing+.18) {
-    emit('spray',boatX+channel+.40,.18,1.16,.21,distance);
-    emit('spray',boatX+channel-.43,.24,1.13,-.23,distance);
+    if (!view.reduced) for (var s=-1;s<=1;s+=2) {
+     drops.burst(boatX+channel+s*.58,.16-distance,s,time,run.speed,1.42);
+    }
     emit('foam',boatX+channel,.32,1.84,.11,distance);
    }
+   waves.update(run,view,channel,craft,view.land>landing+.18,view.hit>impact+.18,
+    water.uniforms.contacts.value,water.uniforms.contactPose.value);
+   drops.move(time,channel,distance,reset || view.reduced);
    impact = view.hit;
    landing = view.land || 0;
    active = active.filter(function (item) {
-    var splash = item.kind==='spray';
-    var duration = splash ? .43 : .86;
-    var p = (time-item.born)/duration;
+    var p = (time-item.born)/.86;
     if (p>=1) {
      release(item);
      return false;
     }
     var mesh = item.mesh;
-    var size = item.scale*(splash ? .65+.62*p : .65+1.14*p);
-    var worldZ = item.z + distance-item.travel - (time-item.born)*(splash ? .65 : 2.35);
-    var height = splash ? .09+size*.37+.29*Math.sin(p*Math.PI) : .093;
-    mesh.position.set(item.x-channel + (splash ? item.turn*p*.46 : 0),height,worldZ);
-    mesh.scale.set(size,size*(splash ? .85 : .58),1);
-    if (splash) mesh.rotation.set(-.13,0,item.turn);
-    else mesh.rotation.set(-Math.PI/2,0,item.turn);
-    mesh.material.opacity = Math.min(1,p*13+.18)*Math.pow(1-p,splash ? .82 : 1.36);
+    var size = item.scale*(.65+1.14*p);
+    var worldZ = item.z + distance-item.travel - (time-item.born)*2.65;
+    var height = water.heightAt(item.x-channel,worldZ)+.062;
+    mesh.position.set(item.x-channel,height,worldZ);
+    mesh.scale.set(size,size*.58,1);
+    mesh.rotation.set(-Math.PI/2,0,item.turn);
+    mesh.material.opacity = Math.min(1,p*13+.18)*Math.pow(1-p,1.36);
     return true;
    });
   }

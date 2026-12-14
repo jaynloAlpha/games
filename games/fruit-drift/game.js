@@ -504,26 +504,14 @@
   }
  }
 
- function paddle(side, phaseOffset, strength) {
-  var wave = Math.sin(oarPhase + phaseOffset);
-  var sweep = (.22 + wave * (.31 + strength * .22)) * side;
-  var lift = Math.cos(oarPhase + phaseOffset) * (8 + strength * 13);
-  var oar = pictures.paddle;
-  ctx.save();
-  ctx.translate(side * 30, -36 + lift);
-  ctx.rotate(sweep);
-  ctx.scale(-side, 1);
-  ctx.drawImage(oar, -141, -10, 155, 155 * oar.height / oar.width);
-  ctx.restore();
- }
-
+ // The stern basket projects 54 px below the center of the 384 x 320 frame.
+ var basketY=18;
  function hull() {
   var position = projection(run.x, 0);
   var stun = run.stun > 0 && !reduced ? Math.sin(run.stun * 21) * run.stun * .44 : 0;
   var heading = run.velocity * .30 + stun;
   var bob = reduced ? 0 : Math.sin(wakeBeat * 3) * 3;
-  var height = 241;
-  var boat = pictures.boat;
+  var boat = pictures['captain-row'];
   if (phase==='playing' && (run.lift<.34 || landTime)) {
    ctx.save();
    ctx.globalAlpha = .48+run.boost*.26+landTime*.22;
@@ -535,14 +523,13 @@
   ctx.translate(position.x,position.y+bob-run.lift*71);
   ctx.rotate(heading);
   ctx.scale(1,1-.13*run.pitch);
-  paddle(-1, 0, Math.max(0, run.velocity));
-  paddle(1, Math.PI, Math.max(0, -run.velocity));
-  sprite('boat', 0, -18, height * boat.width / boat.height, height, 0);
+  var frame=Math.floor(oarPhase*6/Math.PI+.5)%12;
+  ctx.drawImage(boat,frame%4*384,Math.floor(frame/4)*320,384,320,-163.2,-164,326.4,272);
   var bump=Math.sin(Math.PI*basketTime/.29);
   run.recentFruit.forEach(function (name,index) {
    var image=Catalog.image(name);
    var art=pictures[image];
-   sprite(image,(index-1)*15,-78+bump*8,23*art.width/art.height,23,(index-1)*.20);
+   sprite(image,(index-1)*15,basketY+bump*6,23*art.width/art.height,23,(index-1)*.20);
   });
   if (run.stun > 0) {
    for (var i = 0; i < 3; i++) {
@@ -569,7 +556,7 @@
    var arc=Math.sin(progress*Math.PI);
    var fromX=from.x+(fruit.market?fruit.bank*32*from.scale:0);
    var x=fromX+(boat.x-fromX)*ease+fruit.bank*arc*44;
-   var y=startY+(boat.y-78-run.lift*71-startY)*ease-arc*69;
+   var y=startY+(boat.y+basketY-run.lift*71-startY)*ease-arc*69;
    var w=98*from.scale*(1-ease)+23*ease;
    var image=Catalog.image(fruit.model);
    var art=pictures[image];
@@ -740,7 +727,7 @@
    pictures[id] = art;
    art.onload = function () { resolve(art); };
    art.onerror = reject;
-   art.src = 'art/' + id + '.' + format;
+   art.src = 'art/' + id + '.' + format + (id==='captain-row' ? '?v=3' : '');
   });
  }
 
@@ -765,7 +752,7 @@
   $('record').textContent = '最多摘了 ' + best + ' 个';
   $('record').hidden = false;
  }
- var assets = ['boat', 'foam', 'apple', 'pear', 'orange', 'rock', 'log', 'crate', 'branch', 'paddle', 'reeds', 'orchard-dock','rapid-ramp',
+ var assets = ['captain-row', 'foam', 'apple', 'pear', 'orange', 'rock', 'log', 'crate', 'branch', 'reeds', 'orchard-dock','rapid-ramp',
   'lesson-raccoon','apple-red','apple-green','pear-green','pear-yellow','orange-cut','gold-fern','market-pier']
   .map(function (id) { return load(id, 'png'); });
  assets.push(load('river', 'jpg'), load('gorge', 'jpg'),load('material-alder-paint','jpg'));
@@ -779,7 +766,10 @@
     render();
    }, function () { Sound.play('paddle'); },pictures);
   }
-  return world3d ? world3d.ready.catch(function () { world3d = null; }) : null;
+  return world3d ? world3d.ready.catch(function (error) {
+   console.warn('果果漂流记切换到二维模式',error);
+   world3d = null;
+  }) : null;
  }).then(function () {
   game.dataset.renderer = world3d ? '3d' : '2d';
   if (world3d) {
