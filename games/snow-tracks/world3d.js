@@ -260,18 +260,18 @@
 
   function createWorld(canvas, assets, callbacks) {
     var isLowPower = /iPad|iPhone|Android/i.test(navigator.userAgent || "") && (navigator.hardwareConcurrency || 4) <= 4;
-    var dpr = Math.min(root.devicePixelRatio || 1, isLowPower ? 1.5 : 2.0);
+    var dpr = 1;
 
     var renderer = new T.WebGLRenderer({
       canvas: canvas,
-      antialias: !isLowPower,
+      antialias: false,
       powerPreference: "high-performance",
       alpha: false,
     });
     renderer.setPixelRatio(dpr);
     renderer.outputEncoding = T.sRGBEncoding;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = T.PCFShadowMap;
+    renderer.shadowMap.type = T.BasicShadowMap;
     renderer.setClearColor(0xf4f5f8, 1);
 
     var scene = new T.Scene();
@@ -289,7 +289,7 @@
 
     var sun = new T.DirectionalLight(0xfff5e8, 1.15);
     sun.castShadow = true;
-    var shadowRes = isLowPower ? 1024 : 2048;
+    var shadowRes = 1024;
     sun.shadow.mapSize.set(shadowRes, shadowRes);
     sun.shadow.camera.near = 2.0;
     sun.shadow.camera.far = 95.0;
