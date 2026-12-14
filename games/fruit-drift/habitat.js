@@ -2,7 +2,7 @@
  'use strict';
  var T=root.THREE, route=root.FruitDriftJourney;
  if (!T || !route) return;
- var tau=Math.PI*2;
+ var tau=Math.PI*2, descent=root.FruitDriftVoyage.descent;
  var bend=root.FruitDriftWater.center;
  function repeat(value,span) { return value-span*Math.floor(value/span); }
  function fract(value) { return value-Math.floor(value); }
@@ -41,7 +41,7 @@
     var side=(j%2===0 ? 1 : -1);
     var z=5-repeat(5-d+j*1.771,21);
     var x=side*(5.4+.72*Math.sin(j*1.8))+bend(d-z)-channel;
-    shift.position.set(x,-.44,z);
+    shift.position.set(x,-.44+descent(d)-descent(d-z),z);
     shift.scale.setScalar(.82+.4*fract(j*.38));
     shift.rotation.set(0,j*1.8,0);
     shift.updateMatrix();
@@ -52,7 +52,7 @@
     var phase=t*.97+shoal*3.1+i*.27;
     var depth=repeat(11+shoal*7.2+i%3*.96+t*1.18-d,36)-6;
     var offset=lane*(4.49+.46*(i%3)+.64*Math.cos(phase));
-    shift.position.set(offset+bend(d+depth)-channel,-.31+.05*Math.sin(phase*2),-depth);
+    shift.position.set(offset+bend(d+depth)-channel,descent(d)-descent(d+depth)-.31+.05*Math.sin(phase*2),-depth);
     shift.rotation.y=lane*.46*Math.sin(phase);
     shift.scale.setScalar(.68+.29*fract(i*.31));
     shift.updateMatrix();
@@ -229,8 +229,11 @@
   var clusters=falls.map(function (f) {
    var group=new T.Group();
    group.scale.x=f.side;
-   group.add(new T.Mesh(cloth,mat));
+   var curtain=new T.Mesh(cloth,mat);
+   if (f.at===207) curtain.scale.x=1.87;
+   group.add(curtain);
    var foam=new T.Points(spray,mist);
+   if (f.at===207) foam.position.x=-2.59;
    foam.frustumCulled=false;
    foam.layers.set(1);
    group.add(foam);
@@ -254,8 +257,8 @@
    falls.forEach(function (f,i) {
     var group=clusters[i], z=repeat(d-f.at+100,route.span*6)-100;
     group.visible=z>=-68 && z<11;
-    group.position.set(f.side*8.83+bend(d-z)-bend(d),0,z);
-    water.uniforms.foothills.value[i].set(group.position.x-f.side*2.98,z);
+    group.position.set(f.side*8.83+bend(d-z)-bend(d),descent(d)-descent(d-z),z);
+    water.uniforms.foothills.value[i].set(group.position.x-f.side*(f.at===207 ? 5.57 : 2.98),z);
    });
   };
  }

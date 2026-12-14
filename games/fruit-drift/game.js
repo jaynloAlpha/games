@@ -1,7 +1,7 @@
 (function () {
  'use strict';
  var $ = function (id) { return document.getElementById(id); };
- var River = window.FruitDriftRiver;
+ var River = window.FruitDriftRiver, V=window.FruitDriftVoyage;
  var Catalog = window.FruitDriftCatalog;
  var Sound = window.FruitDriftSound;
  var game = $('game');
@@ -41,7 +41,7 @@
  if (!Array.isArray(guide.recent)) guide.recent=[];
  guide.answered=Number.isFinite(guide.answered)?Math.max(0,Math.floor(guide.answered)):0;
  guide.passes=Number.isFinite(guide.passes)?Math.max(0,Math.floor(guide.passes)):0;
- var scales = { rock: [203, 143, 17], log: [342, 115, 17], crate: [184, 167, 16] };
+ var scales = { ice:[236,78,14], rock: [203, 143, 17], log: [342, 115, 17], crate: [184, 167, 16] };
 
  function read(key, fallback) {
   try {
@@ -201,7 +201,7 @@
    best = run.fruit;
    save('best', best);
   }
-  $('result').textContent = '摘了 '+run.fruit+' 个果子 · 漂了 '+Math.floor(run.distance)+' 米';
+  $('result').textContent = '摘了 '+run.fruit+' 个果子 · 漂了 '+Math.floor(run.distance)+' 米'+(run.bestChain>=3?' · 最长 '+run.bestChain+' 连摘':'');
   resetInput();
   state('ended');
   $('again').focus();
@@ -242,13 +242,14 @@
   basketTime = Math.max(0,basketTime-dt);
   run.events.forEach(function (event) {
    if (event.type!=='match' || event.lesson.correct) {
-    Sound.play(event.type==='dock' && event.bonus ? 'full-basket' : event.type,event.thing && event.thing.type);
+    Sound.play(event.type==='dock' && event.bonus ? 'full-basket' : event.type,event.thing && event.thing.type,event.chain);
    }
    if (event.type==='pluck') {
     queueFruit(event);
    } else if (event.type === 'fruit') {
     basketTime=.29;
     if (event.thing.air) celebrate('空中摘果！');
+    else if (!event.thing.bonus && event.chain===3) celebrate('三连摘！');
     else status('摘到了'+fruitNames[event.thing.type]);
    } else if (event.type==='lesson') {
     Sound.say(event.lesson.prompt);
@@ -268,6 +269,14 @@
    } else if (event.type === 'heal') {
     healTime = .8;
     status('恢复了一颗心');
+   } else if (event.type==='surf') {
+    celebrate('丰收冲浪！');
+   } else if (event.type==='secret') {
+    celebrate('发现水帘小路！');
+   } else if (event.type==='skim') {
+    celebrate('擦边冲刺！');
+   } else if (event.type==='streak') {
+    celebrate('连摘加速！');
    } else if (event.type==='route') {
     status(event.lane<0 ? '慢水道，摘两颗梨' : '快水道，摘两颗橙子');
    } else if (event.type==='dock') {
@@ -289,7 +298,7 @@
  function projection(x, z) {
   var scale = 1 / (1 + Math.max(-9, z) * .074);
   return {
-   x: W / 2 + x * riverHalf * scale,
+   x: W / 2 + x * riverHalf * scale + (V.center(run.distance+z)-V.center(run.distance))*26*scale,
    y: 367 + (boatY - 367) * scale,
    scale: scale
   };
@@ -306,7 +315,7 @@
  }
 
  function riverside() {
-  var chapter = run.distance % 500;
+  var chapter = run.distance % V.lap;
   var gorge = clamp((chapter - 218) / 28, 0, 1) * clamp((500 - chapter) / 28, 0, 1);
   ctx.drawImage(pictures.river, 0, 0, W, H);
   if (gorge > 0) {
@@ -348,8 +357,9 @@
  function orchardScene() {
   if (!run.course) return;
   var layout = River.orchard;
-  if (!run.course.departed) {
-   var markerDepth = layout.marker-run.distance;
+  var loop=Math.floor(run.distance/V.lap)*V.lap;
+  if (run.distance-loop<layout.join+14) {
+   var markerDepth = loop+layout.marker-run.distance;
    if (markerDepth>-4 && markerDepth<55) [-1,1].forEach(function (side) {
     var p = projection(side*.78,markerDepth);
     var size = p.scale;
@@ -359,7 +369,7 @@
    });
    for (var i=0;i<9;i++) {
     var swift = i%3!==0;
-    var base = layout.flowStart+i*14;
+    var base = loop+layout.flowStart+i*14;
     var displacement = (waterTime*(swift?5.3:1.9)+i*2)%12;
     var depth = base+displacement-run.distance;
     if (depth<0 || depth>46) continue;
@@ -370,6 +380,7 @@
     ctx.restore();
    }
   }
+  drawCourse(loop);
   var dockDepth = layout.finish-run.distance;
   if (dockDepth<-9 || dockDepth>58) return;
   var dock = projection(1.14,dockDepth);
@@ -418,10 +429,55 @@
   sprite(image,badgeX,badgeY,art.width*scale,art.height*scale,0);
  }
 
+ function drawCourse(loop) {
+  var local=run.distance-loop, t=reduced?0:waterTime;
+  for (var at=161;at>=126;at-=2) {
+   var gap=at-local;
+   if (gap>55 || gap< -4) continue;
+   var p=projection(0,gap), width=(40+195*V.island(at))*p.scale;
+   sprite('rock',p.x,p.y-13*p.scale,width,width*.46,.09*Math.sin(at));
+   sprite('reeds',p.x,p.y-width*.22,width*.75,width*.48);
+  }
+  for (var j=0;j<28;j++) {
+   var way=local+54-2*j;
+   var night=way>411 && way<482;
+   if (!night && (way<28 || way>54)) continue;
+   var line=projection(night?V.firefly(way):.46,way-local);
+   ctx.save();
+   ctx.globalAlpha=.62+.18*Math.sin(way+t*3);
+   sprite(night?'gold-fern':'foam',line.x,line.y,58*line.scale,(night?38:110)*line.scale);
+   ctx.restore();
+  }
+  if (local>162 && local<214) {
+   var spray=projection(.61,207-local);
+   ctx.save();
+   ctx.globalAlpha=.77;
+   for (var drop=0;drop<9;drop++) {
+    var f=(drop/9+t*1.33)%1;
+    sprite('foam',spray.x+(1-f)*298*spray.scale,spray.y-(1-f*f)*265*spray.scale,
+     155*spray.scale,74*spray.scale,-Math.atan(1.83*f));
+   }
+   ctx.restore();
+  }
+  if (local>173 && local<241) {
+   for (var n=0;n<15;n++) {
+    var lip=projection((n-7)*.15,231-local+Math.sin(n+4*t));
+    sprite('foam',lip.x,lip.y,182*lip.scale,82*lip.scale);
+   }
+  }
+  var vortex=local<100?64:493;
+  if (Math.abs(local-vortex)<38) for (var i=0;i<12;i++) {
+   var a=i*Math.PI/6+t*1.86;
+   var eddy=projection(.31*Math.cos(a),vortex-local+1.65*Math.sin(a));
+   sprite('foam',eddy.x,eddy.y,108*eddy.scale,51*eddy.scale,-a-1.1);
+  }
+ }
+
  function fruitPosition(thing, p) {
+  if (thing.loose) return {x:p.x,y:p.y-31*p.scale};
   if (thing.market) return {x:p.x+thing.bank*32*p.scale,y:p.y-57*p.scale};
   var swing = reduced || thing.spent ? 0 : Math.sin(wakeBeat * 2.2 + thing.at) * 7 * p.scale;
-  return { x:p.x+swing, y:p.y-(thing.air?135:86)*p.scale+River.harvestPose(run,thing)*62*p.scale };
+  return { x:p.x+swing, y:p.y-(thing.air?135:86)*p.scale+(thing.falling?River.falling(run,thing):River.harvestPose(run,thing))*62*p.scale };
  }
 
  function rapidScene() {
@@ -446,6 +502,7 @@
    var dx=lip.x-toe.x, dy=lip.y-toe.y-32*lip.scale;
    var length=Math.hypot(dx,dy)/Math.hypot(sourceX,sourceY);
    ctx.save();
+   if (rapid.ice) ctx.filter='hue-rotate(155deg) brightness(1.28)';
    ctx.translate(toe.x,toe.y);
    ctx.rotate(Math.atan2(dy,dx));
    ctx.scale(length,360*toe.scale/art.width);
@@ -457,9 +514,11 @@
 
  function drawThing(thing, p) {
   var s = p.scale;
-  if (thing.bank) {
+  if (thing.bank || thing.loose) {
    var fruit = fruitPosition(thing, p);
-   if (thing.market) {
+   if (thing.loose) {
+    sprite('foam',p.x,p.y,101*s,23*s);
+   } else if (thing.market) {
     var shoreX=W/2+thing.bank*riverHalf*1.37*s;
     var span=Math.abs(shoreX-p.x);
     sprite('market-pier',p.x+thing.bank*span*.51,p.y-8*s,span*1.16,span*.43,0,thing.bank<0);
@@ -469,7 +528,7 @@
     var endX=W/2+thing.bank*bankEdge;
     var tipX=fruit.x-thing.bank*23*s;
     var width=Math.abs(endX-tipX);
-    var tipY=fruit.y-35*s;
+    var tipY=thing.falling?p.y-121*s:fruit.y-35*s;
     var tilt=Math.atan2(endY-tipY,width)*thing.bank;
     sprite('branch',(endX+tipX)/2,(endY+tipY)/2,width+16*s,Math.min(width*.51,168*s),tilt,thing.bank<0);
    }
@@ -486,7 +545,8 @@
   var bob = thing.type === 'rock' || reduced ? 0 : Math.sin(wakeBeat * 2.2 + thing.at) * 4 * s;
   var angle = thing.type === 'rock' || reduced ? 0 : Math.sin(wakeBeat * 1.8 + thing.at) * .045;
   sprite('foam', p.x, p.y - s * 2, shape[0] * 1.20 * s, 37 * s, angle);
-  sprite(thing.type, p.x, p.y - (shape[1] / 2 - shape[2]) * s + bob,
+  if (thing.type==='ice') ctx.filter='brightness(1.85) saturate(.52) hue-rotate(8deg)';
+  sprite(thing.type==='ice'?'rock':thing.type, p.x, p.y - (shape[1] / 2 - shape[2]) * s + bob,
    shape[0] * s, shape[1] * s, angle);
  }
 
@@ -509,12 +569,13 @@
  function hull() {
   var position = projection(run.x, 0);
   var stun = run.stun > 0 && !reduced ? Math.sin(run.stun * 21) * run.stun * .44 : 0;
-  var heading = run.velocity * .30 + stun;
+  var heading = run.velocity * .30 + stun + (reduced?0:run.drift*.17);
   var bob = reduced ? 0 : Math.sin(wakeBeat * 3) * 3;
   var boat = pictures['captain-row'];
   if (phase==='playing' && (run.lift<.34 || landTime)) {
    ctx.save();
    ctx.globalAlpha = .48+run.boost*.26+landTime*.22;
+   if (run.chain>=5 || run.surf) ctx.filter='sepia(1) saturate(5) hue-rotate('+Math.floor((reduced?0:waterTime)*140%360)+'deg)';
    sprite('foam',position.x+4-run.velocity*23,position.y+60,
     230+run.speed*2+landTime*56,255+run.speed*3,heading*.38);
    ctx.restore();
@@ -550,7 +611,7 @@
    if (part.time<River.picking.detach) return;
    var fruit=part.thing;
    var from=projection(fruit.x,fruit.at-run.distance);
-   var startY=from.y-(fruit.market?57:(fruit.air?135:86)-27)*from.scale;
+   var startY=from.y-(fruit.loose||fruit.falling?31:fruit.market?57:(fruit.air?135:86)-27)*from.scale;
    var progress=(part.time-River.picking.detach)/(River.picking.duration-River.picking.detach);
    var ease=progress*(2-progress);
    var arc=Math.sin(progress*Math.PI);
@@ -561,7 +622,7 @@
    var image=Catalog.image(fruit.model);
    var art=pictures[image];
    sprite(image,x,y,w*art.width/art.height,w,progress*.95);
-   if (!reduced && !fruit.market) for (var i=0;i<2;i++) {
+   if (!reduced && !fruit.market && !fruit.loose) for (var i=0;i<2;i++) {
     var side=i?1:-1;
     ctx.save();
     ctx.globalAlpha=1-progress;

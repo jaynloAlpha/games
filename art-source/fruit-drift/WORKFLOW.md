@@ -86,6 +86,37 @@ blender --background --factory-startup --python-exit-code 1 --python art-source/
 
 船和桶桶队长共 71,302 个三角面。`Head`、`FlyingScarf`、`OarL` 和 `OarR` 在采样划桨动作后叠加转头、迎风和靠岸抬桨。`PigtailL`、`PigtailR`、`BrowL` 和 `BrowR` 分别控制双辫和眉毛。以 1.6 秒的双桨循环为基准，辫子每 0.8 秒轻摆一次。运行时随速度和转向变化。船体取样船首、船尾和两舷的实时波高。试航时在 91 米和 265 米分别贴近两岸检查船桨间距，在 352 米观察从船尾交果。开启减少动态效果时保持固定跟随镜头。
 
+## 第三阶段 · 沿岸地标
+
+在 Blender 4.5 中打开 [landmarks.blend](landmarks.blend) 查看六处地标。[构建脚本](build-landmarks.py) 使用河岸原有的水粉材质图集和顶点遮蔽。需要从脚本重建源文件与游戏用的 [landmarks.glb](../../games/fruit-drift/art/landmarks.glb) 时，运行以下命令。
+
+```powershell
+blender --background --factory-startup --python-exit-code 1 --python art-source/fruit-drift/build-landmarks.py
+node scripts/check-fruit-landmarks.cjs
+node scripts/check-fruit-waves.cjs
+```
+
+| 河段 | 地标里程 | 建议观察位置 |
+| --- | --- | --- |
+| 晨光果园 | 34 米 | 11 米和 24 米看轮板入水，靠右行船检查桨叶间距 |
+| 林间溪谷 | 135 米 | 105 米看桥下两条航线 |
+| 瀑布峡谷 | 233 米 | 203 米看拱洞中的彩虹 |
+| 秋日枫林 | 356 米 | 330 米看市集，352 米看果篮交接 |
+| 萤火森林 | 450 米 | 414 米和 432 米看灯笼和倒影 |
+| 雪山湖 | 551 米 | 531 米看左岸木屋 |
+
+[地标布局](../../games/fruit-drift/landmarks.js) 控制沿岸留空、轮轴和灯笼位置。磨坊在后续每圈提前 55 米选址，避开右岸采摘点。调整河湾时同步修改 [地形](../../games/fruit-drift/world3d.js) 和 [水边泡沫](../../games/fruit-drift/water.js) 的岸线偏移。改变灯距或悬垂高度时同步检查纸罩、光晕和水面虚像。地标只用于三维渲染，二维模式仍使用原河道。
+
+## 航行、分岔与连摘
+
+[航行参数](../../games/fruit-drift/voyage.js) 使用米和秒。横坐标为船道比例，三维渲染时乘以 5.3 米。地形、障碍、镜头、波浪和浅滩共用弯道中心线。调整中心线时同步更新 `water.js` 的 `riverCenter` 和扰流斜率。每圈 229 至 233 米下降 1.38 米，顶点着色器、岸线、船的离水运动都按同一高度差计算。
+
+[关卡生成](../../games/fruit-drift/river.js) 先布置两个认果点和 352 米的交篮码头，再按河段生成后续路线。118 米选择航道，岛头前的水流将小船带向选择的一边。左侧采梨，右侧摘橙子。遇到岩石和水帘时靠最右侧收集金梨。夜间水果和萤火虫使用同一个 `firefly` 函数定位。雪山段转向保留更久的惯性。
+
+每个正常水果落篮时计一次连摘，碰撞或 6.5 秒没有正常落果后重新计数。五连摘提供冲刺，八连摘触发 5 秒丰收冲浪。额外果实计入收获总量，不能递归触发下一轮奖励。认果题前预留反应时间。三维场景由 [ride3d.js](../../games/fruit-drift/ride3d.js) 组合小岛、萤火虫、冰块、果架和篮筐特效，新增道具由同一份地标脚本导出。
+
+执行 `node scripts/check-fruit-voyage.cjs`，检查左右选路、飞跃和落水、连摘、擦边、碰撞、认果区间和夜间采摘。浏览器复查 112、164、188、199、231、358、423 和 551 米，以及关闭 WebGL 后的二维航行。
+
 ## 六段河道
 
 [journey.js](../../games/fruit-drift/journey.js) 将 612 米分为六段，依次为晨光果园、林间溪谷、瀑布峡谷、秋日枫林、萤火森林和雪山湖。每段结束前的 38 米让天空、水色和日照渐变，按前方 17 米处选色。原来的单幅落日背景保留作色彩参考。检查新效果可分别在 11、124、234、314、435 和 535 米截图。

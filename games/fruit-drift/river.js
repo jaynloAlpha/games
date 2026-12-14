@@ -1,8 +1,8 @@
 (function (root, factory) {
  'use strict';
- if (typeof module === 'object' && module.exports) module.exports = factory(require('./fruit-catalog.js'));
- else root.FruitDriftRiver = factory(root.FruitDriftCatalog);
-}(typeof window === 'undefined' ? this : window, function (Catalog) {
+ if (typeof module === 'object' && module.exports) module.exports = factory(require('./fruit-catalog.js'),require('./voyage.js'));
+ else root.FruitDriftRiver = factory(root.FruitDriftCatalog,root.FruitDriftVoyage);
+}(typeof window === 'undefined' ? this : window, function (Catalog,V) {
  'use strict';
 
  var maxHealth = 3;
@@ -15,6 +15,7 @@
  var jumpRamp = {length:3.72,height:.56,halfLane:.20,lead:27};
  var picking = {reach:.284, approach:5.4, detach:.105, duration:.47};
  var obstacles = {
+  ice: { radius:.22, drift:.14, height:.40 },
   rock: { radius: .19, drift: 0, height:.70 },
   log: { radius: .27, drift: .045, height:.39 },
   crate: { radius: .17, drift: .085, height:.79 }
@@ -32,6 +33,7 @@
    hitSide: 1, ended: false, things: [], next: 81, wave: 0, events: [], random: random,
    rapids:[], ramp:null, airborne:null, lift:0, pitch:0, boost:0, harvests:[], recentFruit:[], lessons:[]
   };
+  V.init(run);
   put(run, 'apple', .39, 22, 1);
   put(run, 'pear', -.45, 39, -1);
   put(run, 'rock', 0, 56);
@@ -45,21 +47,22 @@
   run.things.length = 0;
   run.next = orchard.finish+32;
   run.course = {lane:0,basket:{apple:0,pear:0,orange:0},gifts:[],delivered:false,bonus:false,departed:false};
-  [
-   ['apple',-.40,22,-1],['apple',.40,46,1],
-   ['rock',0,143],['pear',-.62,152,-1],['orange',.58,155,1],
-   ['log',.20,178],['orange',.58,191,1,true],['pear',-.61,195,-1],
-   ['pear',-.61,219,-1],['orange',.58,222,1],
-   ['apple',.43,289,1]
-  ].forEach(function (thing) { put(run,thing[0],thing[1],thing[2],thing[3],thing[4]); });
+  put(run,'apple',-.40,22,-1);
+  put(run,'apple',.40,46,1);
+  loose(run,'apple',.46,36);
+  loose(run,'orange',.35,59);
+  fork(run,0);
+  gorge(run,0);
+  maple(run,0);
+  put(run,'grape',-.57,167,-1);
+  put(run,'banana',-.57,373,-1);
   var modes=lessonKinds(progress);
   var recent=progress && progress.recent || [];
   var first=chooseQuestion(run,modes[0],recent);
   var second=chooseQuestion(run,modes[1],recent.concat(first.key),first.answer);
   addLesson(run,91,first,second.answer);
   addLesson(run,265,second,first.answer);
-  run.things.sort(function (a,b) { return a.at-b.at; });
-  run.rapids.push({x:.58,at:185});
+  run.things.sort(byDistance);
   return run;
  }
 
@@ -71,8 +74,134 @@
  function put(run, type, x, at, bank,air) {
   var thing = {type:Catalog.base(type),model:type,x:x,at:at,bank:bank || 0,air:Boolean(air),spent:false,
    market:Boolean(bank && Catalog.whole.indexOf(type)!==-1)};
+  if (type==='coconut') thing.falling=true;
   run.things.push(thing);
   return thing;
+ }
+
+ // Loose fruit can float, fall from a branch or form a harvest trail.
+ function loose(run,type,x,at,kind) {
+  var item=put(run,type,x,at,0);
+  item.loose=kind || 'float';
+  return item;
+ }
+
+ function fork(run,base) {
+  put(run,'pear',-.62,base+152,-1);
+  put(run,'orange',.58,base+155,1);
+  loose(run,'pear',-.48,base+134);
+  loose(run,'orange',.55,base+132);
+  loose(run,'orange',.63,base+143);
+  put(run,'log',.12,base+175);
+  put(run,'orange',.58,base+191,1,true);
+  put(run,'pear',-.61,base+195,-1);
+  run.rapids.push({x:.58,at:base+185});
+ }
+
+ function gorge(run,base) {
+  // A line of gold pears leads into the spray behind the right-hand rock.
+  put(run,'rock',.31,base+207);
+  loose(run,'pear-yellow',.79,base+204,'secret');
+  loose(run,'pear-yellow',.80,base+210,'secret');
+  put(run,'pear',-.61,base+219,-1);
+  put(run,'orange',.58,base+222,1);
+  put(run,'apple',.43,base+289,1);
+ }
+
+ function maple(run,base) {
+  [304,319,334].forEach(function (at,i) {
+   var x=i===1 ? -.19-.23*run.random() : .37+.21*run.random();
+   var item=put(run,i===1?'apple-green':'apple',x,base+at,Math.sign(x));
+   item.falling=true;
+  });
+ }
+
+ // Reserve the whole set piece before generating its hazards. The night
+ // path and the safe gaps between ice floes are also the fruit positions.
+ function nextReach(run) {
+  var base=Math.floor(run.next/V.lap)*V.lap;
+  var at=run.next-base, dir=run.random()<.5 ? -1 : 1;
+  var shuffle=run.random;
+  if (at===0) {
+   put(run,'apple',-.40,base+22,-1);
+   var millFruit=run.random()<.5 ? 34 : 46;
+   put(run,'apple',.40,base+millFruit,1);
+   loose(run,'apple',.46,base+(millFruit===34 ? 46 : 36));
+   put(run,shuffle()<.5?'rock':'crate',-.38,base+54);
+   put(run,'log',dir*.56,base+78);
+   put(run,fruits[Math.floor(run.random()*fruits.length)],-dir*.57,base+83,-dir);
+   run.next=base+102;
+  } else if (at===102) {
+   fork(run,base);
+   put(run,shuffle()<.5?'banana':'grape',-.57,167+base,-1);
+   run.next=base+204;
+  } else if (at===204) {
+   gorge(run,base);
+   put(run,run.random()<.5 ? 'crate' : 'log',dir*.57,base+242);
+   var lane=-dir*.52;
+   run.rapids.push({x:lane,at:base+249});
+   put(run,'apple',lane,base+255,-dir,true);
+   put(run,shuffle()<.5?'log':'rock',dir*.48,base+278);
+   put(run,fruits[Math.floor(shuffle()*fruits.length)],-dir*.57,base+274,-dir);
+   run.next=base+303;
+  } else if (at===303) {
+   maple(run,base);
+   put(run,run.random()<.5 ? 'log' : 'crate',-.58,base+343);
+   put(run,shuffle()<.5?'coconut':'grape',.54,base+365,1);
+   run.next=base+384;
+  } else if (at===384) {
+   run.rapids.push({x:dir*.53,at:base+396});
+   put(run,'orange',dir*.53,base+402,dir,true);
+   for (var k=0;k<5;k++) {
+    var d=420+14*k, x=V.firefly(d);
+    loose(run,k%2?'apple-green':'pear-yellow',x,base+d,'glow');
+    put(run,k%2?'log':shuffle()<.5?'rock':'crate',x<0 ? .53 : -.53,base+d);
+   }
+   run.next=base+510;
+  } else {
+   var fruit=fruits[Math.floor(run.random()*fruits.length)];
+   put(run,fruit,dir*.56,base+514,dir);
+   put(run,'ice',-dir*.42,base+522);
+   put(run,'ice',dir*(.36+.21*shuffle()),base+542);
+   loose(run,'apple',-.48*dir,base+542);
+   run.rapids.push({x:-dir*.52,at:base+563,ice:true});
+   put(run,'ice',0,base+568);
+   put(run,'pear',-dir*.52,base+569,-dir,true);
+   put(run,'ice',-dir*.42,base+596);
+   put(run,'strawberry',dir*.57,base+600,dir);
+   run.next=base+V.lap;
+  }
+  run.things.sort(byDistance);
+ }
+
+ function byDistance(a,b) { return a.at-b.at; }
+
+ function harvestTrail(run) {
+  var sign=run.x>0 ? 1 : -1;
+  var start=run.x;
+  for (var n=0;n<10;n++) {
+   var at=run.distance+6+n*6;
+   var local=at%V.lap;
+   if (run.lessons.some(function (q) { return at>q.at-23 && at<q.at+11; })) continue;
+   var x=start*.64+sign*.24*Math.cos(n*.67);
+   if (local>110 && local<199) x=(run.fork||sign)*(.56+.09*Math.sin(n));
+   if (local>410 && local<483) x=V.firefly(local);
+   if (local>309 && local<361) x=.47+.14*Math.cos(n*.67);
+   if (run.rapids.some(function (r) { return at>r.at-5 && at<r.at+10 && Math.abs(r.x-x)<.38; })) continue;
+   var taken=run.things.some(function (t) {
+    if (Math.abs(t.at-at)>3.5) return false;
+    return Math.abs(t.x-x)<(t.bank || t.loose ? .24 : .52);
+   });
+   if (taken) continue;
+   var bonus=loose(run,['apple','orange','pear-yellow'][n%3],x,at,'rainbow');
+   bonus.bonus=true;
+   bonus.expires=run.time+5;
+  }
+  run.things.sort(byDistance);
+ }
+
+ function falling(run,thing) {
+  return thing.fellAt!==undefined ? smooth(0,.53,run.time-thing.fellAt) : 0;
  }
 
  function lessonKinds(progress) {
@@ -107,6 +236,7 @@
   var answer=put(run,question.model,side*.54,at,side);
   var distractor=put(run,other,-side*.54,at,-side);
   answer.lesson=distractor.lesson=lesson;
+  answer.falling=distractor.falling=false;
   answer.market=distractor.market=true;
   run.lessons.push(lesson);
  }
@@ -139,7 +269,9 @@
     course.basket[thing.type]=(course.basket[thing.type] || 0)+1;
     course.gifts.push(thing.model);
    }
-   run.events.push({type:'fruit',thing:thing,x:thing.x});
+   var surf=V.reward(run,thing);
+   if (surf) harvestTrail(run);
+   run.events.push({type:'fruit',thing:thing,x:thing.x,chain:run.chain});
    if (thing.lesson && thing.lesson.shownAt===null) {
     var lesson=thing.lesson;
     lesson.correct=thing.type===lesson.answer;
@@ -193,10 +325,15 @@
  }
 
  function flight(run,rapid,before,dt) {
+  if (!run.airborne && run.course && before%V.lap<229 && run.distance%V.lap>=229) {
+   run.airborne={time:0,speed:.42,lip:V.descent(before)};
+   run.events.push({type:'jump'});
+  }
   if (run.airborne) {
    var jump = run.airborne;
    jump.time += dt;
-   run.lift = jumpRamp.height+jump.speed*jump.time-4.8*jump.time*jump.time;
+   var height=jump.lip===undefined ? jumpRamp.height : V.descent(run.distance)-jump.lip;
+   run.lift=height+jump.speed*jump.time-4.8*jump.time*jump.time;
    run.pitch = clamp((jump.speed-9.6*jump.time)*.115,-.29,.26);
    if (run.lift<=0) {
     run.lift = run.pitch = 0;
@@ -234,35 +371,16 @@
   run.unharmed += dt;
   var aim = clamp(steering, -1, 1);
   var course = run.course && !run.course.departed ? run.course : null;
-  var current = 0;
-  var speedFactor = 1;
-  if (course) {
-   if (!course.lane && run.distance>=orchard.flowStart+5 &&
-     (Math.abs(run.x)>=.29 || run.distance>=orchard.settle)) {
-    course.lane = run.x>.05 ? 1 : -1;
-    run.events.push({type:'route',lane:course.lane});
-   }
-   if (course.lane) {
-    var split = smooth(orchard.flowStart+8,orchard.settle+3,run.distance) *
-     (1-smooth(orchard.join-14,orchard.join+8,run.distance));
-    var side = Math.abs(run.x)>.24 ? Math.sign(run.x) : course.lane;
-    var driftTarget = Math.abs(run.x)>.37 ? .58 : .34;
-    current = clamp((side*driftTarget-run.x)*1.13,-.27,.27)*split;
-    speedFactor = 1+split*(-.18+.34*smooth(-.51,.51,run.x));
-   }
-   var mooringFlow = smooth(orchard.dockStart,orchard.dockStart+12,run.distance);
-   current += clamp((.68-run.x)*1.07,-.22,.28)*mooringFlow*(1-Math.abs(aim));
-  }
-  var desired = run.stun > 0 ? aim * .17 + run.hitSide * .27 : aim * 1.04+current;
-  run.velocity += (desired - run.velocity) * Math.min(1, dt * 7.8);
-  run.x = clamp(run.x + run.velocity * dt, -.87, .87);
-
+  var speedFactor=V.steer(run,aim,dt);
   while (run.rapids.length && run.distance>run.rapids[0].at+23) run.rapids.shift();
   var rapid = run.rapids[0];
   var surge = rapid ? smooth(rapid.at-jumpRamp.lead,rapid.at-19,run.distance) *
    (1-smooth(rapid.at+4,rapid.at+14,run.distance))*(1-smooth(.11,.28,Math.abs(run.x-rapid.x))) : 0;
-  run.boost += (surge-run.boost)*Math.min(1,dt*4);
-  if (rapid && !rapid.announced && run.boost>.31) {
+  var extra=Math.max(.63*run.flow,.65*smooth(0,.55,run.kick),smooth(0,.7,run.surf));
+  // Give speech and choice targets their full approach window.
+  if (run.lessons.some(function (q) { return q.at-run.distance<33 && q.at-run.distance>-5; })) extra=0;
+  run.boost+=(Math.max(extra,surge)-run.boost)*Math.min(1,dt*4);
+  if (rapid && !rapid.announced && surge>.31) {
    rapid.announced = true;
    run.events.push({type:'rapids'});
   }
@@ -270,7 +388,7 @@
   var endless = 7.8+Math.min(7.8,run.distance*.017);
   var blend = run.course ? smooth(orchard.finish,orchard.finish+42,run.distance) : 1;
   var cruising = (cruise+(endless-cruise)*blend)*speedFactor*(1+run.boost*.54);
-  var nextSpeed = cruising * (run.stun > 0 ? .56 : 1);
+  var nextSpeed = Math.min(21,cruising) * (run.stun > 0 ? .56 : 1);
   run.speed += (nextSpeed - run.speed) * Math.min(1, dt * 4);
   var before = run.distance;
   run.distance += run.speed * dt;
@@ -284,25 +402,40 @@
    }
   });
 
-  while (!course && run.next < run.distance + reach + 7) addWave(run);
+  while (run.next<run.distance+reach+7) {
+   if (run.course) nextReach(run);
+   else addWave(run);
+  }
+  if (run.chain && run.time-run.lastCatch>6.5) run.chain=0;
+  if (run.distance%V.lap<100) run.secret=false;
 
   run.things.forEach(function (thing) {
    if (thing.spent || run.ended) return;
    var x = lateral(run, thing);
    var gap = Math.abs(run.x - x);
-   if (thing.bank) {
-    if (thing.at>=before-1.85 && thing.at<=run.distance+1.6 && gap<picking.reach &&
+   if (thing.bonus && !run.surf) { thing.spent=true; return; }
+   if (thing.bank || thing.loose) {
+    if (thing.falling && thing.fellAt===undefined && thing.at-run.distance<run.speed*.74) thing.fellAt=run.time;
+    if (thing.expires && thing.expires<=run.time) { thing.spent=true; return; }
+    if (thing.loose==='secret' && run.x<.62) return;
+    if (thing.at>=before-1.85 && thing.at<=run.distance+1.6 && gap<(thing.bonus ? .34 : picking.reach) &&
       (!thing.air || run.lift>.38) && (!thing.lesson || !thing.lesson.picked)) {
      thing.spent = true;
      thing.pickedAt=run.time;
+     thing.epoch=run.comboEpoch;
+     if (thing.loose==='secret' && !run.secret) {
+      run.secret=true;
+      V.kick(run,1.48,'secret');
+     }
      if (thing.lesson) thing.lesson.picked=true;
      run.harvests.push(thing);
      run.events.push({type:'pluck',thing:thing,x:x});
     }
     return;
    }
-   if (thing.at > run.distance+1.6 || thing.at < before-1.1) return;
    var hazard = obstacles[thing.type];
+   V.skim(run,thing,gap,hazard.radius);
+   if (thing.at > run.distance+1.6 || thing.at < before-1.1) return;
    if (run.immunity > 0 || gap >= hazard.radius || run.lift>hazard.height) return;
    thing.spent = true;
    var health = Math.max(0, run.health - 1);
@@ -310,6 +443,8 @@
    run.health = health > .015 ? health : 0;
    run.hitSide = run.x <= x ? -1 : 1;
    run.unharmed = 0;
+   V.breakChain(run);
+   run.kick=run.surf=run.slip=0;
    run.stun = .94;
    run.immunity = 1.55;
    run.ended = run.health <= 0;
@@ -337,5 +472,5 @@
  }
 
  return {create:create,createOrchard:createOrchard,orchard:orchard,jumpRamp:jumpRamp,
-  picking:picking,harvestPose:harvestPose,lessonAt:lessonAt,step:step,lateral:lateral,reach:reach,maxHealth:maxHealth};
+  falling:falling,picking:picking,harvestPose:harvestPose,lessonAt:lessonAt,step:step,lateral:lateral,reach:reach,maxHealth:maxHealth};
 }));

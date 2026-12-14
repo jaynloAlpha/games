@@ -7,7 +7,7 @@
   var river=root.FruitDriftRiver;
   var catalog=root.FruitDriftCatalog;
   var courseLayout = river.orchard;
-  var center = root.FruitDriftWater.center;
+  var center = root.FruitDriftWater.center, descent=root.FruitDriftVoyage.descent;
   var dock = kit.object('OrchardDock');
   scene.add(dock);
   var ramps = Array.from({length:3},function () {
@@ -15,6 +15,9 @@
    scene.add(ramp);
    return ramp;
   });
+  var cedar=ramps[0].material;
+  var ice=new T.MeshStandardMaterial({color:0x50b7db,map:cedar.map,roughness:.44});
+  root.FruitDriftIllustration.shade(ice,.91,.78,.14,'reef');
   var enamel = new T.CircleGeometry(.244,22);
   var markers = [-1,1].map(function (side) {
    var post = kit.object('RouteFloat');
@@ -77,7 +80,7 @@
    var resolved=lesson.shownAt!==null;
    var age=resolved?run.time-lesson.shownAt:0;
    var wave=lesson.correct && !view.reduced && age<1.4 ? Math.sin(age*12)*Math.sin(Math.PI*age/1.4) : 0;
-   teacher.position.set(7.46+center(bankAt)-channel,.04,run.distance-bankAt);
+   teacher.position.set(7.46+center(bankAt)-channel,.04+descent(run.distance)-descent(bankAt),run.distance-bankAt);
    raccoon.position.set(.07,.74+Math.abs(wave)*.12,.10);
    raccoon.rotation.set(.04,Math.atan2(camera.position.x-teacher.position.x,
     camera.position.z-teacher.position.z),wave*.14,'YXZ');
@@ -101,7 +104,8 @@
     if (visibleRamps>=ramps.length || z<-53 || z>13) return;
     var ramp=ramps[visibleRamps++];
     ramp.visible = true;
-    ramp.position.set(rapid.x*5.3+center(rapid.at)-channel,0,z);
+    ramp.material=rapid.ice ? ice : cedar;
+    ramp.position.set(rapid.x*5.3+center(rapid.at)-channel,descent(run.distance)-descent(rapid.at),z);
     ramp.rotation.y = -Math.atan2(center(rapid.at+1)-center(rapid.at-1),2);
    });
    for (var i=visibleRamps;i<ramps.length;i++) ramps[i].visible=false;
@@ -109,13 +113,13 @@
    var landingZ = run.distance-courseLayout.finish;
    dock.visible = Boolean(event && landingZ>-57 && landingZ<17);
    dock.position.set(9.22+center(courseLayout.finish)-channel,0,landingZ);
-   var markerZ = run.distance-courseLayout.marker;
+   var markerZ = run.distance%root.FruitDriftVoyage.lap-courseLayout.marker;
    markers.forEach(function (marker,index) {
     var side = index ? 1 : -1;
-    marker.visible = Boolean(event && !event.departed && markerZ>-44 && markerZ<10);
+    marker.visible = Boolean(event && markerZ>-44 && markerZ<10);
     var clock = view.waterTime===undefined ? view.time : view.waterTime;
     var bob = view.reduced ? 0 : Math.sin(clock*2.9+index)*.041;
-    marker.position.set(side*5.24+center(courseLayout.marker)-channel,bob,markerZ);
+    marker.position.set(side*5.24+center(run.distance-markerZ)-channel,bob,markerZ);
     marker.rotation.z = bob*.62;
    });
    var landed = Boolean(event && event.delivered && dock.visible);

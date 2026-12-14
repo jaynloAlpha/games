@@ -132,7 +132,8 @@
   sample.stop(t + duration);
  }
 
- function play(event,fruit) {
+ var scale=[392,494,587,659,784,880,988,1175];
+ function play(event,fruit,chain) {
   if (!enabled || !ctx || ctx.state !== 'running') return;
   if (event==='pluck') {
    chime(696,190,.24,.105,.105,'triangle');
@@ -140,7 +141,19 @@
   } else if (event === 'fruit') {
    var notes=basketNotes[fruit] || basketNotes.apple;
    chime(notes[0],notes[1],.28,.16,0,'triangle');
-   chime(notes[2],notes[2]*.97,.085,.25,.055);
+   var bell=chain ? scale[(chain-1)%8] : notes[2];
+   chime(bell,bell*.995,.096,.29,.055);
+   if (chain>=3) chime(bell*2,bell*1.99,.035,.27,.105);
+  } else if (event==='surf' || event==='secret') {
+   [659,784,988,1318].forEach(function(note,i) { chime(note,note,.087,.4,.08+i*.083); });
+   splash(.59,.52);
+  } else if (event==='carve' || event==='skim' || event==='eddy') {
+   splash(.54,.24);
+   chime(260,event==='eddy'?768:540,.071,.24,.02,'triangle');
+  } else if (event==='streak' || event==='current') {
+   splash(.42,.22);
+   chime(394,590,.058,.23);
+   chime(590,784,.054,.22,.105);
   } else if (event==='match') {
    chime(558,555,.092,.20,.10);
    chime(741,742,.10,.24,.19);

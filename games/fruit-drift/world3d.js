@@ -1,9 +1,9 @@
 (function (root) {
  'use strict';
  var T = root.THREE;
- var River = root.FruitDriftRiver;
+ var River = root.FruitDriftRiver, V=root.FruitDriftVoyage;
  if (!T || !River || !root.FruitDriftCraft || !root.FruitDriftWater || !root.FruitDriftWaterEffects ||
-  !root.FruitDriftHero || !root.FruitDriftOrchard3D || !root.FruitDriftHabitat || !root.FruitDriftJourney) return;
+  !root.FruitDriftHero || !root.FruitDriftOrchard3D || !root.FruitDriftHabitat || !root.FruitDriftLandmarks || !root.FruitDriftJourney) return;
  var span = 17;
  var tileCount = 6;
  var laneWidth = 5.30;
@@ -13,7 +13,7 @@
  var bankStart = -span*.5;
  var bankStep = span/bankRows;
  var eyeDepth = 7.62;
- var obstacleFootprints = {rock:[.94,.62,1],log:[1.50,.34,2],crate:[.75,.58,3]};
+ var obstacleFootprints = {ice:[1.04,.72,1],rock:[.94,.62,1],log:[1.50,.34,2],crate:[.75,.58,3]};
 
  function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
  function blend(t) { return t*t*(3 - 2*t); }
@@ -219,6 +219,21 @@
     }
    }
   });
+  // A second tree line closes the gaps behind bridge supports and roofs.
+  if (!dry) {
+   [-1,1].forEach(function (side) {
+    for (var j=0;j<2;j++) {
+     var size=1.24+random()*.48;
+     var distant=kit.mesh(pine ? 'AlpineFir' : 'BankWillow',side*(18+random()*2.3),1.78,
+      -4.6+j*8.2+random(),size,size*1.17,size);
+     distant.geometry=distant.userData.distant;
+     distant.userData={};
+     distant.name='Backdrop';
+     distant.rotation.y=random()*6;
+     add(distant);
+    }
+   });
+  }
   if (!dry && seed===405) {
    plant('BankSlate',10.46,1.03,-.69,2.15,1.75,2.63,-.30);
    plant('BankThicket',11.14,1.92,-1.02,1.31,1.13,1.54,.18);
@@ -237,12 +252,13 @@
   return group;
  }
 
- function shapeBank(group, distance, run) {
+ function shapeBank(group, distance, run, mill) {
   var shift = bend(distance);
   var matrix = new T.Matrix4();
   // Leave actual space on the shore for the landing, the keeper and both trays.
   function occupied(x,z) {
    var at=distance-z, side=x<0 ? -1 : 1;
+   if (root.FruitDriftLandmarks.reserved(x,at,mill)) return true;
    var falls=root.FruitDriftHabitat.falls;
    for (var f=0;f<falls.length;f++) {
     if (falls[f].side===side && Math.abs(at%(journey.span*6)-falls[f].at)<3.92 && Math.abs(x)<11.7) return true;
@@ -271,6 +287,7 @@
      if (occupied(base.elements[12],base.elements[14])) return;
      matrix.copy(base);
      matrix.elements[12] += bend(distance-base.elements[14])-shift;
+     matrix.elements[13] += V.descent(distance)-V.descent(distance-base.elements[14]);
      object.setMatrixAt(object.count++,matrix);
     });
     object.instanceMatrix.needsUpdate = true;
@@ -284,13 +301,24 @@
     color.needsUpdate = true;
     for (var i=0;i<position.count;i++) {
      var at = distance-rest.getZ(i);
-     position.setX(i,rest.getX(i)+bend(at)-shift);
+     // Widen the mill race, keeping the whole paddle arc in open water.
+     // The identical curve moves the foam line in water.js.
+     var cove=rest.getX(i)>0 ? blend(clamp((5.1-Math.abs(at-mill))/3,0,1)) : 0;
+     var bankX=rest.getX(i);
+     if (cove>0) {
+      var across=clamp((14-bankX)/6,0,1);
+      bankX+=across*cove*(2.57+bend(mill)-bend(at));
+     }
+     position.setX(i,bankX+bend(at)-shift);
+     position.setY(i,rest.getY(i)+V.descent(distance)-V.descent(at));
      // Level the bank under the deck. Keep the wet edge unchanged for the foam profile.
      if (run.course && rest.getX(i)>6.8) {
       var bankCut = blend(clamp(3.1-Math.abs(at-River.orchard.finish),0,1));
       var level = .30+Math.max(0,rest.getX(i)-9.25)*.34;
       position.setY(i,rest.getY(i)-bankCut*Math.max(0,rest.getY(i)-level));
      }
+     var shade=root.FruitDriftLandmarks.shade(bankX,at,mill);
+     if (shade>0) color.setXYZ(i,color.getX(i)*(1-shade),color.getY(i)*(1-.92*shade),color.getZ(i)*(1-.66*shade));
      uv.setY(i,-at*.31);
     }
     position.needsUpdate = true;
@@ -368,7 +396,8 @@
   var coarse = root.matchMedia('(pointer: coarse)').matches;
   var fine = !coarse && renderer.capabilities.maxTextureSize>=4096;
   var river = root.FruitDriftWater.create(manager,waterline(banks[1]),atmosphere.panorama,fine,renderer.capabilities.vertexTextures);
-  var orchard,habitat;
+  var orchard,habitat,landmarks,ride;
+  var sceneryReady=root.FruitDriftLandmarks.load(manager);
   var reflection = root.FruitDriftWater.mirror(renderer,river);
   scene.add(river.mesh);
   scene.add(atmosphere.mesh);
@@ -408,8 +437,10 @@
   var viewWidth = 1;
   var viewHeight = 1;
   var tiles = [];
-  var ready = Promise.all([imagesReady,heroReady,library]).then(function (loaded) {
+  var ready = Promise.all([imagesReady,heroReady,library,sceneryReady]).then(function (loaded) {
    kit = loaded[2];
+   landmarks=root.FruitDriftLandmarks.create(scene,loaded[3],river);
+   ride=root.FruitDriftRide.create(scene,kit,loaded[3]);
    habitat=root.FruitDriftHabitat.create(scene,renderer,kit,river,fine);
    orchard = root.FruitDriftOrchard3D.create(scene,kit,pictures);
    for (var i=0;i<tileCount;i++) {
@@ -478,11 +509,11 @@
   }
 
   function poolKey(thing) {
-   return modelFor(thing)+':'+thing.bank+':'+(thing.bank ? thing.x : 0)+':'+Number(thing.air)+':'+Number(thing.market);
+   return (thing.loose ? 'loose:' : thing.lesson ? 'lesson:' : '')+modelFor(thing)+':'+thing.bank+':'+(thing.bank ? thing.x : 0)+':'+Number(thing.air)+':'+Number(thing.market);
   }
 
   function modelFor(thing) {
-   if (thing.bank) return thing.model;
+   if (thing.bank || thing.loose) return thing.model;
    return thing.type==='rock' && Math.floor(thing.at*.47)%2===0 ? 'CurrentRock' : thing.type;
   }
 
@@ -490,6 +521,8 @@
    var key = poolKey(thing);
    var bucket = reusable.get(key);
    if (bucket && bucket.length) return bucket.pop();
+   var special=ride.pickup(thing);
+   if (special) return special;
    if (thing.market) return kit.market(thing.bank,thing.model);
    if (thing.bank) return kit.branch(sideLanes(thing.x),thing.bank,thing.model,thing.air ? .58 : 0);
    return { group:kit.object(modelFor(thing)) };
@@ -510,16 +543,25 @@
     var x = (thing.market ? 0 : sideLanes(River.lateral(run,thing))) + bend(thing.at) - bend(run.distance);
     var floating=!thing.bank && thing.type!=='rock' && !view.reduced;
     var bob = floating ? river.heightAt(x,-depth) : 0;
-    entry.group.position.set(x,bob,-depth);
+    entry.group.position.set(x,bob+V.descent(run.distance)-V.descent(thing.at),-depth);
     if (entry.pick) {
      var age=run.time-thing.pickedAt;
      entry.pick.visible = !thing.spent || age<River.picking.detach;
+     if (thing.loose) {
+      entry.pick.position.y=.26+(view.reduced ? 0 : .065*Math.sin(view.time*4+thing.at));
+      entry.pick.rotation.y=thing.at+.37*view.time;
+      entry.pick.scale.setScalar(.90*(thing.expires ? clamp((thing.expires-run.time)*4,0,1) : 1));
+     }
+     if (entry.site && thing.type==='coconut') {
+      entry.pick.position.y=T.MathUtils.lerp(entry.site[2],.26,River.falling(run,thing));
+     }
      if (entry.tree) {
       detail(entry.tree,depth>29);
-      entry.flex.rotation.z = River.harvestPose(run,thing)/entry.span;
+      entry.flex.rotation.z = thing.falling ? 0 : River.harvestPose(run,thing)/entry.span;
       entry.hinge.rotation.z = view.reduced || thing.spent ? 0 : Math.sin(view.time*2.4+thing.at)*.13;
       entry.pick.scale.y = .90+(age>=0 && age<River.picking.detach ? age*.9 : 0);
       entry.pick.position.y = -entry.stem*entry.pick.scale.y;
+      if (thing.falling) entry.pick.position.y-=1.02*River.falling(run,thing);
      }
     } else {
      var yaw=Math.sin(thing.at+(floating ? view.time*1.58 : 0))*.10;
@@ -548,7 +590,7 @@
     var effect=drops.get(part);
     if (!effect) {
      var fruit=kit.object(thing.model);
-     var leaves=parts.reduced || thing.market ? [] : [kit.object('BranchFoliage'),kit.object('BranchFoliage')];
+     var leaves=parts.reduced || thing.market || thing.loose ? [] : [kit.object('BranchFoliage'),kit.object('BranchFoliage')];
      scene.add(fruit);
      leaves.forEach(function (leaf) { scene.add(leaf); });
      var source=things.get(thing);
@@ -561,7 +603,7 @@
     var ease=p*(2-p);
     var x=(thing.market ? 0 : sideLanes(thing.x))+bend(thing.at)-bend(run.distance)+effect.offset.x;
     var z=run.distance-thing.at+effect.offset.z;
-    var startY=effect.offset.y;
+    var startY=effect.offset.y+V.descent(run.distance)-V.descent(thing.at);
     var arc=Math.sin(p*Math.PI);
     effect.fruit.position.set(T.MathUtils.lerp(x,basketPoint.x,ease)+(thing.market ? 0 : arc*thing.bank*.61),
      T.MathUtils.lerp(startY,basketPoint.y+.04,ease)+arc*.88,
@@ -590,7 +632,7 @@
    if (!view.intro) for (var i=0;i<run.things.length && count<4;i++) {
     var thing = run.things[i];
     var gap = thing.at-run.distance;
-    if (thing.bank || gap<-4 || gap>36) continue;
+    if (thing.bank || thing.loose || gap<-4 || gap>36) continue;
     var entry = things.get(thing);
     if (!entry) continue;
     var size = obstacleFootprints[thing.type];
@@ -656,6 +698,7 @@
    }
    var climate=journey.update(run,view,river.uniforms,fog,sun);
    var current=bend(run.distance);
+   var mill=landmarks(run,view);
    var absoluteTile = Math.floor(run.distance/span);
    for (var i=0;i<tileCount;i++) {
     var index = absoluteTile + i - 1;
@@ -667,8 +710,10 @@
      if (tile.terrain) tile.terrain.visible=false;
      terrain.visible=true;
     }
-    if (tile.index !== index || tile.run !== run || (tile.pending && run.next>distance+span*.5+3)) {
-     shapeBank(terrain,distance,run);
+    var berth=Math.abs(mill-distance)<span*.5+5.2 ? mill : -200;
+    if (tile.index !== index || tile.run !== run || tile.berth!==berth || (tile.pending && run.next>distance+span*.5+3)) {
+     shapeBank(terrain,distance,run,berth);
+     tile.berth=berth;
      tile.index = index;
      tile.run = run;
      tile.pending = run.next<=distance+span*.5+3;
@@ -678,7 +723,7 @@
     tile.draw = offset < eyeDepth+span*.54+3.2;
     tile.group.visible = tile.draw;
     terrainDetail(terrain,tile.far);
-    tile.group.position.set(bend(distance)-current,0,offset);
+    tile.group.position.set(bend(distance)-current,V.descent(run.distance)-V.descent(distance),offset);
    }
    var portrait=view.intro;
    var x = portrait ? .85 : sideLanes(run.x);
@@ -691,8 +736,10 @@
    var roll = (river.heightAt(x+.6,0)-river.heightAt(x-.6,0))*.55*afloat;
    var knock = run.stun && !view.reduced ? Math.sin(run.stun*20)*run.stun : 0;
    craft.group.position.set(x,heave+run.lift,0);
-   craft.group.rotation.set((bow-stern)*.4*afloat+run.pitch,-run.velocity*.27+knock*.31,
-    roll-run.velocity*.13+knock*.24);
+   var bank=view.reduced || portrait ? 0 : run.drift;
+   var heading=portrait ? 0 : Math.atan(V.slope(run.distance));
+   craft.group.rotation.set((bow-stern)*.4*afloat+run.pitch,-heading-run.velocity*.26+knock*.31+bank*.17,
+    roll-run.velocity*.13+knock*.24-bank*.12,'YXZ');
    if (portrait) craft.group.rotation.y=-2.89;
    var gaze=0;
    if (!view.reduced && !view.intro && !run.stun) {
@@ -738,13 +785,18 @@
     var phase = view.time*6+index*Math.PI*2/3;
     star.position.set(x+Math.sin(phase)*.45,2.08+Math.cos(phase)*.11,Math.cos(phase)*.35);
    });
+   var colorWake=run.surf>0 ? 1 : run.chain>=5 ? .52 : 0;
+   uniforms.ride.value.set(view.reduced ? 0 : colorWake,V.slope(run.distance)+run.velocity*.32,0,0);
    uniforms.boatX.value = x;
    uniforms.channel.value = current;
    uniforms.pace.value = view.playing ? (.52+run.speed*.029+run.boost*.24)*(1-clamp(run.lift*9,0,1)) : 0;
    uniforms.canyon.value = climate.z;
    uniforms.flowStrength.value = view.reduced ? .63 : 1;
    uniforms.orchardRoute.value.set(River.orchard.flowStart,River.orchard.join,
-    run.course && !run.course.departed ? 1 : 0);
+    run.course ? 1 : 0);
+   var lap=Math.floor(run.distance/V.lap)*V.lap;
+   uniforms.orchardRoute.value.x+=lap;
+   uniforms.orchardRoute.value.y+=lap;
    var nextRapid=0;
    uniforms.rapids.value.forEach(function (point) {
     while (nextRapid<run.rapids.length && run.rapids[nextRapid].at<run.distance-4) nextRapid++;
@@ -755,12 +807,14 @@
    showThings(run,view);
    waterContacts(run,view,current);
    showDrops(run,view);
+   ride.update(run,view,basketPoint);
    effects.update(run,view,bend,craft);
    var cameraX = x*.38;
-   var turn = bend(run.distance+15)-current;
+   var turn = bend(run.distance+14)-current;
+   var follow=V.slope(run.distance)*eyeDepth;
    var jump=view.reduced ? 0 : run.lift;
    var landing=view.reduced ? 0 : Math.sin((.64-view.land)*16)*view.land;
-   var fov = 49+(view.reduced ? 0 : run.boost*3.4+jump*1.5);
+   var fov = 49+(view.reduced ? 0 : run.boost*5.1+jump*1.5);
    if (portrait) fov=Math.max(41,2*Math.atan(.54/camera.aspect)*180/Math.PI);
    if (Math.abs(camera.fov-fov)>.04) {
     camera.fov=fov;
@@ -770,13 +824,14 @@
    var dock = run.distance-River.orchard.finish;
    var delivery = !run.course || view.reduced ? 0 :
     blend(clamp((dock+22)/20,0,1))*blend(clamp((27-dock)/21,0,1));
-   camera.position.set(cameraX-turn*.23+delivery*.63,5.25+delivery*1.37+jump*.60-.26*landing,eyeDepth+delivery*2.15+jump*.18);
-   look.set(cameraX*.65+turn*.72+delivery*1.66, .53-2.83*delivery+jump*.82,-8.36+4.36*delivery);
+   camera.position.set(cameraX-follow*.79+delivery*.63,5.25+delivery*1.37+jump*.60-.26*landing,eyeDepth+delivery*2.15+jump*.18);
+   look.set(cameraX*.65+turn*.67+delivery*1.66, .53-2.83*delivery+jump*.82,-8.36+4.36*delivery);
    if (portrait) {
     camera.position.set(-.14,2.85,5.2);
     look.set(-.14,.93,0);
    }
    camera.lookAt(look);
+   if (!portrait) camera.rotateZ(-bank*.043);
    atmosphere.mesh.position.copy(camera.position);
    orchard.update(run,view,current,camera,basketPoint);
    habitat(run,view,camera,climate,frameIndex);
