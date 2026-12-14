@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="description" content="欧漫清线绘本风格的 3D 冬日雪原寻踪游戏：顺着六种真实动物脚印走进松林，领迷路的小动物循着炊烟回暖木屋。">
+  <title>踏雪寻踪：暖屋守林人</title>
+  <link rel="stylesheet" href="game.css?v=1">
+</head>
+<body>
+  <main id="app" class="app" aria-label="踏雪寻踪：暖屋守林人">
+    <canvas id="snow-canvas" class="snow-canvas" aria-label="三维雪原游戏画布：拖动或点击雪地引导守林人行走"></canvas>
+
+    <!-- Top Gameplay HUD -->
+    <header id="hud" class="hud" hidden>
+      <div class="hud-side hud-left">
+        <button id="btn-levels" class="ink-btn pill-btn" type="button" aria-label="选择关卡">
+          <span id="hud-level-label">第 1 关</span>
+        </button>
+        <button id="btn-guide" class="ink-btn pill-btn" type="button" aria-label="打开冬日足迹图鉴">
+          <span aria-hidden="true">🐾</span>
+          <span class="hide-xs">足迹手册</span>
+          <b id="hud-guide-count" class="count-tag">1/6</b>
+        </button>
+      </div>
+
+      <div id="mission-ticket" class="mission-ticket" role="status" aria-live="polite"></div>
+
+      <div class="hud-side hud-right">
+        <button id="btn-zoom" class="ink-btn icon-pill" type="button" aria-pressed="false" aria-label="切换远景眺望炊烟">
+          <span id="zoom-label">远景看烟</span>
+        </button>
+        <button id="btn-mute" class="ink-btn round-btn" type="button" aria-label="声音开关">🔊</button>
+        <button id="btn-pause" class="ink-btn round-btn" type="button" aria-label="暂停菜单">Ⅱ</button>
+      </div>
+    </header>
+
+    <!-- Gentle Story & Clue Hint Banner -->
+    <p id="hint-banner" class="hint-banner" hidden aria-live="polite"></p>
+
+    <!-- Start Screen Overlay over Live 3D Cabin Scene -->
+    <section id="start-screen" class="overlay start-overlay">
+      <div class="paper-card start-card">
+        <p class="chapter-kicker">3D 清线绘本 · 冬日自然寻踪</p>
+        <h1>踏雪寻踪<br><span>暖屋守林人</span></h1>
+        <p id="start-subtitle" class="start-desc">顺着白雪上的小脚印走进松林，领迷路的小动物循着炊烟回暖木屋。</p>
+        <div class="start-actions">
+          <button id="btn-start" class="ink-btn primary-btn" type="button" disabled>
+            <span id="btn-start-text">正在铺雪…</span>
+          </button>
+          <div class="start-sub-actions">
+            <button id="btn-open-levels" class="ink-btn secondary-btn" type="button">选关 (18)</button>
+            <button id="btn-yard" class="ink-btn secondary-btn" type="button">暖屋雪院</button>
+            <button id="btn-start-guide" class="ink-btn secondary-btn" type="button">3D 足迹图鉴</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pause Modal -->
+    <section id="pause-modal" class="overlay modal-backdrop" hidden>
+      <div class="paper-card modal-card narrow-card" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <h2 id="pause-title">围炉歇一歇</h2>
+        <p id="pause-level-info" class="modal-sub"></p>
+        <div class="stack-actions">
+          <button id="btn-resume" class="ink-btn primary-btn" type="button">继续踏雪</button>
+          <button id="btn-restart" class="ink-btn secondary-btn" type="button">重新开始本关</button>
+          <button id="btn-pause-levels" class="ink-btn secondary-btn" type="button">选择其他关卡</button>
+          <button id="btn-pause-yard" class="ink-btn secondary-btn" type="button">去暖屋雪院散步</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Level Complete Modal -->
+    <section id="win-modal" class="overlay modal-backdrop" hidden>
+      <div class="paper-card modal-card win-card" role="dialog" aria-modal="true" aria-labelledby="win-title">
+        <p class="chapter-kicker">木屋暖灯亮起 · 炊烟袅袅</p>
+        <h2 id="win-title">平安回到暖木屋！</h2>
+        <p id="win-desc" class="modal-sub"></p>
+        <div id="win-rescued-strip" class="rescued-strip"></div>
+        <div class="win-actions">
+          <button id="btn-next-level" class="ink-btn primary-btn" type="button">下一关 ›</button>
+          <button id="btn-win-guide" class="ink-btn secondary-btn" type="button">查看 3D 足迹图鉴</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 18-Level & Free Yard Selector Modal -->
+    <section id="levels-modal" class="overlay modal-backdrop" hidden>
+      <div class="paper-card modal-card levels-card" role="dialog" aria-modal="true" aria-labelledby="levels-title">
+        <div class="modal-head">
+          <h2 id="levels-title">冬日雪谷选关</h2>
+          <button id="btn-close-levels" class="ink-btn round-btn" type="button" aria-label="关闭选关">✕</button>
+        </div>
+        <div id="levels-container" class="levels-scroll"></div>
+        <div class="levels-footer">
+          <button id="btn-levels-yard" class="ink-btn secondary-btn full-btn" type="button">
+            🏡 进入「暖屋雪院」自由漫步模式（与所有小动物玩耍、添柴吐烟圈）
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 360° 3D Rotatable Winter Track Field Guide Modal -->
+    <section id="guide-modal" class="overlay modal-backdrop" hidden>
+      <div class="paper-card modal-card guide-card" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+        <div class="modal-head">
+          <div>
+            <p class="chapter-kicker">360° 立体模型与雪地拓印</p>
+            <h2 id="guide-title">冬日雪原足迹图鉴</h2>
+          </div>
+          <button id="btn-close-guide" class="ink-btn round-btn" type="button" aria-label="关闭图鉴">✕</button>
+        </div>
+
+        <div id="guide-tabs" class="guide-tabs" role="tablist" aria-label="六种冬日动物"></div>
+
+        <div class="guide-body">
+          <div class="guide-stage-wrap">
+            <canvas id="guide-canvas" class="guide-canvas" aria-label="手指左右拖动可 360 度旋转观察 3D 小动物与立体脚印"></canvas>
+            <span class="rotate-tip">↔ 手指拖动 360° 旋转观察模型与脚印</span>
+          </div>
+
+          <div class="guide-info">
+            <div class="guide-name-row">
+              <div>
+                <p id="guide-pinyin" class="guide-pinyin"></p>
+                <h3 id="guide-animal-name" class="guide-animal-name"></h3>
+                <p id="guide-en" class="guide-en"></p>
+              </div>
+              <button id="btn-guide-speak" class="ink-btn pill-btn speak-btn" type="button">
+                🔊 听介绍
+              </button>
+            </div>
+
+            <div class="track-specimen">
+              <div id="guide-track-svg" class="track-svg-box"></div>
+              <div class="track-specimen-copy">
+                <b id="guide-track-title"></b>
+                <p id="guide-gait-tip"></p>
+              </div>
+            </div>
+
+            <p id="guide-fact" class="guide-fact"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="vendor/three-0.149.0.min.js" defer></script>
+  <script src="vendor/gltf-loader-r149.js" defer></script>
+  <script src="catalog.js?v=1" defer></script>
+  <script src="sound.js?v=1" defer></script>
+  <script src="ligne-claire.js?v=1" defer></script>
+  <script src="levels.js?v=1" defer></script>
+  <script src="world3d.js?v=1" defer></script>
+  <script src="game.js?v=1" defer></script>
+</body>
+</html>
