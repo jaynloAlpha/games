@@ -163,9 +163,43 @@
       return celCache.get(key);
     }
 
+    if (name.indexOf("TrackInk") !== -1) {
+      var trackInkMat = new T.MeshBasicMaterial({
+        color: 0x1e2631,
+      });
+      trackInkMat.userData.isInk = true;
+      trackInkMat.userData.isTrack = true;
+      trackInkMat.onBeforeCompile = function (shader) {
+        shader.uniforms.uDusk = sharedUniforms.uDusk;
+        shader.vertexShader =
+          "attribute float aSnowCover;\nvarying float vSnowCover;\n" +
+          shader.vertexShader.replace(
+            "#include <begin_vertex>",
+            "#include <begin_vertex>\nvSnowCover = aSnowCover;"
+          );
+        shader.fragmentShader =
+          "uniform float uDusk;\nvarying float vSnowCover;\n" +
+          shader.fragmentShader.replace(
+            "#include <output_fragment>",
+            [
+              "vec3 dustDay = vec3(0.56, 0.65, 0.77);",
+              "vec3 dustDusk = vec3(0.40, 0.44, 0.60);",
+              "vec3 dustCol = mix(dustDay, dustDusk, uDusk);",
+              "outgoingLight = mix(outgoingLight, dustCol, clamp(vSnowCover, 0.0, 0.94));",
+              "#include <output_fragment>",
+            ].join("\n")
+          );
+      };
+      trackInkMat.customProgramCacheKey = function () {
+        return "snow-track-ink-v2";
+      };
+      celCache.set(key, trackInkMat);
+      return trackInkMat;
+    }
+
     if (name.indexOf("Ink") !== -1) {
       var inkMat = new T.MeshBasicMaterial({
-        color: name.indexOf("TrackInk") !== -1 ? 0x1e2631 : 0x12161d,
+        color: 0x12161d,
       });
       inkMat.userData.isInk = true;
       celCache.set(key, inkMat);
@@ -177,6 +211,31 @@
         color: 0x7a94b0,
       });
       rimMat.userData.isInk = true;
+      rimMat.userData.isTrack = true;
+      rimMat.onBeforeCompile = function (shader) {
+        shader.uniforms.uDusk = sharedUniforms.uDusk;
+        shader.vertexShader =
+          "attribute float aSnowCover;\nvarying float vSnowCover;\n" +
+          shader.vertexShader.replace(
+            "#include <begin_vertex>",
+            "#include <begin_vertex>\nvSnowCover = aSnowCover;"
+          );
+        shader.fragmentShader =
+          "uniform float uDusk;\nvarying float vSnowCover;\n" +
+          shader.fragmentShader.replace(
+            "#include <output_fragment>",
+            [
+              "vec3 rimDustDay = vec3(0.84, 0.87, 0.91);",
+              "vec3 rimDustDusk = vec3(0.68, 0.68, 0.80);",
+              "vec3 rimDustCol = mix(rimDustDay, rimDustDusk, uDusk);",
+              "outgoingLight = mix(rimDustCol, outgoingLight, 1.0 - clamp(vSnowCover, 0.0, 0.96));",
+              "#include <output_fragment>",
+            ].join("\n")
+          );
+      };
+      rimMat.customProgramCacheKey = function () {
+        return "snow-track-rim-v2";
+      };
       celCache.set(key, rimMat);
       return rimMat;
     }

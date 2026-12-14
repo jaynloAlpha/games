@@ -7,7 +7,7 @@
   var Sound = root.SnowTracksSound;
   if (!T || !LC || !Catalog) return;
 
-  var MAX_PRINTS_PER_TYPE = 220;
+  var MAX_PRINTS_PER_TYPE = 360;
   var SNOW_FLAKES = 220;
 
   function clamp(v, lo, hi) {
@@ -171,7 +171,7 @@
   }
 
   // Multi-primitive InstancedMesh batcher (for SnowPines & 3D Footprint Stamps)
-  function createMultiPrimitiveInstancer(templateRoot, capacity, outlineWidth, isShadowCaster) {
+  function createMultiPrimitiveInstancer(templateRoot, capacity, outlineWidth, isShadowCaster, enableSnowCover) {
     var container = new T.Group();
     var batches = [];
     templateRoot.updateMatrixWorld(true);
@@ -187,7 +187,14 @@
         ? mats.every(function (m) { return m.userData && m.userData.isInk; })
         : mats.userData && mats.userData.isInk;
 
-      var geom = outlineWidth > 0 && !allInk ? LC.computeSmoothNormals(node.geometry) : node.geometry;
+      var baseGeom = enableSnowCover ? node.geometry.clone() : node.geometry;
+      var geom = outlineWidth > 0 && !allInk ? LC.computeSmoothNormals(baseGeom) : baseGeom;
+      var coverAttr = null;
+      if (enableSnowCover) {
+        coverAttr = new T.InstancedBufferAttribute(new Float32Array(capacity), 1);
+        geom.setAttribute("aSnowCover", coverAttr);
+      }
+
       var inst = new T.InstancedMesh(geom, mats, capacity);
       inst.castShadow = !!isShadowCaster && !allInk;
       inst.receiveShadow = !!isShadowCaster && !allInk;
@@ -205,18 +212,20 @@
         container.add(hull);
       }
 
-      batches.push({ mesh: inst, hull: hull, rel: relMat });
+      batches.push({ mesh: inst, hull: hull, rel: relMat, coverAttr: coverAttr });
     });
 
     var scratch = new T.Matrix4();
     return {
       group: container,
       capacity: capacity,
-      setAt: function (idx, worldMat) {
+      setAt: function (idx, worldMat, snowCover) {
+        var cv = snowCover || 0;
         for (var i = 0; i < batches.length; i++) {
           scratch.multiplyMatrices(worldMat, batches[i].rel);
           batches[i].mesh.setMatrixAt(idx, scratch);
           if (batches[i].hull) batches[i].hull.setMatrixAt(idx, scratch);
+          if (batches[i].coverAttr) batches[i].coverAttr.array[idx] = cv;
         }
       },
       commit: function (count) {
@@ -227,6 +236,9 @@
           if (batches[i].hull) {
             batches[i].hull.count = c;
             batches[i].hull.instanceMatrix.needsUpdate = true;
+          }
+          if (batches[i].coverAttr) {
+            batches[i].coverAttr.needsUpdate = true;
           }
         }
       },
@@ -242,7 +254,7 @@
       });
     }
     return Promise.all([
-      loadOne("art/snow-world.glb?v=1"),
+      loadOne("art/snow-world.glb?v=2"),
       loadOne("art/characters.glb?v=1"),
     ]).then(function (res) {
       var worldScene = res[0].scene;
@@ -322,13 +334,13 @@
     var levelGroup = new T.Group();
     scene.add(levelGroup);
 
-    // 7 Ring-buffered 3D Footprint Instancers (zero runtime allocation!)
+    // 7 Ring-buffered 3D Footprint Instancers (zero runtime allocation, per-instance snow cover!)
     var trackTypes = ["TrackBoot", "TrackFawn", "TrackFox", "TrackHare", "TrackSquirrel", "TrackBoar", "TrackBird"];
     var trackPools = {};
     var dummy = new T.Object3D();
 
     trackTypes.forEach(function (tName) {
-      var instancer = createMultiPrimitiveInstancer(assets.world[tName], MAX_PRINTS_PER_TYPE, 0, false);
+      var instancer = createMultiPrimitiveInstancer(assets.world[tName], MAX_PRINTS_PER_TYPE, 0, false, true);
       scene.add(instancer.group);
       trackPools[tName] = {
         instancer: instancer,
@@ -347,7 +359,7 @@
       });
     }
 
-    function addFootprint(tName, x, z, yaw, scale, permanent) {
+    function addFootprint(tName, x, z, yaw, scale, permanent, snowCover) {
       var pool = trackPools[tName];
       if (!pool) return;
       var entry = {
@@ -358,6 +370,7 @@
         scale: scale || 1.0,
         life: 1.0,
         permanent: !!permanent,
+        baseCover: snowCover || 0.0,
       };
       if (pool.entries.length < MAX_PRINTS_PER_TYPE) {
         pool.entries.push(entry);
@@ -391,7 +404,7 @@
               }
             }
             if (rate > 0) {
-              var minLife = e.permanent ? 0.42 : 0.0;
+              var minLife = e.permanent ? 0.46 : 0.0;
               var next = Math.max(minLife, e.life - dt * rate);
               if (next !== e.life) {
                 e.life = next;
@@ -403,12 +416,14 @@
         if (pool.dirty) {
           for (var j = 0; j < n; j++) {
             var p = pool.entries[j];
-            var sc = p.scale * (p.life < 0.08 ? 0 : 0.35 + 0.65 * p.life);
-            dummy.position.set(p.x, p.y, p.z);
+            var oldShrink = 1.0 - p.baseCover * 0.10;
+            var sc = p.scale * oldShrink * (p.life < 0.08 ? 0 : 0.45 + 0.55 * p.life);
+            var effCover = clamp(p.baseCover + (1.0 - p.life) * 0.86, 0.0, 0.94);
+            dummy.position.set(p.x, p.y - p.baseCover * 0.003, p.z);
             dummy.rotation.set(0, p.yaw, 0);
             dummy.scale.set(sc, 1.0, sc);
             dummy.updateMatrix();
-            pool.instancer.setAt(j, dummy.matrix);
+            pool.instancer.setAt(j, dummy.matrix, effCover);
           }
           pool.instancer.commit(n);
           pool.dirty = false;
@@ -508,9 +523,15 @@
       carriedWoodMesh.position.set(0, 0.85, -0.24);
     }
 
+    var clueOuterRingGeom = new T.RingGeometry(0.56, 0.70, 28);
+    clueOuterRingGeom.rotateX(-Math.PI * 0.5);
+    var clueInnerRingGeom = new T.RingGeometry(0.34, 0.39, 24);
+    clueInnerRingGeom.rotateX(-Math.PI * 0.5);
+
     // Runtime Level State
     var state = {
       level: null,
+      mode: "mission", // "mission" | "yard" | "hide_setup" | "hide_seek"
       time: 0,
       paused: false,
       completed: false,
@@ -539,20 +560,34 @@
       woods: [],
       lanterns: [],
       decoys: [],
+      oldSpots: [],
+      clues: [],
       obstacles: [],
       shakingTrees: [],
+      hider: null,
+      hidePuzzle: null,
+      seekStartTime: 0,
+      decoysChecked: 0,
     };
 
     var pineBatches = {};
 
-    function stampTrailAlongWaypoints(trackName, speciesMeta, waypoints) {
-      var stride = speciesMeta ? speciesMeta.stride : 0.62;
+    function stampTrailAlongWaypoints(trackName, speciesMeta, waypoints, opts) {
+      var o = opts || {};
+      var baseStride = (speciesMeta ? speciesMeta.stride : 0.62) * (o.strideMult || 1.0);
       var lateral = speciesMeta ? speciesMeta.lateral : 0.0;
+      var snowCover = o.snowCover || 0.0;
+      var stopMargin = typeof o.stopMargin === "number" ? o.stopMargin : 0.78;
+      var sprintFromSeg = typeof o.sprintFromSeg === "number" ? o.sprintFromSeg : -1;
       var stepIdx = 0;
       var carry = 0;
+      var lastPt = waypoints[waypoints.length - 1];
       for (var i = 0; i < waypoints.length - 1; i++) {
         var ax = waypoints[i][0], az = waypoints[i][1];
         var bx = waypoints[i + 1][0], bz = waypoints[i + 1][1];
+        var segSprint = (sprintFromSeg >= 0 && i >= sprintFromSeg) || !!waypoints[i][2] || !!waypoints[i + 1][2];
+        var stride = segSprint ? baseStride * 1.86 : baseStride;
+        var pScale = (o.scale || 1.06) * (segSprint ? 1.10 : 1.0);
         var dx = bx - ax, dz = bz - az;
         var segLen = Math.hypot(dx, dz);
         if (segLen < 0.01) continue;
@@ -562,18 +597,59 @@
         var d = carry;
         while (d <= segLen) {
           var side = stepIdx % 2 === 0 ? -1 : 1;
-          var fx = ax + ux * d + px * side * lateral;
-          var fz = az + uz * d + pz * side * lateral;
-          // Stop stamping 0.75m before hiding prop center
-          var distEnd = Math.hypot(fx - waypoints[waypoints.length - 1][0], fz - waypoints[waypoints.length - 1][1]);
-          if (distEnd > 0.78) {
-            addFootprint(trackName, fx, fz, yaw, 1.06, true);
+          var latSpread = segSprint ? lateral * 1.35 : lateral;
+          var fx = ax + ux * d + px * side * latSpread;
+          var fz = az + uz * d + pz * side * latSpread;
+          var distEnd = Math.hypot(fx - lastPt[0], fz - lastPt[1]);
+          if (distEnd > stopMargin) {
+            addFootprint(trackName, fx, fz, yaw, pScale, true, snowCover);
           }
           stepIdx++;
           d += stride;
         }
-        carry = d - segLen;
+        carry = Math.min(stride * 0.85, Math.max(0, d - segLen));
       }
+    }
+
+    function buildCoverPropForAnimal(coverKind, hx, hy, hz) {
+      var hideProp = null;
+      var animalOffset = { x: 0, y: 0, z: 0, yaw: 0.35 };
+      if (coverKind === "rock") {
+        hideProp = LC.stylizeHierarchy(cloneAsset(assets.world.CragRockA), 0.030);
+        hideProp.position.set(hx - 0.35, hy - 0.05, hz + 0.28);
+        hideProp.rotation.y = 0.5;
+        animalOffset = { x: 0.32, y: 0, z: -0.22, yaw: 0.65 };
+      } else if (coverKind === "log") {
+        hideProp = LC.stylizeHierarchy(cloneAsset(assets.world.FallenLog), 0.030);
+        hideProp.position.set(hx, hy, hz + 0.18);
+        hideProp.rotation.y = 0.35;
+        animalOffset = { x: 0.45, y: 0, z: -0.18, yaw: -1.1 };
+      } else if (coverKind === "mound") {
+        hideProp = LC.stylizeHierarchy(cloneAsset(assets.world.SnowMound), 0.030);
+        hideProp.position.set(hx, hy, hz);
+        animalOffset = { x: 0.0, y: 0.08, z: 0.05, yaw: 0.2 };
+      } else if (coverKind === "pine") {
+        hideProp = LC.stylizeHierarchy(cloneAsset(assets.world.SnowPineTall), 0.032);
+        hideProp.position.set(hx, hy, hz);
+        for (var c = 0; c < 2; c++) {
+          var cone = LC.stylizeHierarchy(cloneAsset(assets.world.PineConeProp), 0.020);
+          cone.position.set(hx - 0.55 + c * 0.9, groundHeight(hx, hz + 0.7), hz + 0.75);
+          cone.scale.setScalar(1.35);
+          levelGroup.add(cone);
+        }
+        animalOffset = { x: 0.48, y: 0.78, z: 0.58, yaw: 0.4 };
+      } else if (coverKind === "mound_root") {
+        hideProp = LC.stylizeHierarchy(cloneAsset(assets.world.SnowMound), 0.028);
+        hideProp.scale.set(0.88, 0.75, 0.88);
+        hideProp.position.set(hx - 0.22, hy, hz + 0.15);
+        animalOffset = { x: 0.35, y: 0, z: -0.12, yaw: 2.5 };
+      } else {
+        hideProp = LC.stylizeHierarchy(cloneAsset(assets.world.TreeStump), 0.028);
+        hideProp.position.set(hx - 0.32, hy, hz - 0.15);
+        animalOffset = { x: 0.32, y: 0, z: 0.22, yaw: -0.35 };
+      }
+      if (hideProp) levelGroup.add(hideProp);
+      return { hideProp: hideProp, animalOffset: animalOffset };
     }
 
     function loadLevel(levelData, unlockedIds) {
@@ -584,16 +660,23 @@
       clearAllTracks();
 
       state.level = levelData;
+      state.mode = levelData.id === 0 ? "yard" : "mission";
       state.completed = false;
       state.doorAngle = 0;
       state.targetDoorAngle = 0;
       state.hearthLevel = 1.0;
       state.carriedWood = 0;
       carriedWoodMesh.visible = false;
+      rangerObj.visible = true;
+      state.hider = null;
+      state.hidePuzzle = null;
+      state.decoysChecked = 0;
       state.animals = [];
       state.woods = [];
       state.lanterns = [];
       state.decoys = [];
+      state.oldSpots = [];
+      state.clues = [];
       state.obstacles = [
         // Cabin collision box approximated by two overlapping circles
         { x: -0.9, z: -0.5, r: 2.05 },
@@ -637,7 +720,7 @@
       Object.keys(groupedPines).forEach(function (pType) {
         var list = groupedPines[pType];
         if (!list.length) return;
-        var batch = createMultiPrimitiveInstancer(assets.world[pType], list.length, 0.032, true);
+        var batch = createMultiPrimitiveInstancer(assets.world[pType], list.length, 0.032, true, false);
         for (var i = 0; i < list.length; i++) {
           var t = list[i];
           dummy.position.set(t.x, groundHeight(t.x, t.z), t.z);
@@ -661,6 +744,19 @@
         state.obstacles.push({ x: rk.x, z: rk.z, r: rk.radius * 0.78 });
       });
 
+      // Extra Static Scene Props (e.g. WoodBirdFeeder outside cabin)
+      (levelData.extraProps || []).forEach(function (ep) {
+        if (!assets.world[ep.type]) return;
+        var pm = LC.stylizeHierarchy(cloneAsset(assets.world[ep.type]), 0.026);
+        pm.position.set(ep.x, groundHeight(ep.x, ep.z), ep.z);
+        pm.rotation.y = ep.rot || 0;
+        if (ep.scale) pm.scale.setScalar(ep.scale);
+        levelGroup.add(pm);
+        if (ep.radius) {
+          state.obstacles.push({ x: ep.x, z: ep.z, r: ep.radius });
+        }
+      });
+
       // Collectible Firewood Bundles
       levelData.woods.forEach(function (wp) {
         var wm = LC.stylizeHierarchy(cloneAsset(assets.world.WoodBundle), 0.026);
@@ -681,7 +777,7 @@
 
       // Decoy Trails (rolling pine cones or empty snow mounds)
       levelData.decoys.forEach(function (d) {
-        stampTrailAlongWaypoints("TrackBoot", { stride: 0.46, lateral: 0.0 }, d.waypoints);
+        stampTrailAlongWaypoints("TrackBoot", { stride: 0.46, lateral: 0.0 }, d.waypoints, { scale: 0.82 });
         var propName = d.kind === "mound" ? "SnowMound" : "PineConeProp";
         var dm = LC.stylizeHierarchy(cloneAsset(assets.world[propName]), 0.026);
         var ex = d.end[0], ez = d.end[1];
@@ -691,8 +787,88 @@
         state.decoys.push({ kind: d.kind, x: ex, z: ez, mesh: dm, checked: false });
       });
 
-      // Free-roam Cabin Yard mode (level 0): spawn all unlocked animals happily wandering around!
+      // Snow-Dusted OLD Animal Trails (yesterday's pale snow-covered tracks leading to abandoned spots!)
+      (levelData.oldTrails || []).forEach(function (ot) {
+        var oMeta = Catalog.byId(ot.species);
+        stampTrailAlongWaypoints(oMeta.trackName, oMeta, ot.waypoints, {
+          snowCover: typeof ot.snowCover === "number" ? ot.snowCover : 0.78,
+          stopMargin: 0.55,
+        });
+        var ox = ot.end[0], oz = ot.end[1];
+        var propName = ot.prop || "TreeStump";
+        var om = null;
+        if (assets.world[propName]) {
+          om = LC.stylizeHierarchy(cloneAsset(assets.world[propName]), 0.026);
+          om.position.set(ox, groundHeight(ox, oz), oz);
+          om.rotation.y = ot.rot || 0.4;
+          if (propName === "SnowMound") om.scale.set(0.95, 0.55, 0.95);
+          levelGroup.add(om);
+        }
+        state.oldSpots.push({
+          species: ot.species,
+          x: ox,
+          z: oz,
+          mesh: om,
+          hint: ot.hint || ("这串" + oMeta.name + "脚印已经被新雪盖得浅浅发白啦，是更早留下的旧脚印，去找颜色深的新脚印吧！"),
+          checked: false,
+        });
+      });
+
+      // Interactive 3D Story Theater & Detective Clues
+      (levelData.clues || []).forEach(function (cl) {
+        var cx = cl.pos[0], cz = cl.pos[1];
+        var cy = groundHeight(cx, cz);
+        var propMesh = null;
+        if (cl.prop && assets.world[cl.prop]) {
+          var isFlatStamp = cl.prop.indexOf("Track") === 0;
+          propMesh = LC.stylizeHierarchy(cloneAsset(assets.world[cl.prop]), isFlatStamp ? 0 : 0.024);
+          propMesh.position.set(cx, cy + (isFlatStamp ? 0.016 : 0), cz);
+          propMesh.rotation.y = typeof cl.rot === "number" ? cl.rot : 0.35;
+          if (cl.scale) propMesh.scale.setScalar(cl.scale);
+          levelGroup.add(propMesh);
+        }
+        var ringGroup = new T.Group();
+        var outerMat = new T.MeshBasicMaterial({
+          color: 0xd89643,
+          side: T.DoubleSide,
+          transparent: true,
+          opacity: 0.85,
+        });
+        var innerMat = new T.MeshBasicMaterial({
+          color: 0x141920,
+          side: T.DoubleSide,
+          transparent: true,
+          opacity: 0.55,
+        });
+        ringGroup.add(new T.Mesh(clueOuterRingGeom, outerMat));
+        ringGroup.add(new T.Mesh(clueInnerRingGeom, innerMat));
+        ringGroup.position.set(cx, cy + 0.026, cz);
+        levelGroup.add(ringGroup);
+
+        state.clues.push({
+          id: cl.id,
+          x: cx,
+          z: cz,
+          title: cl.title,
+          detail: cl.detail,
+          icon: cl.icon || "🔍",
+          mesh: propMesh,
+          ring: ringGroup,
+          outerMat: outerMat,
+          innerMat: innerMat,
+          found: false,
+        });
+      });
+
+      // Free-roam Cabin Yard mode (level 0): spawn bird feeder + all unlocked animals happily wandering around!
       if (levelData.id === 0) {
+        if (assets.world.WoodBirdFeeder) {
+          var feeder = LC.stylizeHierarchy(cloneAsset(assets.world.WoodBirdFeeder), 0.026);
+          feeder.position.set(2.85, groundHeight(2.85, 2.35), 2.35);
+          feeder.rotation.y = -0.45;
+          levelGroup.add(feeder);
+          state.obstacles.push({ x: 2.85, z: 2.35, r: 0.48 });
+        }
         var list = (unlockedIds && unlockedIds.length ? unlockedIds : ["fawn", "fox", "hare", "squirrel", "boar", "bird"]);
         list.forEach(function (spId, idx) {
           var meta = Catalog.byId(spId);
@@ -726,53 +902,19 @@
       // Mission Target Animals + Their Hiding Spots + Authentic Snow Footprint Trails!
       levelData.targets.forEach(function (tgt, idx) {
         var meta = Catalog.byId(tgt.species);
-        stampTrailAlongWaypoints(meta.trackName, meta, tgt.waypoints);
+        stampTrailAlongWaypoints(meta.trackName, meta, tgt.waypoints, {
+          sprintFromSeg: typeof tgt.sprintFromSeg === "number" ? tgt.sprintFromSeg : -1,
+          strideMult: tgt.strideMult || 1.0,
+        });
 
         var hx = tgt.pos[0];
         var hz = tgt.pos[1];
         var hy = groundHeight(hx, hz);
 
-        // Build bespoke 3D hiding spot prop right at (hx, hz)
-        var hideProp = null;
-        var animalOffset = { x: 0, y: 0, z: 0, yaw: 0.35 };
-        if (meta.hideType === "rock") {
-          hideProp = LC.stylizeHierarchy(cloneAsset(assets.world.CragRockA), 0.030);
-          hideProp.position.set(hx - 0.35, hy - 0.05, hz + 0.28);
-          hideProp.rotation.y = 0.5;
-          animalOffset = { x: 0.32, y: 0, z: -0.22, yaw: 0.65 };
-        } else if (meta.hideType === "log") {
-          hideProp = LC.stylizeHierarchy(cloneAsset(assets.world.FallenLog), 0.030);
-          hideProp.position.set(hx, hy, hz + 0.18);
-          hideProp.rotation.y = 0.35;
-          animalOffset = { x: 0.45, y: 0, z: -0.18, yaw: -1.1 };
-        } else if (meta.hideType === "mound") {
-          hideProp = LC.stylizeHierarchy(cloneAsset(assets.world.SnowMound), 0.030);
-          hideProp.position.set(hx, hy, hz);
-          // SnowHare tucked inside mound with black-tipped ears peeking out top!
-          animalOffset = { x: 0.0, y: 0.08, z: 0.05, yaw: 0.2 };
-        } else if (meta.hideType === "pine") {
-          hideProp = LC.stylizeHierarchy(cloneAsset(assets.world.SnowPineTall), 0.032);
-          hideProp.position.set(hx, hy, hz);
-          // Drop two pinecones under the hiding pine as visual clue!
-          for (var c = 0; c < 2; c++) {
-            var cone = LC.stylizeHierarchy(cloneAsset(assets.world.PineConeProp), 0.020);
-            cone.position.set(hx - 0.55 + c * 0.9, groundHeight(hx, hz + 0.7), hz + 0.75);
-            cone.scale.setScalar(1.35);
-            levelGroup.add(cone);
-          }
-          // Squirrel perched up in lower snow bough until shaken!
-          animalOffset = { x: 0.48, y: 0.78, z: 0.58, yaw: 0.4 };
-        } else if (meta.hideType === "mound_root") {
-          hideProp = LC.stylizeHierarchy(cloneAsset(assets.world.SnowMound), 0.028);
-          hideProp.scale.set(0.88, 0.75, 0.88);
-          hideProp.position.set(hx - 0.22, hy, hz + 0.15);
-          animalOffset = { x: 0.35, y: 0, z: -0.12, yaw: 2.5 };
-        } else {
-          hideProp = LC.stylizeHierarchy(cloneAsset(assets.world.TreeStump), 0.028);
-          hideProp.position.set(hx - 0.32, hy, hz - 0.15);
-          animalOffset = { x: 0.32, y: 0, z: 0.22, yaw: -0.35 };
-        }
-        if (hideProp) levelGroup.add(hideProp);
+        var coverKind = tgt.coverKind || meta.hideType;
+        var builtCover = buildCoverPropForAnimal(coverKind, hx, hy, hz);
+        var hideProp = builtCover.hideProp;
+        var animalOffset = builtCover.animalOffset;
 
         var aObj = LC.stylizeHierarchy(cloneAsset(assets.chars[meta.modelName]), 0.026);
         aObj.scale.setScalar(meta.scale);
@@ -783,6 +925,7 @@
         state.animals.push({
           index: idx,
           meta: meta,
+          coverKind: coverKind,
           mesh: aObj,
           rig: bindCharacterRig(aObj),
           spotX: hx,
@@ -798,6 +941,186 @@
           hideProp: hideProp,
           orderInLine: -1,
         });
+      });
+    }
+
+    // ==================== 2-Phase Parent-Child Hide & Seek 3D Engine ====================
+    function startHideSetup(arenaLevel, options) {
+      var opts = options || {};
+      loadLevel(arenaLevel);
+      state.mode = "hide_setup";
+      rangerObj.visible = false;
+
+      var meta = Catalog.byId(opts.species || "fox");
+      var hMesh = LC.stylizeHierarchy(cloneAsset(assets.chars[meta.modelName]), 0.026);
+      hMesh.scale.setScalar(meta.scale);
+      var startX = doorFrontWorld.x + 0.4;
+      var startZ = doorFrontWorld.z + 1.1;
+      state.ranger.x = startX;
+      state.ranger.z = startZ;
+      state.ranger.yaw = 0.2;
+      state.ranger.stepDist = 0;
+      hMesh.position.set(startX, groundHeight(startX, startZ), startZ);
+      hMesh.rotation.y = state.ranger.yaw;
+      levelGroup.add(hMesh);
+
+      var defaultCover = meta.hideType === "log" ? "log" : meta.hideType === "stump" ? "stump" : "mound";
+      state.hider = {
+        meta: meta,
+        mesh: hMesh,
+        rig: bindCharacterRig(hMesh),
+        sprinting: false,
+        coverKind: defaultCover,
+        points: [[Number(startX.toFixed(2)), Number(startZ.toFixed(2)), 0]],
+        decoys: [],
+      };
+    }
+
+    function setHiderSprint(nextSprint) {
+      if (!state.hider) return false;
+      state.hider.sprinting = typeof nextSprint === "boolean" ? nextSprint : !state.hider.sprinting;
+      return state.hider.sprinting;
+    }
+
+    function cycleHiderCover() {
+      if (!state.hider) return "mound";
+      var order = ["mound", "log", "stump"];
+      var idx = (order.indexOf(state.hider.coverKind) + 1) % order.length;
+      state.hider.coverKind = order[idx];
+      return state.hider.coverKind;
+    }
+
+    function stampHideDecoyBranch(meta, dec) {
+      var midX = (dec.x + dec.endX) * 0.5 + (dec.endZ - dec.z) * 0.22;
+      var midZ = (dec.z + dec.endZ) * 0.5 - (dec.endX - dec.x) * 0.22;
+      var wps = [[dec.x, dec.z], [midX, midZ], [dec.endX, dec.endZ]];
+      if (dec.kind === 0) {
+        // Pale snow-dusted fake animal footprints leading to an empty snow mound!
+        stampTrailAlongWaypoints(meta.trackName, meta, wps, { snowCover: 0.78, stopMargin: 0.55 });
+        var dm0 = LC.stylizeHierarchy(cloneAsset(assets.world.SnowMound), 0.026);
+        dm0.position.set(dec.endX, groundHeight(dec.endX, dec.endZ), dec.endZ);
+        dm0.scale.set(0.92, 0.58, 0.92);
+        levelGroup.add(dm0);
+        state.decoys.push({ kind: "old_mound", x: dec.endX, z: dec.endZ, mesh: dm0, checked: false });
+      } else {
+        // Rolling pinecone pits leading to a fallen pinecone!
+        stampTrailAlongWaypoints("TrackBoot", { stride: 0.46, lateral: 0.0 }, wps, { scale: 0.78, stopMargin: 0.45 });
+        var dm1 = LC.stylizeHierarchy(cloneAsset(assets.world.PineConeProp), 0.024);
+        dm1.position.set(dec.endX, groundHeight(dec.endX, dec.endZ), dec.endZ);
+        dm1.scale.setScalar(1.45);
+        levelGroup.add(dm1);
+        state.decoys.push({ kind: "cone", x: dec.endX, z: dec.endZ, mesh: dm1, checked: false });
+      }
+    }
+
+    function spawnHiderDecoy() {
+      if (state.mode !== "hide_setup" || !state.hider) return { ok: false, count: 0 };
+      if (state.hider.decoys.length >= 3) {
+        return { ok: false, reason: "已经布置了 3 条迷惑假岔路啦，快找地方藏起来吧！", count: 3 };
+      }
+      var r = state.ranger;
+      var idx = state.hider.decoys.length;
+      var turn = idx % 2 === 0 ? 1.12 : -1.12;
+      var ang = r.yaw + turn;
+      var len = 5.8 + (idx % 2) * 1.1;
+      var R = (state.level ? state.level.radius : 21) - 1.5;
+      var ex = clamp(r.x + Math.sin(ang) * len, -R, R);
+      var ez = clamp(r.z + Math.cos(ang) * len, -R, R);
+      if (Math.hypot(ex, ez - 0.8) < 4.5) {
+        ex = clamp(r.x - Math.sin(ang) * len, -R, R);
+        ez = clamp(r.z - Math.cos(ang) * len, -R, R);
+      }
+      var dec = {
+        x: Number(r.x.toFixed(2)),
+        z: Number(r.z.toFixed(2)),
+        endX: Number(ex.toFixed(2)),
+        endZ: Number(ez.toFixed(2)),
+        kind: idx % 2, // 0 = old snow-dusted trail + mound, 1 = rolling pinecone trail
+      };
+      state.hider.decoys.push(dec);
+      stampHideDecoyBranch(state.hider.meta, dec);
+      spawnSnowBurst(r.x, 0.28, r.z, 10);
+      if (Sound) Sound.shake();
+      return { ok: true, count: state.hider.decoys.length, kind: dec.kind };
+    }
+
+    function finishHiding() {
+      if (state.mode !== "hide_setup" || !state.hider) return { ok: false, reason: "当前不在藏踪模式" };
+      var r = state.ranger;
+      if (Math.hypot(r.x, r.z - 1.2) < 5.2 || state.hider.points.length < 3) {
+        return { ok: false, reason: "离暖木屋太近啦，再往松林深处多踩几步脚印藏起来吧！" };
+      }
+      var pts = state.hider.points.slice();
+      var last = pts[pts.length - 1];
+      if (!last || Math.hypot(r.x - last[0], r.z - last[1]) > 0.15) {
+        pts.push([Number(r.x.toFixed(2)), Number(r.z.toFixed(2)), state.hider.sprinting ? 1 : 0]);
+      }
+      var puzzle = {
+        seed: state.level.hideSeed || 2026,
+        weather: state.level.hideWeather || 0,
+        species: state.hider.meta.id,
+        coverKind: state.hider.coverKind || "mound",
+        hideX: Number(r.x.toFixed(2)),
+        hideZ: Number(r.z.toFixed(2)),
+        points: pts,
+        decoys: state.hider.decoys.slice(),
+      };
+      return { ok: true, puzzle: puzzle };
+    }
+
+    function startHideSeek(arenaLevel, puzzle) {
+      loadLevel(arenaLevel);
+      state.mode = "hide_seek";
+      state.hidePuzzle = puzzle;
+      state.seekStartTime = state.time;
+      state.decoysChecked = 0;
+
+      var meta = Catalog.byId(puzzle.species || "fox");
+      // Replay exact recorded trail (with normal vs sprint stride segments!)
+      if (puzzle.points && puzzle.points.length >= 2) {
+        stampTrailAlongWaypoints(meta.trackName, meta, puzzle.points, {
+          snowCover: 0.0,
+          stopMargin: 0.75,
+        });
+      }
+      // Replay hider's fake decoy branches
+      (puzzle.decoys || []).forEach(function (dec) {
+        stampHideDecoyBranch(meta, dec);
+      });
+
+      // Place hiding spot cover & tuck animal completely inside so far-zoom doesn't spoil its location!
+      var hx = puzzle.hideX;
+      var hz = puzzle.hideZ;
+      var hy = groundHeight(hx, hz);
+      var coverKind = puzzle.coverKind || "mound";
+      var built = buildCoverPropForAnimal(coverKind, hx, hy, hz);
+
+      var aObj = LC.stylizeHierarchy(cloneAsset(assets.chars[meta.modelName]), 0.026);
+      aObj.scale.setScalar(meta.scale);
+      aObj.position.set(hx + built.animalOffset.x, hy + built.animalOffset.y, hz + built.animalOffset.z);
+      aObj.rotation.y = built.animalOffset.yaw;
+      aObj.visible = false; // stays hidden under snow mound / hollow log until Seeker finds it!
+      levelGroup.add(aObj);
+
+      state.animals.push({
+        index: 0,
+        meta: meta,
+        coverKind: coverKind,
+        tuckedHidden: true,
+        mesh: aObj,
+        rig: bindCharacterRig(aObj),
+        spotX: hx,
+        spotZ: hz,
+        x: hx + built.animalOffset.x,
+        y: hy + built.animalOffset.y,
+        z: hz + built.animalOffset.z,
+        yaw: built.animalOffset.yaw,
+        phase: 0.5,
+        stepDist: 0,
+        state: "hiding",
+        timer: 0,
+        hideProp: built.hideProp,
+        orderInLine: -1,
       });
     }
 
@@ -817,9 +1140,26 @@
       return hit ? { x: hit.x, z: hit.z } : null;
     }
 
+    function inspectClue(cl) {
+      if (cl.found) return;
+      cl.found = true;
+      cl.outerMat.color.setHex(0x3a7554);
+      cl.outerMat.opacity = 0.42;
+      cl.innerMat.opacity = 0.25;
+      spawnSnowBurst(cl.x, groundHeight(cl.x, cl.z) + 0.25, cl.z, 10);
+      if (Sound) {
+        if (Sound.clue) Sound.clue();
+        else Sound.wood();
+      }
+      if (callbacks && callbacks.onClueFound) {
+        callbacks.onClueFound(cl, state.clues);
+      }
+    }
+
     function rescueAnimal(a) {
       if (a.state !== "hiding") return;
       a.state = "celebrate";
+      a.mesh.visible = true;
       a.timer = 0.65;
       var rescuedSoFar = state.animals.filter(function (x) {
         return x.state === "following" || x.state === "celebrate";
@@ -829,7 +1169,7 @@
       spawnSnowBurst(a.spotX, groundHeight(a.spotX, a.spotZ) + 0.35, a.spotZ, 16);
       if (a.hideProp) {
         state.shakingTrees.push({ obj: a.hideProp, timer: 0.55, baseRot: a.hideProp.rotation.z });
-        if (a.meta.hideType === "mound") {
+        if ((a.coverKind || a.meta.hideType) === "mound") {
           a.hideProp.scale.set(1.05, 0.42, 1.05);
         }
       }
@@ -844,14 +1184,28 @@
 
     function handleTapAt(wx, wz) {
       if (!state.level || state.completed) return;
-      // In Yard mode, tapping cabin/woodpile stokes smoke rings, tapping trees shakes snow, tapping animals toggles follow!
-      if (state.level.id === 0) {
+      // In Yard mode, tapping cabin/woodpile stokes smoke rings, tapping bird feeder gathers animals, tapping animals toggles follow!
+      if (state.mode === "yard") {
         if (Math.hypot(wx, wz) < 2.9) {
           chimneyTip.getWorldPosition(chimneyWorldPos);
           smoke.spawnRing(chimneyWorldPos);
           state.hearthLevel = Math.min(2.0, state.hearthLevel + 0.25);
           if (Sound) Sound.puff();
           if (callbacks && callbacks.onHint) callbacks.onHint("给暖木屋添了一把柴，烟囱吐出圆圆的烟圈啦！");
+          return;
+        }
+        if (Math.hypot(wx - 2.85, wz - 2.35) < 1.35) {
+          spawnSnowBurst(2.85, 1.15, 2.35, 10);
+          state.animals.forEach(function (ya, idx) {
+            if (ya.state === "yard") {
+              var ang = (idx / Math.max(1, state.animals.length)) * Math.PI * 2;
+              ya.goalX = 2.85 + Math.cos(ang) * 1.5;
+              ya.goalZ = 2.35 + Math.sin(ang) * 1.5;
+              ya.wanderTimer = 4.5;
+            }
+          });
+          if (Sound) Sound.wood();
+          if (callbacks && callbacks.onHint) callbacks.onHint("往木屋喂鸟台撒了一把松子，小动物们围过来吃点心啦！");
           return;
         }
         for (var yi = 0; yi < state.animals.length; yi++) {
@@ -869,13 +1223,26 @@
         }
       }
 
-      // If tapping near a hiding animal and Ranger is reasonably close (< 3.6m), trigger rescue directly; else walk right to it!
-      for (var i = 0; i < state.animals.length; i++) {
-        var a = state.animals[i];
-        if (a.state === "hiding" && Math.hypot(wx - a.spotX, wz - a.spotZ) < 1.85) {
-          if (Math.hypot(state.ranger.x - a.spotX, state.ranger.z - a.spotZ) < 3.5) {
-            rescueAnimal(a);
-            return;
+      if (state.mode !== "hide_setup") {
+        // Tapping near an unfound clue when Ranger is close (< 3.5m) inspects it directly
+        for (var ci = 0; ci < state.clues.length; ci++) {
+          var cl = state.clues[ci];
+          if (!cl.found && Math.hypot(wx - cl.x, wz - cl.z) < 1.65) {
+            if (Math.hypot(state.ranger.x - cl.x, state.ranger.z - cl.z) < 3.5) {
+              inspectClue(cl);
+              return;
+            }
+          }
+        }
+
+        // If tapping near a hiding animal and Ranger is reasonably close (< 3.6m), trigger rescue directly; else walk right to it!
+        for (var i = 0; i < state.animals.length; i++) {
+          var a = state.animals[i];
+          if (a.state === "hiding" && Math.hypot(wx - a.spotX, wz - a.spotZ) < 1.85) {
+            if (Math.hypot(state.ranger.x - a.spotX, state.ranger.z - a.spotZ) < 3.5) {
+              rescueAnimal(a);
+              return;
+            }
           }
         }
       }
@@ -1006,7 +1373,8 @@
       }
 
       var mag = Math.hypot(moveX, moveZ);
-      var maxSpeed = 4.15;
+      var isHideSetup = state.mode === "hide_setup" && !!state.hider;
+      var maxSpeed = isHideSetup && state.hider.sprinting ? 5.75 : 4.15;
       if (mag > 0.01) {
         if (mag > 1) {
           moveX /= mag;
@@ -1020,112 +1388,187 @@
         r.z = nextPos.z;
         r.speed = actualDist / Math.max(0.001, dt);
         r.yaw = lerpAngle(r.yaw, Math.atan2(moveX, moveZ), Math.min(1, dt * 13.0));
-        r.phase += actualDist * 3.8;
+        r.phase += actualDist * (isHideSetup && state.hider.sprinting ? 4.8 : 3.8);
         r.stepDist += actualDist;
 
-        // Push breadcrumb every 0.18m so rescued animals follow smoothly along your exact footsteps!
-        var headCrumb = state.breadcrumb[0];
-        if (!headCrumb || Math.hypot(r.x - headCrumb.x, r.z - headCrumb.z) >= 0.18) {
-          state.breadcrumb.unshift({ x: r.x, z: r.z, yaw: r.yaw });
-          if (state.breadcrumb.length > 160) state.breadcrumb.pop();
-        }
+        if (isHideSetup) {
+          var hMeta = state.hider.meta;
+          var hStride = hMeta.stride * (state.hider.sprinting ? 1.85 : 1.0);
+          if (r.stepDist >= hStride) {
+            r.stepDist = 0;
+            r.stepSide = -r.stepSide;
+            var hPerpX = -Math.cos(r.yaw);
+            var hPerpZ = Math.sin(r.yaw);
+            var hLat = hMeta.lateral * (state.hider.sprinting ? 1.35 : 1.0);
+            addFootprint(
+              hMeta.trackName,
+              r.x + hPerpX * r.stepSide * hLat,
+              r.z + hPerpZ * r.stepSide * hLat,
+              r.yaw + Math.PI,
+              state.hider.sprinting ? 1.14 : 1.05,
+              true,
+              0.0
+            );
+            if (Sound) Sound.step(0.85);
+          }
+          var pts = state.hider.points;
+          var lastRec = pts[pts.length - 1];
+          if (!lastRec || Math.hypot(r.x - lastRec[0], r.z - lastRec[1]) >= 1.15) {
+            pts.push([Number(r.x.toFixed(2)), Number(r.z.toFixed(2)), state.hider.sprinting ? 1 : 0]);
+            if (pts.length > 90) {
+              // Gently thin middle points while preserving entire trail shape
+              var compact = [pts[0]];
+              for (var k = 1; k < pts.length - 1; k += 2) compact.push(pts[k]);
+              compact.push(pts[pts.length - 1]);
+              state.hider.points = compact;
+            }
+          }
+        } else {
+          // Push breadcrumb every 0.18m so rescued animals follow smoothly along your exact footsteps!
+          var headCrumb = state.breadcrumb[0];
+          if (!headCrumb || Math.hypot(r.x - headCrumb.x, r.z - headCrumb.z) >= 0.18) {
+            state.breadcrumb.unshift({ x: r.x, z: r.z, yaw: r.yaw });
+            if (state.breadcrumb.length > 160) state.breadcrumb.pop();
+          }
 
-        // Stamp crisp 3D Bootprint & play snow crunch every 0.62m!
-        if (r.stepDist >= 0.62) {
-          r.stepDist = 0;
-          r.stepSide = -r.stepSide;
-          var perpX = -Math.cos(r.yaw);
-          var perpZ = Math.sin(r.yaw);
-          addFootprint(
-            "TrackBoot",
-            r.x + perpX * r.stepSide * 0.11,
-            r.z + perpZ * r.stepSide * 0.11,
-            r.yaw + Math.PI,
-            1.0,
-            false
-          );
-          if (Sound) Sound.step(1.0);
+          // Stamp crisp 3D Bootprint & play snow crunch every 0.62m!
+          if (r.stepDist >= 0.62) {
+            r.stepDist = 0;
+            r.stepSide = -r.stepSide;
+            var perpX = -Math.cos(r.yaw);
+            var perpZ = Math.sin(r.yaw);
+            addFootprint(
+              "TrackBoot",
+              r.x + perpX * r.stepSide * 0.11,
+              r.z + perpZ * r.stepSide * 0.11,
+              r.yaw + Math.PI,
+              1.0,
+              false,
+              0.0
+            );
+            if (Sound) Sound.step(1.0);
+          }
         }
       } else {
         r.speed *= Math.max(0, 1 - dt * 12);
       }
 
-      rangerObj.position.set(r.x, groundHeight(r.x, r.z), r.z);
-      rangerObj.rotation.y = r.yaw;
-      animateRig(rangerRig, "ranger", r.phase, r.speed / maxSpeed, state.time, "walk");
+      if (isHideSetup) {
+        state.hider.mesh.position.set(r.x, groundHeight(r.x, r.z), r.z);
+        state.hider.mesh.rotation.y = r.yaw;
+        animateRig(state.hider.rig, state.hider.meta.id, r.phase, r.speed / maxSpeed, state.time, "following");
+      } else {
+        rangerObj.position.set(r.x, groundHeight(r.x, r.z), r.z);
+        rangerObj.rotation.y = r.yaw;
+        animateRig(rangerRig, "ranger", r.phase, r.speed / maxSpeed, state.time, "walk");
+      }
 
-      // 2. Check Firewood Pickups & Cabin Hearth Drop-off
-      for (var wi = 0; wi < state.woods.length; wi++) {
-        var wd = state.woods[wi];
-        if (!wd.collected && Math.hypot(r.x - wd.x, r.z - wd.z) < 1.25) {
-          wd.collected = true;
-          wd.mesh.visible = false;
-          state.carriedWood++;
-          carriedWoodMesh.visible = true;
-          spawnSnowBurst(wd.x, 0.25, wd.z, 8);
-          if (Sound) Sound.wood();
-          if (callbacks && callbacks.onWoodChange) callbacks.onWoodChange(state.carriedWood, state.hearthLevel);
-          if (callbacks && callbacks.onHint) callbacks.onHint("捡到一捆干木柴！回小木屋时可以添进柴火堆让炊烟更旺。");
+      // 2. Check Firewood Pickups & Cabin Hearth Drop-off (skipped while setting up hide spot)
+      if (!isHideSetup) {
+        for (var wi = 0; wi < state.woods.length; wi++) {
+          var wd = state.woods[wi];
+          if (!wd.collected && Math.hypot(r.x - wd.x, r.z - wd.z) < 1.25) {
+            wd.collected = true;
+            wd.mesh.visible = false;
+            state.carriedWood++;
+            carriedWoodMesh.visible = true;
+            spawnSnowBurst(wd.x, 0.25, wd.z, 8);
+            if (Sound) Sound.wood();
+            if (callbacks && callbacks.onWoodChange) callbacks.onWoodChange(state.carriedWood, state.hearthLevel);
+            if (callbacks && callbacks.onHint) callbacks.onHint("捡到一捆干木柴！回小木屋时可以添进柴火堆让炊烟更旺。");
+          }
+        }
+
+        // Drop carried wood onto cabin hearth when passing near cabin door or woodpile!
+        if (state.carriedWood > 0 && Math.hypot(r.x, r.z - 0.8) < 3.4) {
+          var added = state.carriedWood;
+          state.carriedWood = 0;
+          carriedWoodMesh.visible = false;
+          state.hearthLevel = Math.min(2.2, state.hearthLevel + added * 0.38);
+          chimneyTip.getWorldPosition(chimneyWorldPos);
+          for (var pi = 0; pi < added; pi++) {
+            smoke.spawnRing(chimneyWorldPos);
+          }
+          if (Sound) Sound.puff();
+          if (callbacks && callbacks.onWoodChange) callbacks.onWoodChange(0, state.hearthLevel);
+          if (callbacks && callbacks.onHint) callbacks.onHint("木柴添进炉膛啦，木屋暖洋洋，炊烟飘得更高了！");
         }
       }
 
-      // Drop carried wood onto cabin hearth when passing near cabin door or woodpile!
-      if (state.carriedWood > 0 && Math.hypot(r.x, r.z - 0.8) < 3.4) {
-        var added = state.carriedWood;
-        state.carriedWood = 0;
-        carriedWoodMesh.visible = false;
-        state.hearthLevel = Math.min(2.2, state.hearthLevel + added * 0.38);
-        chimneyTip.getWorldPosition(chimneyWorldPos);
-        for (var pi = 0; pi < added; pi++) {
-          smoke.spawnRing(chimneyWorldPos);
-        }
-        if (Sound) Sound.puff();
-        if (callbacks && callbacks.onWoodChange) callbacks.onWoodChange(0, state.hearthLevel);
-        if (callbacks && callbacks.onHint) callbacks.onHint("木柴添进炉膛啦，木屋暖洋洋，炊烟飘得更高了！");
-      }
-
-      // 3. Light up Trail Lanterns when Ranger walks near them
+      // 3. Light up Trail Lanterns when character walks near them
       for (var li = 0; li < state.lanterns.length; li++) {
         var ln = state.lanterns[li];
         if (!ln.lit && Math.hypot(r.x - ln.x, r.z - ln.z) < 2.2) {
           ln.lit = true;
           spawnSnowBurst(ln.x, 1.1, ln.z, 6);
           if (Sound) Sound.wood();
-          if (callbacks && callbacks.onHint) callbacks.onHint("雪地小路灯点亮啦，周围的脚印不会被风雪盖住！");
+          if (!isHideSetup && callbacks && callbacks.onHint) {
+            callbacks.onHint("雪地小路灯点亮啦，周围的脚印不会被风雪盖住！");
+          }
         }
       }
 
-      // 4. Check Decoy Clues
-      for (var di = 0; di < state.decoys.length; di++) {
-        var dc = state.decoys[di];
-        if (!dc.checked && Math.hypot(r.x - dc.x, r.z - dc.z) < 1.55) {
-          dc.checked = true;
-          spawnSnowBurst(dc.x, 0.25, dc.z, 8);
-          if (Sound) Sound.shake();
-          if (callbacks && callbacks.onHint) {
-            callbacks.onHint(
-              dc.kind === "mound"
-                ? "这个空雪包里只有松针，再对照上面的脚印卡片找找真脚印吧！"
-                : "原来是一颗滚落的松果留下的印子，去追另一串小动物脚印吧！"
-            );
+      // 4. Check Decoys, Abandoned Old-Track Spots, and Interactive 3D Story Clues
+      if (!isHideSetup) {
+        for (var di = 0; di < state.decoys.length; di++) {
+          var dc = state.decoys[di];
+          if (!dc.checked && Math.hypot(r.x - dc.x, r.z - dc.z) < 1.55) {
+            dc.checked = true;
+            state.decoysChecked++;
+            spawnSnowBurst(dc.x, 0.25, dc.z, 8);
+            if (Sound) Sound.shake();
+            if (callbacks && callbacks.onHint) {
+              callbacks.onHint(
+                dc.kind === "old_mound"
+                  ? "识破假岔路啦！这串浅白脚印通向空雪包，快回去追颜色深的新脚印吧！"
+                  : dc.kind === "mound"
+                  ? "这个空雪包里只有松针，再对照上面的脚印卡片找找真脚印吧！"
+                  : "原来是一颗滚落的松果留下的印子，去追另一串小动物脚印吧！"
+              );
+            }
+          }
+        }
+
+        for (var oi = 0; oi < state.oldSpots.length; oi++) {
+          var os = state.oldSpots[oi];
+          if (!os.checked && Math.hypot(r.x - os.x, r.z - os.z) < 1.75) {
+            os.checked = true;
+            spawnSnowBurst(os.x, 0.25, os.z, 8);
+            if (Sound) Sound.shake();
+            if (callbacks && callbacks.onHint) {
+              callbacks.onHint(os.hint);
+            }
+          }
+        }
+
+        for (var ci2 = 0; ci2 < state.clues.length; ci2++) {
+          var cl2 = state.clues[ci2];
+          if (!cl2.found) {
+            var pulseSc = 1.0 + 0.085 * Math.sin(state.time * 4.0 + ci2 * 1.3);
+            cl2.ring.scale.set(pulseSc, 1, pulseSc);
+            if (Math.hypot(r.x - cl2.x, r.z - cl2.z) < 1.95) {
+              inspectClue(cl2);
+            }
+          } else {
+            cl2.ring.scale.set(0.92, 1, 0.92);
           }
         }
       }
 
       // 5. Update Animals (Hiding breathing/shivering, Proximity Rescue, Celebration, Parade Following, or Free Yard)
-      var allFollowing = state.level.id !== 0 && state.animals.length > 0;
+      var allFollowing = !isHideSetup && state.mode !== "yard" && state.animals.length > 0;
       for (var ai = 0; ai < state.animals.length; ai++) {
         var a = state.animals[ai];
         if (a.state === "hiding") {
           allFollowing = false;
-          // Breathing snow mound cue for hare!
-          if (a.hideProp && a.meta.hideType === "mound") {
+          // Breathing snow mound cue!
+          if (a.hideProp && (a.coverKind || a.meta.hideType) === "mound") {
             var br = 1.0 + 0.045 * Math.sin(state.time * 4.2 + ai);
             a.hideProp.scale.set(1.0, br, 1.0);
           }
           animateRig(a.rig, a.meta.id, a.phase, 0, state.time, "hiding");
           // Automatic friendly rescue when Ranger walks right up to hiding spot (< 2.05m)!
-          if (Math.hypot(r.x - a.spotX, r.z - a.spotZ) < 2.05) {
+          if (!isHideSetup && Math.hypot(r.x - a.spotX, r.z - a.spotZ) < 2.05) {
             rescueAnimal(a);
           }
         } else if (a.state === "celebrate") {
@@ -1158,7 +1601,7 @@
             a.stepDist += stepMove;
             if (a.stepDist >= a.meta.stride) {
               a.stepDist = 0;
-              addFootprint(a.meta.trackName, a.x, a.z, a.yaw + Math.PI, 0.96, false);
+              addFootprint(a.meta.trackName, a.x, a.z, a.yaw + Math.PI, 0.96, false, 0.0);
             }
           }
           a.mesh.position.set(a.x, groundHeight(a.x, a.z), a.z);
@@ -1187,7 +1630,7 @@
             a.stepDist += ym;
             if (a.stepDist >= a.meta.stride) {
               a.stepDist = 0;
-              addFootprint(a.meta.trackName, a.x, a.z, a.yaw + Math.PI, 0.96, false);
+              addFootprint(a.meta.trackName, a.x, a.z, a.yaw + Math.PI, 0.96, false, 0.0);
             }
           }
           a.mesh.position.set(a.x, groundHeight(a.x, a.z), a.z);
@@ -1214,7 +1657,12 @@
           }, 520);
           if (Sound) Sound.cabinHome();
           if (callbacks && callbacks.onLevelComplete) {
-            callbacks.onLevelComplete(state.level);
+            callbacks.onLevelComplete(state.level, {
+              mode: state.mode,
+              seekSeconds: Math.max(1, Math.round(state.time - state.seekStartTime)),
+              decoysChecked: state.decoysChecked,
+              puzzle: state.hidePuzzle,
+            });
           }
         }
       }
@@ -1255,8 +1703,8 @@
         smoke.update(state.time, dt, chimneyWorldPos, state.windVec, (state.hearthLevel - 0.8) * 0.85);
       }
 
-      // 9. Update Footprints & Falling Snow
-      updateFootprints(dt, state.level.trackFade || 0, state.lanterns);
+      // 9. Update Footprints & Falling Snow (pause fading while setting up Hide & Seek trail!)
+      updateFootprints(dt, isHideSetup ? 0 : state.level.trackFade || 0, state.lanterns);
 
       snowFlakeMat.opacity = clamp((state.level.snowRate || 0) * 0.82, 0, 0.85);
       if (snowFlakeMat.opacity > 0.02) {
@@ -1304,6 +1752,12 @@
 
     return {
       loadLevel: loadLevel,
+      startHideSetup: startHideSetup,
+      setHiderSprint: setHiderSprint,
+      cycleHiderCover: cycleHiderCover,
+      spawnHiderDecoy: spawnHiderDecoy,
+      finishHiding: finishHiding,
+      startHideSeek: startHideSeek,
       update: update,
       render: render,
       resize: resize,

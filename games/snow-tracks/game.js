@@ -3,6 +3,7 @@
 
   var Catalog = root.SnowTracksCatalog;
   var Levels = root.SnowTracksLevels;
+  var Stories = root.SnowTracksStories;
   var Sound = root.SnowTracksSound;
   var World3D = root.SnowTracksWorld3D;
   if (!Catalog || !Levels || !World3D) return;
@@ -14,6 +15,7 @@
       currentLevel: 1,
       completed: [],
       metSpecies: ["fawn"],
+      solvedStories: [],
     };
     try {
       var raw = localStorage.getItem(SAVE_KEY);
@@ -23,6 +25,7 @@
         currentLevel: Math.max(1, Math.min(Levels.COUNT, Number(parsed.currentLevel) || 1)),
         completed: Array.isArray(parsed.completed) ? parsed.completed : [],
         metSpecies: Array.isArray(parsed.metSpecies) && parsed.metSpecies.length ? parsed.metSpecies : ["fawn"],
+        solvedStories: Array.isArray(parsed.solvedStories) ? parsed.solvedStories : [],
       };
     } catch (e) {
       return def;
@@ -38,12 +41,19 @@
   var save = loadSave();
 
   // DOM Elements
+  var elApp = document.getElementById("app");
   var elCanvas = document.getElementById("snow-canvas");
   var elHud = document.getElementById("hud");
   var elHudLevel = document.getElementById("hud-level-label");
   var elHudGuideCount = document.getElementById("hud-guide-count");
   var elTicket = document.getElementById("mission-ticket");
   var elHint = document.getElementById("hint-banner");
+
+  var elHideToolbar = document.getElementById("hide-toolbar");
+  var elBtnHiderSprint = document.getElementById("btn-hider-sprint");
+  var elBtnHiderDecoy = document.getElementById("btn-hider-decoy");
+  var elBtnHiderCover = document.getElementById("btn-hider-cover");
+  var elBtnHiderDone = document.getElementById("btn-hider-done");
 
   var elStartScreen = document.getElementById("start-screen");
   var elStartSub = document.getElementById("start-subtitle");
@@ -52,14 +62,42 @@
 
   var elPauseModal = document.getElementById("pause-modal");
   var elPauseInfo = document.getElementById("pause-level-info");
+
   var elWinModal = document.getElementById("win-modal");
+  var elWinKicker = document.getElementById("win-kicker");
   var elWinTitle = document.getElementById("win-title");
   var elWinDesc = document.getElementById("win-desc");
   var elWinStrip = document.getElementById("win-rescued-strip");
+  var elWinShareWrap = document.getElementById("win-share-wrap");
+  var elWinShareInput = document.getElementById("win-share-input");
+  var elBtnWinStory = document.getElementById("btn-win-story");
   var elBtnNextLevel = document.getElementById("btn-next-level");
 
   var elLevelsModal = document.getElementById("levels-modal");
   var elLevelsContainer = document.getElementById("levels-container");
+
+  var elStoryModal = document.getElementById("story-modal");
+  var elStoryBadge = document.getElementById("story-badge");
+  var elStoryTitle = document.getElementById("story-title");
+  var elStoryCluesList = document.getElementById("story-clues-list");
+  var elDetectivePanel = document.getElementById("detective-panel");
+  var elDetectiveQuestion = document.getElementById("detective-question");
+  var elDetectiveSuspects = document.getElementById("detective-suspects");
+  var elDetectiveFeedback = document.getElementById("detective-feedback");
+  var elTheaterStage = document.getElementById("theater-stage");
+  var elTheaterSvgBox = document.getElementById("theater-svg-box");
+  var elTheaterStepTitle = document.getElementById("theater-step-title");
+  var elTheaterPageInd = document.getElementById("theater-page-indicator");
+  var elTheaterCaption = document.getElementById("theater-caption");
+  var elStoryLockedTip = document.getElementById("story-locked-tip");
+
+  var elHideModal = document.getElementById("hide-modal");
+  var elHideSpeciesPicker = document.getElementById("hide-species-picker");
+  var elHideCodeInput = document.getElementById("hide-code-input");
+  var elHidePresetsRow = document.getElementById("hide-presets-row");
+
+  var elHandoffModal = document.getElementById("handoff-modal");
+  var elHandoffCodeOut = document.getElementById("handoff-code-output");
 
   var elGuideModal = document.getElementById("guide-modal");
   var elGuideTabs = document.getElementById("guide-tabs");
@@ -84,6 +122,22 @@
   var selectedGuideSpecies = "fawn";
   var hintTimer = null;
 
+  // Story Theater & Detective runtime state
+  var theaterFrameIdx = 0;
+  var detectiveSolvedInSession = {};
+
+  // Parent-Child Hide & Seek runtime state
+  var hideChoiceSpecies = "fox";
+  var hideChoiceWeather = 0;
+  var activeHidePuzzle = null;
+  var activeHideShareCode = "";
+
+  var COVER_LABELS = {
+    mound: "圆雪包",
+    log: "空心倒木",
+    stump: "积雪树桩",
+  };
+
   function showHint(msg, durationMs) {
     if (!msg) return;
     elHint.textContent = msg;
@@ -91,7 +145,47 @@
     if (hintTimer) clearTimeout(hintTimer);
     hintTimer = setTimeout(function () {
       elHint.hidden = true;
-    }, durationMs || 4200);
+    }, durationMs || 4400);
+  }
+
+  function setHiderToolbarVisible(visible) {
+    elHideToolbar.hidden = !visible;
+    if (visible) elApp.classList.add("hider-active");
+    else elApp.classList.remove("hider-active");
+  }
+
+  function closeAllModals() {
+    elPauseModal.hidden = true;
+    elWinModal.hidden = true;
+    elLevelsModal.hidden = true;
+    elGuideModal.hidden = true;
+    elStoryModal.hidden = true;
+    elHideModal.hidden = true;
+    elHandoffModal.hidden = true;
+  }
+
+  function copyShareCode(inputEl, btnEl) {
+    var txt = inputEl ? inputEl.value : "";
+    if (!txt) return;
+    function markCopied() {
+      if (!btnEl) return;
+      var orig = btnEl.textContent;
+      btnEl.textContent = "✓ 已复制";
+      setTimeout(function () {
+        btnEl.textContent = orig;
+      }, 1600);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(markCopied).catch(function () {
+        inputEl.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        markCopied();
+      });
+    } else {
+      inputEl.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      markCopied();
+    }
   }
 
   function updateMuteUI() {
@@ -111,16 +205,81 @@
     elHudGuideCount.textContent = save.metSpecies.length + "/" + Catalog.LIST.length;
   }
 
+  function isDetectiveSolved(lvlId) {
+    return !!detectiveSolvedInSession[lvlId] || save.solvedStories.indexOf(lvlId) !== -1;
+  }
+
   function renderMissionTicket(animals) {
     elTicket.innerHTML = "";
-    if (!activeLevelData) return;
+    if (!world || !activeLevelData) return;
+    var st = world.getState();
 
-    if (activeLevelData.id === 0) {
+    if (st.mode === "yard") {
       var yardSpan = document.createElement("span");
       yardSpan.className = "ticket-home-call";
-      yardSpan.textContent = "🏡 暖屋雪院：点小动物跟队，点小木屋添柴吐烟圈";
+      yardSpan.textContent = "🏡 暖屋雪院：点动物跟队，点喂鸟台撒松子，点木屋添柴吐烟圈";
       elTicket.appendChild(yardSpan);
       return;
+    }
+
+    if (st.mode === "hide_setup" && st.hider) {
+      var hiderSpan = document.createElement("span");
+      hiderSpan.className = "ticket-home-call";
+      hiderSpan.textContent =
+        "🙈 出题回合：带「" + st.hider.meta.name + "」踩脚印进松林，选好地点点下方「就藏在这里！」";
+      elTicket.appendChild(hiderSpan);
+      return;
+    }
+
+    if (st.mode === "hide_seek") {
+      var targetA = animals && animals[0];
+      var found = targetA && targetA.state !== "hiding";
+      var mysBtn = document.createElement("button");
+      mysBtn.type = "button";
+      mysBtn.className = "ticket-item" + (found ? " done" : " ticket-story-btn");
+      if (found) {
+        mysBtn.innerHTML =
+          '<span class="ticket-track-icon">' + targetA.meta.svgTrack + "</span>" +
+          "<span>找到 " + targetA.meta.name + " 啦 ✓</span>";
+      } else {
+        mysBtn.innerHTML = "<span>🕵️ 神秘伙伴 · 看地上脚印点我对照图鉴猜是谁！</span>";
+      }
+      mysBtn.addEventListener("click", function () {
+        if (Sound) Sound.click();
+        openGuide(found ? targetA.meta.id : undefined);
+      });
+      elTicket.appendChild(mysBtn);
+
+      if (found) {
+        var seekHome = document.createElement("span");
+        seekHome.className = "ticket-home-call";
+        seekHome.textContent = "🏡 顺着炊烟领它回暖木屋吧！";
+        elTicket.appendChild(seekHome);
+      }
+      return;
+    }
+
+    // Story Theater / Detective Clue Chip (Chapter 4 & any level with clues)
+    if (st.clues && st.clues.length > 0) {
+      var foundClues = st.clues.filter(function (c) { return c.found; }).length;
+      var totalClues = st.clues.length;
+      var allClues = foundClues >= totalClues;
+      var storyMeta = Stories ? Stories.byLevel(activeLevelData.id) : null;
+      var needsDetective = storyMeta && storyMeta.detective && !isDetectiveSolved(activeLevelData.id);
+
+      var storyChip = document.createElement("button");
+      storyChip.type = "button";
+      storyChip.className = "ticket-item ticket-story-btn" + (allClues && !needsDetective ? " ready" : "");
+      storyChip.textContent = !allClues
+        ? ("🔍 线索 " + foundClues + "/" + totalClues + " · 速写本")
+        : needsDetective
+        ? "🕵️ 线索齐啦 · 点我指认！"
+        : "🎭 雪地剧场 ✓";
+      storyChip.addEventListener("click", function () {
+        if (Sound) Sound.click();
+        openStoryModal();
+      });
+      elTicket.appendChild(storyChip);
     }
 
     var allFound = animals.length > 0 && animals.every(function (a) {
@@ -157,6 +316,7 @@
       save.currentLevel = num;
       writeSave(save);
     }
+    setHiderToolbarVisible(false);
     activeLevelData = Levels.build(num);
     if (world) {
       world.toggleFarView(false);
@@ -171,14 +331,30 @@
     if (enterPlay) {
       playing = true;
       elStartScreen.hidden = true;
-      elPauseModal.hidden = true;
-      elWinModal.hidden = true;
-      elLevelsModal.hidden = true;
+      closeAllModals();
       elHud.hidden = false;
-      showHint(activeLevelData.subtitle, 5200);
+      showHint(activeLevelData.subtitle, 5400);
     } else {
       elStartSub.textContent =
         "当前进度：第 " + save.currentLevel + " 关《" + activeLevelData.title + "》—— " + activeLevelData.subtitle;
+    }
+  }
+
+  function onClueFound(clue, allClues) {
+    if (!world) return;
+    renderMissionTicket(world.getState().animals);
+    var foundCount = allClues.filter(function (c) { return c.found; }).length;
+    if (foundCount >= allClues.length) {
+      if (Sound && Sound.theater) Sound.theater();
+      showHint("✨ 集齐全部现场线索！【" + clue.title + "】正在打开雪地剧场速写本…", 4500);
+      setTimeout(function () {
+        if (playing && elWinModal.hidden) {
+          theaterFrameIdx = 0;
+          openStoryModal();
+        }
+      }, 480);
+    } else {
+      showHint("🔍 发现线索（" + foundCount + "/" + allClues.length + "）" + clue.title + "：" + clue.detail, 5000);
     }
   }
 
@@ -189,6 +365,11 @@
       updateGuideCountUI();
     }
     renderMissionTicket(allAnimals);
+    var st = world ? world.getState() : null;
+    if (st && st.mode === "hide_seek") {
+      showHint("🎉 太棒啦！藏在林间的小动物正是「" + meta.name + "」！快顺着炊烟领它回暖木屋吧！", 5200);
+      return;
+    }
     var remaining = allAnimals.filter(function (a) {
       return a.state === "hiding";
     }).length;
@@ -199,20 +380,52 @@
     }
   }
 
-  function onLevelComplete(lvl) {
-    if (lvl.id > 0 && save.completed.indexOf(lvl.id) === -1) {
-      save.completed.push(lvl.id);
-    }
-    if (lvl.id > 0 && lvl.id < Levels.COUNT) {
-      save.currentLevel = lvl.id + 1;
-    }
-    writeSave(save);
-
-    elWinTitle.textContent = lvl.id === Levels.COUNT ? "十八关冬日寻踪圆满通关！" : "第 " + lvl.id + " 关 · 平安归家！";
-    elWinDesc.textContent = "木门推开，壁炉暖洋洋，小动物们围在火边烤干绒毛，烟囱噗噗吐出了欢快的烟圈。";
+  function onLevelComplete(lvl, summary) {
+    var isHideSeek = summary && summary.mode === "hide_seek";
     elWinStrip.innerHTML = "";
-
     var st = world.getState();
+
+    if (isHideSeek) {
+      elWinKicker.textContent = "亲子雪原藏踪 · 寻踪大成功";
+      elWinTitle.textContent = "小侦探顺利找回藏踪伙伴！";
+      var secs = summary.seekSeconds || 12;
+      var decs = summary.decoysChecked || 0;
+      elWinDesc.textContent =
+        "本次寻踪用时 " + secs + " 秒" +
+        (decs > 0 ? "，沿途识破了 " + decs + " 处迷惑假岔路" : "，一眼认准真脚印没有走弯路") +
+        "，成功把伙伴领回暖洋洋的壁炉边！";
+      if (activeHideShareCode) {
+        elWinShareInput.value = activeHideShareCode;
+        elWinShareWrap.hidden = false;
+      } else {
+        elWinShareWrap.hidden = true;
+      }
+      elBtnWinStory.hidden = true;
+      elBtnNextLevel.textContent = "🔄 换人来藏，再来一局！›";
+    } else {
+      if (lvl.id > 0 && save.completed.indexOf(lvl.id) === -1) {
+        save.completed.push(lvl.id);
+      }
+      if (lvl.id > 0 && lvl.id < Levels.COUNT) {
+        save.currentLevel = lvl.id + 1;
+      }
+      writeSave(save);
+
+      elWinKicker.textContent = "木屋暖灯亮起 · 炊烟袅袅";
+      elWinTitle.textContent = lvl.id === Levels.COUNT ? "二十四关冬日寻踪圆满通关！" : "第 " + lvl.id + " 关 · 平安归家！";
+      elWinDesc.textContent = "木门推开，壁炉暖洋洋，小动物们围在火边烤干绒毛，烟囱噗噗吐出了欢快的烟圈。";
+      elWinShareWrap.hidden = true;
+
+      var hasStory = Stories && !!Stories.byLevel(lvl.id);
+      elBtnWinStory.hidden = !hasStory;
+
+      if (lvl.id >= Levels.COUNT) {
+        elBtnNextLevel.textContent = "去暖屋雪院和大家玩 ›";
+      } else {
+        elBtnNextLevel.textContent = "下一关（第 " + (lvl.id + 1) + " 关）›";
+      }
+    }
+
     st.animals.forEach(function (a) {
       var badge = document.createElement("div");
       badge.className = "rescued-badge";
@@ -223,21 +436,218 @@
       selectedGuideSpecies = a.meta.id;
     });
 
-    if (lvl.id >= Levels.COUNT) {
-      elBtnNextLevel.textContent = "去暖屋雪院和大家玩 ›";
-    } else {
-      elBtnNextLevel.textContent = "下一关（第 " + (lvl.id + 1) + " 关）›";
-    }
-
     setTimeout(function () {
       elWinModal.hidden = false;
     }, 650);
+  }
+
+  // ==================== Snow Story Theater & Detective Modal ====================
+  function renderTheaterFrame(story) {
+    if (!story || !story.frames || !story.frames.length) return;
+    theaterFrameIdx = Math.max(0, Math.min(story.frames.length - 1, theaterFrameIdx));
+    var fr = story.frames[theaterFrameIdx];
+    elTheaterSvgBox.innerHTML = fr.svg;
+    elTheaterStepTitle.textContent = fr.step;
+    elTheaterPageInd.textContent = (theaterFrameIdx + 1) + "/" + story.frames.length;
+    elTheaterCaption.textContent = fr.caption;
+    document.getElementById("btn-theater-prev").disabled = theaterFrameIdx === 0;
+    document.getElementById("btn-theater-next").disabled = theaterFrameIdx === story.frames.length - 1;
+  }
+
+  function openStoryModal() {
+    if (!world || !activeLevelData || !Stories) return;
+    var story = Stories.byLevel(activeLevelData.id);
+    if (!story) return;
+    var st = world.getState();
+
+    elStoryBadge.textContent = story.badge || "雪地剧场 · 现场速写本";
+    elStoryTitle.textContent = "《" + story.title + "》";
+
+    // 1. Render Clues Checklist
+    elStoryCluesList.innerHTML = "";
+    var clues = st.clues || [];
+    var allCluesFound = clues.length === 0 || clues.every(function (c) { return c.found; });
+    var anyAnimalRescued = st.animals.some(function (a) { return a.state !== "hiding"; });
+
+    clues.forEach(function (c, i) {
+      var row = document.createElement("div");
+      row.className = "clue-row" + (c.found ? " found" : "");
+      row.innerHTML =
+        "<span>" + (c.found ? "✅" : "🔎") + "</span>" +
+        "<div><b>线索 " + (i + 1) + "：" + (c.found ? c.title : "雪原待发现线索") + "</b>" +
+        "<p>" + (c.found ? c.detail : "顺着小木屋附近的脚印走近金色圆环即可记录。") + "</p></div>";
+      elStoryCluesList.appendChild(row);
+    });
+
+    // 2. Detective Suspect Lineup (if this level is a Detective Case)
+    var det = story.detective;
+    var solved = !det || isDetectiveSolved(activeLevelData.id) || (anyAnimalRescued && allCluesFound && st.completed);
+
+    if (det && (allCluesFound || anyAnimalRescued)) {
+      elDetectivePanel.hidden = false;
+      elDetectiveQuestion.textContent = det.question;
+      elDetectiveSuspects.innerHTML = "";
+      elDetectiveFeedback.hidden = !isDetectiveSolved(activeLevelData.id);
+      if (isDetectiveSolved(activeLevelData.id)) {
+        elDetectiveFeedback.textContent = det.solvedHint;
+      }
+
+      det.suspects.forEach(function (sus) {
+        var sp = Catalog.byId(sus.species);
+        var btn = document.createElement("button");
+        btn.type = "button";
+        var isRight = sus.species === det.answer;
+        btn.className = "suspect-btn" + (isDetectiveSolved(activeLevelData.id) && isRight ? " correct" : "");
+        btn.innerHTML =
+          '<span class="suspect-svg">' + sp.svgTrack + "</span>" +
+          "<span>" + sp.name + "</span>";
+        btn.addEventListener("click", function () {
+          elDetectiveFeedback.hidden = false;
+          if (isRight) {
+            btn.classList.add("correct");
+            detectiveSolvedInSession[activeLevelData.id] = true;
+            if (save.solvedStories.indexOf(activeLevelData.id) === -1) {
+              save.solvedStories.push(activeLevelData.id);
+              writeSave(save);
+            }
+            if (Sound && Sound.theater) Sound.theater();
+            elDetectiveFeedback.textContent = "🎉 " + sus.reasonRight;
+            elTheaterStage.hidden = false;
+            elStoryLockedTip.hidden = true;
+            theaterFrameIdx = 0;
+            renderTheaterFrame(story);
+            renderMissionTicket(st.animals);
+          } else {
+            btn.classList.add("wrong");
+            if (Sound) Sound.click();
+            elDetectiveFeedback.textContent = "💡 " + sus.reasonWrong;
+          }
+        });
+        elDetectiveSuspects.appendChild(btn);
+      });
+    } else {
+      elDetectivePanel.hidden = true;
+    }
+
+    // 3. 3-Act Flip-Book Theater visibility
+    var canShowTheater = (allCluesFound || st.completed) && (!det || solved);
+    if (canShowTheater) {
+      elTheaterStage.hidden = false;
+      elStoryLockedTip.hidden = true;
+      renderTheaterFrame(story);
+    } else {
+      elTheaterStage.hidden = true;
+      elStoryLockedTip.hidden = false;
+      elStoryLockedTip.textContent = !allCluesFound
+        ? "在雪原上找齐全部金色圆环线索，就能解锁三幕清线绘本剧场重现当时发生了什么！"
+        : "从上方三位嫌疑小访客里指认出正确伙伴，即可翻开三幕绘本剧场！";
+    }
+
+    elStoryModal.hidden = false;
+  }
+
+  // ==================== Parent-Child Hide & Seek Flow ====================
+  function renderHideModalOptions() {
+    elHideSpeciesPicker.innerHTML = "";
+    Catalog.LIST.forEach(function (sp) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "hide-sp-btn" + (sp.id === hideChoiceSpecies ? " selected" : "");
+      btn.innerHTML =
+        '<span class="ticket-track-icon">' + sp.svgTrack + "</span>" +
+        "<span>" + sp.name + "</span>";
+      btn.addEventListener("click", function () {
+        if (Sound) Sound.click();
+        hideChoiceSpecies = sp.id;
+        renderHideModalOptions();
+      });
+      elHideSpeciesPicker.appendChild(btn);
+    });
+
+    var weatherBtns = elHideModal.querySelectorAll(".weather-opt");
+    weatherBtns.forEach(function (wb) {
+      var w = Number(wb.getAttribute("data-weather")) || 0;
+      if (w === hideChoiceWeather) wb.classList.add("selected");
+      else wb.classList.remove("selected");
+    });
+
+    elHidePresetsRow.innerHTML = "";
+    if (Stories && Stories.PRESETS) {
+      Stories.PRESETS.forEach(function (pr) {
+        var pBtn = document.createElement("button");
+        pBtn.type = "button";
+        pBtn.className = "ink-btn secondary-btn";
+        pBtn.textContent = "🌲 " + pr.title;
+        pBtn.addEventListener("click", function () {
+          if (Sound) {
+            Sound.unlock();
+            Sound.click();
+          }
+          var code = Stories.encodeHidePuzzle(pr.puzzle);
+          beginHideSeekWithPuzzle(pr.puzzle, code);
+        });
+        elHidePresetsRow.appendChild(pBtn);
+      });
+    }
+  }
+
+  function openHideModal() {
+    closeAllModals();
+    renderHideModalOptions();
+    elHideModal.hidden = false;
+  }
+
+  function beginHideSetup() {
+    if (!world) return;
+    var seed = 1000 + Math.floor(Math.random() * 50000);
+    var arena = Levels.buildHideArena(seed, hideChoiceWeather);
+    activeLevelData = arena;
+    world.toggleFarView(false);
+    world.startHideSetup(arena, { species: hideChoiceSpecies });
+    updateZoomUI();
+
+    var st = world.getState();
+    elBtnHiderSprint.setAttribute("aria-pressed", "false");
+    elBtnHiderSprint.textContent = "🏃 大步快跑：关";
+    elBtnHiderDecoy.textContent = "🐾 留假岔路 (0/3)";
+    elBtnHiderCover.textContent = "⛺ 藏进：" + (COVER_LABELS[st.hider.coverKind] || "圆雪包");
+
+    playing = true;
+    elStartScreen.hidden = true;
+    closeAllModals();
+    elHud.hidden = false;
+    elHudLevel.textContent = "亲子藏踪·藏";
+    setHiderToolbarVisible(true);
+    renderMissionTicket([]);
+    showHint("请小侦探先闭眼！拖动雪地操控「" + st.hider.meta.name + "」踩出脚印，还可以留假岔路哦！", 5600);
+  }
+
+  function beginHideSeekWithPuzzle(puzzle, codeStr) {
+    if (!world || !puzzle) return;
+    activeHidePuzzle = puzzle;
+    activeHideShareCode = codeStr || (Stories ? Stories.encodeHidePuzzle(puzzle) : "");
+    setHiderToolbarVisible(false);
+
+    var arena = Levels.buildHideArena(puzzle.seed, puzzle.weather);
+    activeLevelData = arena;
+    world.toggleFarView(false);
+    world.startHideSeek(arena, puzzle);
+    updateZoomUI();
+
+    playing = true;
+    elStartScreen.hidden = true;
+    closeAllModals();
+    elHud.hidden = false;
+    elHudLevel.textContent = "亲子藏踪·找";
+    renderMissionTicket(world.getState().animals);
+    showHint("🔍 寻踪开始！低头看木屋门前的动物脚印，分辨浅白假岔路，找到藏身点领它回暖屋吧！", 5800);
   }
 
   // ==================== Level Selector Modal ====================
   function openLevelsModal() {
     elLevelsContainer.innerHTML = "";
     var chapters = [
+      { id: 4, title: "✨ 第四章 · 雪地剧场（新！新旧足迹、步距与侦探案件）" },
       { id: 1, title: "第一章 · 晴日初雪（认识六种动物脚印）" },
       { id: 2, title: "第二章 · 起风松林（交叉足迹与炊烟导航）" },
       { id: 3, title: "第三章 · 暮色归途（雪原路灯与风雪归家）" },
@@ -257,7 +667,7 @@
         return l.chapter === ch.id;
       }).forEach(function (l) {
         var isDone = save.completed.indexOf(l.id) !== -1;
-        var isCur = l.id === activeLevelNum;
+        var isCur = l.id === activeLevelNum && (!world || world.getState().mode === "mission");
         var btn = document.createElement("button");
         btn.type = "button";
         btn.className = "lvl-btn" + (isCur ? " current" : "") + (isDone ? " completed" : "");
@@ -330,7 +740,16 @@
   }
 
   function isModalOpen() {
-    return !elStartScreen.hidden || !elPauseModal.hidden || !elWinModal.hidden || !elLevelsModal.hidden || !elGuideModal.hidden;
+    return (
+      !elStartScreen.hidden ||
+      !elPauseModal.hidden ||
+      !elWinModal.hidden ||
+      !elLevelsModal.hidden ||
+      !elGuideModal.hidden ||
+      !elStoryModal.hidden ||
+      !elHideModal.hidden ||
+      !elHandoffModal.hidden
+    );
   }
 
   // ==================== Pointer, Touch Pinch, Wheel & Keyboard Input ====================
@@ -448,17 +867,20 @@
   // Keyboard Controls
   var keysDown = {};
   root.addEventListener("keydown", function (e) {
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
     keysDown[e.code] = true;
     if (e.code === "Escape") {
       if (!elGuideModal.hidden) elGuideModal.hidden = true;
+      else if (!elStoryModal.hidden) elStoryModal.hidden = true;
+      else if (!elHideModal.hidden) elHideModal.hidden = true;
       else if (!elLevelsModal.hidden) elLevelsModal.hidden = true;
       else if (!elPauseModal.hidden) elPauseModal.hidden = true;
-      else if (playing && elWinModal.hidden) openPause();
+      else if (playing && elWinModal.hidden && elHandoffModal.hidden) openPause();
     } else if ((e.code === "KeyZ" || e.code === "Space") && playing && !isModalOpen() && world) {
       e.preventDefault();
       world.toggleFarView();
       updateZoomUI();
-    } else if (e.code === "KeyG" && playing && elWinModal.hidden) {
+    } else if (e.code === "KeyG" && playing && elWinModal.hidden && elHandoffModal.hidden) {
       if (elGuideModal.hidden) openGuide();
       else elGuideModal.hidden = true;
     }
@@ -481,11 +903,18 @@
 
   // ==================== UI Button Wiring ====================
   function openPause() {
-    if (!activeLevelData) return;
-    elPauseInfo.textContent =
-      activeLevelData.id === 0
-        ? "暖屋雪院 · 自由漫步模式"
-        : activeLevelData.chapterName + " · 第 " + activeLevelData.id + " 关《" + activeLevelData.title + "》";
+    if (!activeLevelData || !world) return;
+    var st = world.getState();
+    if (st.mode === "yard") {
+      elPauseInfo.textContent = "暖屋雪院 · 自由漫步模式";
+    } else if (st.mode === "hide_setup") {
+      elPauseInfo.textContent = "亲子雪原藏踪 · 出题人藏身回合";
+    } else if (st.mode === "hide_seek") {
+      elPauseInfo.textContent = "亲子雪原藏踪 · 小侦探寻踪回合";
+    } else {
+      elPauseInfo.textContent =
+        activeLevelData.chapterName + " · 第 " + activeLevelData.id + " 关《" + activeLevelData.title + "》";
+    }
     elPauseModal.hidden = false;
   }
 
@@ -497,6 +926,191 @@
     startLevel(save.currentLevel, true);
   });
 
+  // Jump straight into Chapter 4 Snow Story Theater (first unfinished 19..24 or 19)
+  document.getElementById("btn-start-theater").addEventListener("click", function () {
+    if (Sound) {
+      Sound.unlock();
+      Sound.click();
+    }
+    var targetLvl = 19;
+    for (var id = 19; id <= 24; id++) {
+      if (save.completed.indexOf(id) === -1) {
+        targetLvl = id;
+        break;
+      }
+    }
+    startLevel(targetLvl, true);
+  });
+
+  // Open Parent-Child Hide & Seek Modal
+  document.getElementById("btn-start-hide").addEventListener("click", function () {
+    if (Sound) {
+      Sound.unlock();
+      Sound.click();
+    }
+    openHideModal();
+  });
+  document.getElementById("btn-pause-hide").addEventListener("click", function () {
+    if (Sound) Sound.click();
+    openHideModal();
+  });
+  document.getElementById("btn-levels-hide").addEventListener("click", function () {
+    if (Sound) Sound.click();
+    openHideModal();
+  });
+  document.getElementById("btn-close-hide").addEventListener("click", function () {
+    if (Sound) Sound.click();
+    elHideModal.hidden = true;
+  });
+
+  // Weather picker in Hide Modal
+  elHideModal.querySelectorAll(".weather-opt").forEach(function (wb) {
+    wb.addEventListener("click", function () {
+      if (Sound) Sound.click();
+      hideChoiceWeather = Number(wb.getAttribute("data-weather")) || 0;
+      renderHideModalOptions();
+    });
+  });
+
+  document.getElementById("btn-begin-hiding").addEventListener("click", function () {
+    if (Sound) {
+      Sound.unlock();
+      Sound.click();
+    }
+    beginHideSetup();
+  });
+
+  document.getElementById("btn-play-code").addEventListener("click", function () {
+    if (!Stories) return;
+    if (Sound) {
+      Sound.unlock();
+      Sound.click();
+    }
+    var raw = elHideCodeInput.value;
+    var parsed = Stories.decodeHidePuzzle(raw);
+    if (!parsed) {
+      showHint("藏踪码格式不对哦，请粘贴以 SNOW- 开头的完整藏踪分享码！", 4000);
+      return;
+    }
+    beginHideSeekWithPuzzle(parsed, raw.trim());
+  });
+
+  // Hider Bottom Toolbar Buttons
+  elBtnHiderSprint.addEventListener("click", function () {
+    if (!world) return;
+    if (Sound) Sound.click();
+    var on = world.setHiderSprint();
+    elBtnHiderSprint.setAttribute("aria-pressed", on ? "true" : "false");
+    elBtnHiderSprint.textContent = on ? "🏃 大步快跑：开" : "🏃 大步快跑：关";
+    showHint(on ? "开启大步奔跑！脚印间距变宽啦，小侦探能看出你在这里加速哦！" : "恢复悠闲慢走步距。", 3200);
+  });
+
+  elBtnHiderDecoy.addEventListener("click", function () {
+    if (!world) return;
+    var res = world.spawnHiderDecoy();
+    if (!res.ok) {
+      if (Sound) Sound.click();
+      if (res.reason) showHint(res.reason, 3400);
+      return;
+    }
+    elBtnHiderDecoy.textContent = "🐾 留假岔路 (" + res.count + "/3)";
+    showHint(
+      res.kind === 0
+        ? "已朝旁边踩出一段浅白色的假旧脚印 + 空雪包迷惑小侦探！"
+        : "已朝旁边留下一串滚落松果痕迷惑小侦探！",
+      3800
+    );
+  });
+
+  elBtnHiderCover.addEventListener("click", function () {
+    if (!world) return;
+    if (Sound) Sound.click();
+    var nextCover = world.cycleHiderCover();
+    elBtnHiderCover.textContent = "⛺ 藏进：" + (COVER_LABELS[nextCover] || "圆雪包");
+  });
+
+  elBtnHiderDone.addEventListener("click", function () {
+    if (!world || !Stories) return;
+    var res = world.finishHiding();
+    if (!res.ok) {
+      if (Sound) Sound.click();
+      showHint(res.reason, 4000);
+      return;
+    }
+    if (Sound && Sound.theater) Sound.theater();
+    activeHidePuzzle = res.puzzle;
+    activeHideShareCode = Stories.encodeHidePuzzle(res.puzzle);
+    // Immediately rebuild scene at cabin front door so nothing peeks behind handoff card!
+    var arena = Levels.buildHideArena(res.puzzle.seed, res.puzzle.weather);
+    activeLevelData = arena;
+    world.toggleFarView(false);
+    world.startHideSeek(arena, res.puzzle);
+    updateZoomUI();
+    setHiderToolbarVisible(false);
+
+    elHandoffCodeOut.value = activeHideShareCode;
+    elHandoffModal.hidden = false;
+  });
+
+  document.getElementById("btn-copy-handoff").addEventListener("click", function () {
+    if (Sound) Sound.click();
+    copyShareCode(elHandoffCodeOut, document.getElementById("btn-copy-handoff"));
+  });
+
+  document.getElementById("btn-win-copy").addEventListener("click", function () {
+    if (Sound) Sound.click();
+    copyShareCode(elWinShareInput, document.getElementById("btn-win-copy"));
+  });
+
+  document.getElementById("btn-start-seeking").addEventListener("click", function () {
+    if (Sound) {
+      Sound.unlock();
+      Sound.click();
+    }
+    elHandoffModal.hidden = true;
+    elHudLevel.textContent = "亲子藏踪·找";
+    if (world) renderMissionTicket(world.getState().animals);
+    showHint("🔍 小侦探出发！先看门前的立体脚印对照图鉴猜是谁，小心浅白假岔路哦！", 5600);
+  });
+
+  // Story Theater Modal Buttons
+  document.getElementById("btn-close-story").addEventListener("click", function () {
+    if (Sound) Sound.click();
+    elStoryModal.hidden = true;
+  });
+  document.getElementById("btn-story-continue").addEventListener("click", function () {
+    if (Sound) Sound.click();
+    elStoryModal.hidden = true;
+  });
+  document.getElementById("btn-win-story").addEventListener("click", function () {
+    if (Sound) Sound.click();
+    theaterFrameIdx = 0;
+    openStoryModal();
+  });
+  document.getElementById("btn-theater-prev").addEventListener("click", function () {
+    if (!activeLevelData || !Stories) return;
+    if (Sound) Sound.click();
+    theaterFrameIdx = Math.max(0, theaterFrameIdx - 1);
+    renderTheaterFrame(Stories.byLevel(activeLevelData.id));
+  });
+  document.getElementById("btn-theater-next").addEventListener("click", function () {
+    if (!activeLevelData || !Stories) return;
+    if (Sound) Sound.click();
+    var stStory = Stories.byLevel(activeLevelData.id);
+    if (!stStory) return;
+    theaterFrameIdx = Math.min(stStory.frames.length - 1, theaterFrameIdx + 1);
+    renderTheaterFrame(stStory);
+  });
+  document.getElementById("btn-theater-speak").addEventListener("click", function () {
+    if (!activeLevelData || !Stories || !Sound) return;
+    var stStory = Stories.byLevel(activeLevelData.id);
+    if (!stStory || !stStory.frames[theaterFrameIdx]) return;
+    var fr = stStory.frames[theaterFrameIdx];
+    Sound.unlock();
+    Sound.speak(fr.step + "。" + fr.caption);
+  });
+
+  // Standard Navigation Buttons
   document.getElementById("btn-open-levels").addEventListener("click", function () {
     if (Sound) Sound.click();
     openLevelsModal();
@@ -574,11 +1188,23 @@
   });
   document.getElementById("btn-restart").addEventListener("click", function () {
     if (Sound) Sound.click();
-    startLevel(activeLevelNum, true);
+    var mode = world ? world.getState().mode : "mission";
+    if (mode === "hide_seek" && activeHidePuzzle) {
+      beginHideSeekWithPuzzle(activeHidePuzzle, activeHideShareCode);
+    } else if (mode === "hide_setup") {
+      beginHideSetup();
+    } else {
+      startLevel(activeLevelNum, true);
+    }
   });
 
   elBtnNextLevel.addEventListener("click", function () {
     if (Sound) Sound.click();
+    var mode = world ? world.getState().mode : "mission";
+    if (mode === "hide_seek") {
+      openHideModal();
+      return;
+    }
     if (activeLevelNum >= Levels.COUNT) {
       startLevel(0, true);
     } else {
@@ -599,9 +1225,10 @@
     .then(function (assets) {
       world = World3D.createWorld(elCanvas, assets, {
         onRescue: onRescueAnimal,
+        onClueFound: onClueFound,
         onLevelComplete: onLevelComplete,
         onHint: function (msg) {
-          showHint(msg, 4000);
+          showHint(msg, 4200);
         },
       });
       guideViewer = World3D.createGuideViewer(elGuideCanvas, assets);
@@ -627,7 +1254,7 @@
           return;
         }
 
-        if (elPauseModal.hidden) {
+        if (elPauseModal.hidden && elStoryModal.hidden && elHideModal.hidden && elHandoffModal.hidden) {
           world.update(dt, getKeyboardVector());
         }
         world.render();

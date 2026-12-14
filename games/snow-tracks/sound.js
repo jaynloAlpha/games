@@ -161,6 +161,21 @@
     tone(540, 660, 0.065, "sine", 0.08, 0);
   }
 
+  function playClueChime() {
+    if (muted) return;
+    tone(587.33, 587.33, 0.16, "triangle", 0.11, 0);
+    tone(783.99, 783.99, 0.18, "sine", 0.11, 0.09);
+    tone(1046.5, 1046.5, 0.28, "sine", 0.10, 0.18);
+  }
+
+  function playTheaterChime() {
+    if (muted) return;
+    var notes = [392.0, 493.88, 587.33, 783.99];
+    for (var i = 0; i < notes.length; i++) {
+      tone(notes[i], notes[i], 0.34, "sine", 0.09, i * 0.075);
+    }
+  }
+
   function speak(text) {
     if (muted || !text || !root.speechSynthesis) return;
     try {
@@ -195,6 +210,8 @@
     cabinHome: playCabinHome,
     puff: playSmokePuff,
     click: playClick,
+    clue: playClueChime,
+    theater: playTheaterChime,
     speak: speak,
     isMuted: function () {
       return muted;

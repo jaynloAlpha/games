@@ -419,10 +419,368 @@
       lanterns: [[-6.4, 6.4], [6.6, 6.2], [6.4, -6.2], [-6.4, -6.4]],
       barriers: [[0.0, 12.4, 1.4], [0.0, -11.8, 1.4], [-11.8, 0.0, 1.35], [12.0, 0.0, 1.35]],
     },
+
+    // ==================== CHAPTER 4: 雪地剧场 (19 - 24 · 新旧足迹、步距与侦探推理) ====================
+    {
+      id: 19,
+      chapter: 4,
+      chapterName: "第四章 · 雪地剧场",
+      title: "新雪与旧脚印",
+      subtitle: "浅白模糊的是旧脚印，墨黑清晰的是新脚印！先找线索再接小鹿和雪兔回家",
+      radius: 22,
+      dusk: 0.06,
+      snowRate: 0.18,
+      trackFade: 0.0,
+      wind: [0.88, -0.25],
+      oldTrails: [
+        {
+          species: "fawn",
+          start: [-1.4, 4.2],
+          end: [-8.6, 4.8],
+          bend: 1.5,
+          prop: "TreeStump",
+          hint: "这串蹄印已经被新雪盖得浅浅发白啦，小梅花鹿早就离开旧树桩咯！去找墨色深的新脚印吧！",
+        },
+        {
+          species: "hare",
+          start: [1.6, 4.4],
+          end: [8.4, 3.6],
+          bend: -1.3,
+          prop: "SnowMound",
+          hint: "这个扁扁的旧雪包和浅白跳印是更早留下的，快去追墨色清晰的新跳跳印吧！",
+        },
+      ],
+      targets: [
+        {
+          species: "fawn",
+          waypoints: [[-1.4, 4.2], [-3.8, 7.6], [-6.8, 10.4], [-10.8, 12.2]],
+          pos: [-10.8, 12.2],
+        },
+        {
+          species: "hare",
+          waypoints: [[1.6, 4.4], [4.4, 7.4], [7.8, 9.8], [11.4, 11.6]],
+          pos: [11.4, 11.6],
+        },
+      ],
+      clues: [
+        {
+          id: "c19_old",
+          pos: [-4.6, 4.7],
+          title: "被雪半盖的浅白旧印",
+          detail: "脚印泛白浅淡，说明下雪前就已经踩下，动物早已离开旧歇脚处啦。",
+        },
+        {
+          id: "c19_fresh",
+          pos: [-3.8, 7.6],
+          title: "墨色锐利的新蹄印",
+          detail: "印心墨黑、冰蓝凹边分明，这才是小梅花鹿刚刚走过的新路线！",
+        },
+      ],
+      decoys: [],
+      woods: [[0.2, 8.6]],
+      lanterns: [],
+      barriers: [],
+    },
+    {
+      id: 20,
+      chapter: 4,
+      chapterName: "第四章 · 雪地剧场",
+      title: "突然加快的脚步",
+      subtitle: "白雪兔的脚印间距为什么突然拉大两倍？顺着线索还原雪地小故事！",
+      radius: 23,
+      dusk: 0.10,
+      snowRate: 0.24,
+      trackFade: 0.0,
+      wind: [0.82, -0.45],
+      targets: [
+        {
+          species: "hare",
+          waypoints: [[0.8, 4.4], [3.2, 6.2], [5.8, 7.6], [10.4, 10.6], [14.8, 12.8]],
+          pos: [14.8, 12.8],
+          sprintFromSeg: 2,
+        },
+        {
+          species: "boar",
+          trackStart: [-2.2, 4.2],
+          pos: [-10.8, 8.8],
+          bend: 2.4,
+        },
+      ],
+      clues: [
+        {
+          id: "c20_calm",
+          pos: [3.2, 6.2],
+          title: "紧密均匀的慢跳印",
+          detail: "起初脚印一步挨着一步，说明白雪兔正在悠闲地散步觅食。",
+        },
+        {
+          id: "c20_cone",
+          pos: [5.8, 7.6],
+          prop: "PineConeProp",
+          scale: 1.55,
+          title: "树顶砸落的大松果",
+          detail: "啪嗒！沉甸甸的松果带着积雪掉在脚边，把小雪兔吓了一大跳！",
+        },
+        {
+          id: "c20_sprint",
+          pos: [9.4, 9.9],
+          title: "步距拉宽两倍的飞奔印",
+          detail: "脚印间距突然拉大近两倍——小雪兔正朝东北方的圆雪包飞奔躲藏！",
+        },
+      ],
+      decoys: [],
+      woods: [[-6.2, 6.6], [7.6, 5.2]],
+      lanterns: [],
+      barriers: [[8.2, 12.6, 1.25]],
+    },
+    {
+      id: 21,
+      chapter: 4,
+      chapterName: "第四章 · 雪地剧场",
+      title: "雪地上的翅膀印",
+      subtitle: "赤狐脚印紧跟着雪兔印，林间空地却出现一对巨大的扇形翅膀压痕！",
+      radius: 24,
+      dusk: 0.22,
+      snowRate: 0.34,
+      trackFade: 0.005,
+      wind: [-0.85, 0.38],
+      targets: [
+        {
+          species: "hare",
+          waypoints: [[-1.4, 4.2], [-3.8, 6.8], [-6.2, 9.4], [-10.6, 10.8], [-14.2, 11.6]],
+          pos: [-14.2, 11.6],
+          sprintFromSeg: 2,
+        },
+        {
+          species: "fox",
+          waypoints: [[0.8, 4.4], [-2.6, 6.8], [-5.6, 9.1], [-4.8, 12.8], [-3.4, 16.0]],
+          pos: [-3.4, 16.0],
+          sprintFromSeg: 2,
+        },
+      ],
+      clues: [
+        {
+          id: "c21_follow",
+          pos: [-3.2, 6.8],
+          title: "一前一后的两串足迹",
+          detail: "一字梅花狐狸印悄悄跟在 Y 字雪兔跳印后面，一齐走向林间空地。",
+        },
+        {
+          id: "c21_wings",
+          pos: [-6.0, 9.4],
+          prop: "TrackWingSweep",
+          scale: 1.45,
+          rot: 0.55,
+          title: "扇形展开的翅膀雪印",
+          detail: "宽大的飞羽在雪面上扫出对称扇印——一只大猫头鹰刚刚从头顶俯冲掠过！",
+        },
+        {
+          id: "c21_feather",
+          pos: [-7.4, 10.2],
+          prop: "ClueFeather",
+          scale: 1.15,
+          rot: -0.4,
+          title: "掉落的斑纹飞羽",
+          detail: "猫头鹰留下一根斑纹飞羽，赤狐和白雪兔都被吓得迈开大步分头藏起来啦！",
+        },
+      ],
+      decoys: [],
+      woods: [[-8.6, 6.8], [2.4, 9.4]],
+      lanterns: [[-5.0, 5.4]],
+      barriers: [[-8.6, 13.8, 1.25]],
+    },
+    {
+      id: 22,
+      chapter: 4,
+      chapterName: "第四章 · 雪地剧场",
+      title: "谁偷吃了喂鸟台？",
+      subtitle: "侦探案①：木屋喂鸟台空啦！找齐三处现场线索，指认贪吃的小访客",
+      radius: 24,
+      dusk: 0.16,
+      snowRate: 0.28,
+      trackFade: 0.004,
+      wind: [0.88, -0.32],
+      extraProps: [
+        { type: "WoodBirdFeeder", x: 2.8, z: 2.4, rot: -0.45, scale: 1.05, radius: 0.48 },
+      ],
+      oldTrails: [
+        {
+          species: "bird",
+          waypoints: [[2.6, 2.9], [1.4, 5.4], [-0.4, 8.2]],
+          end: [-0.4, 8.2],
+          prop: "TreeStump",
+          hint: "这串三趾竹叶印已经被雪盖得发白，说明雪松鸡是昨天来喂鸟台的哦！",
+        },
+      ],
+      targets: [
+        {
+          species: "squirrel",
+          waypoints: [[3.1, 2.3], [5.8, 1.0], [8.8, -1.6], [12.4, -4.8]],
+          pos: [12.4, -4.8],
+        },
+      ],
+      clues: [
+        {
+          id: "c22_feeder",
+          pos: [2.4, 3.2],
+          title: "空喂鸟台与浅白旧鸟印",
+          detail: "喂鸟台里的松子不见了！台下的雪松鸡三趾印泛白模糊，是昨天留下的旧印。",
+        },
+        {
+          id: "c22_shells",
+          pos: [5.8, 1.0],
+          prop: "ClueShellHeap",
+          scale: 1.25,
+          rot: 0.3,
+          title: "新鲜的松果鳞片壳堆",
+          detail: "雪面上散落着刚剥开的红褐色松果鳞片壳，小馋猫边跑边剥果子吃！",
+        },
+        {
+          id: "c22_paws",
+          pos: [8.6, -1.4],
+          title: "墨黑清晰的并排四爪印",
+          detail: "新鲜的四颗小爪印成对并排，一路通向东北方的大雪松！",
+        },
+      ],
+      decoys: [
+        { kind: "mound", start: [3.2, 3.6], end: [9.2, 7.6], bend: 1.6 },
+      ],
+      woods: [[6.4, -3.6], [-4.2, 5.6]],
+      lanterns: [],
+      barriers: [[9.2, -5.6, 1.2]],
+    },
+    {
+      id: 23,
+      chapter: 4,
+      chapterName: "第四章 · 雪地剧场",
+      title: "啃树皮的夜访客",
+      subtitle: "侦探案②：小灌木被谁啃出整齐的斜切口？集齐三条线索揭晓答案",
+      radius: 25,
+      dusk: 0.34,
+      snowRate: 0.42,
+      trackFade: 0.007,
+      wind: [-0.78, -0.55],
+      oldTrails: [
+        {
+          species: "fawn",
+          waypoints: [[-2.4, 3.8], [-5.2, 5.0], [-8.8, 3.8]],
+          end: [-8.8, 3.8],
+          prop: "TreeStump",
+          hint: "小梅花鹿的尖蹄印已经发白陈旧，而且小鹿啃树皮不会留下整齐切口哦。",
+        },
+      ],
+      targets: [
+        {
+          species: "hare",
+          waypoints: [[-3.8, 5.6], [-6.8, 8.0], [-10.8, 10.6], [-14.0, 12.4]],
+          pos: [-14.0, 12.4],
+          sprintFromSeg: 1,
+        },
+        {
+          species: "boar",
+          trackStart: [2.4, 4.2],
+          pos: [11.6, 8.2],
+          bend: -2.6,
+        },
+      ],
+      clues: [
+        {
+          id: "c23_twig",
+          pos: [-3.8, 5.5],
+          prop: "ClueGnawedTwig",
+          scale: 1.25,
+          rot: 0.5,
+          title: "整齐的 45° 斜切啃痕",
+          detail: "嫩树枝像被小剪刀一样斜斜切断，雪地上掉着亮黄色的新鲜木屑！",
+        },
+        {
+          id: "c23_oldfawn",
+          pos: [-5.4, 4.9],
+          title: "泛白陈旧的幼鹿蹄印",
+          detail: "旁边虽然有小鹿蹄印，但已被新雪盖得浅浅发白，并不是刚来的访客。",
+        },
+        {
+          id: "c23_sprint",
+          pos: [-7.0, 8.1],
+          title: "大步跳开的新鲜 Y 字印",
+          detail: "前二大、后二小的深墨色跳跳印从灌木旁大步蹦向西北方的圆雪包！",
+        },
+      ],
+      decoys: [],
+      woods: [[-8.6, 9.2], [6.6, 6.2]],
+      lanterns: [[-4.8, 6.6]],
+      barriers: [[-10.2, 7.2, 1.25]],
+    },
+    {
+      id: 24,
+      chapter: 4,
+      chapterName: "第四章 · 雪地剧场",
+      title: "风雪前的集合哨",
+      subtitle: "终章剧场：分辨浅白旧印与加速新足迹，在风雪前接小鹿、赤狐和雪松鸡回家！",
+      radius: 27,
+      dusk: 0.86,
+      snowRate: 0.84,
+      trackFade: 0.015,
+      wind: [0.88, 0.42],
+      oldTrails: [
+        {
+          species: "fox",
+          start: [1.8, 4.2],
+          end: [9.4, 10.2],
+          bend: 2.0,
+          prop: "FallenLog",
+          hint: "南坡这串狐狸印已经发白变旧啦，赤狐傍晚换去北边林子避风咯！",
+        },
+      ],
+      targets: [
+        { species: "fawn", trackStart: [-2.6, 4.6], pos: [-13.6, 10.2], bend: 3.0 },
+        {
+          species: "fox",
+          waypoints: [[2.2, -2.6], [5.8, -5.8], [10.4, -9.2], [14.2, -11.4]],
+          pos: [14.2, -11.4],
+          sprintFromSeg: 1,
+        },
+        { species: "bird", trackStart: [-2.2, -3.2], pos: [-10.8, -12.6], bend: -2.6 },
+      ],
+      clues: [
+        {
+          id: "c24_old",
+          pos: [5.2, 7.0],
+          title: "南坡发白的白天旧狐印",
+          detail: "往南的梅花印早已被暮雪盖得发白，去木屋北边找新鲜墨黑的狐狸脚印吧！",
+        },
+        {
+          id: "c24_wing",
+          pos: [5.8, -5.8],
+          prop: "TrackWingSweep",
+          scale: 1.4,
+          rot: -0.6,
+          title: "北林翅膀印与加速狐步",
+          detail: "北林雪地上有大鸟掠过的扇形翅膀印，赤狐正迈开大步朝东北倒木奔去！",
+        },
+      ],
+      decoys: [],
+      woods: [[-7.8, 7.4], [8.2, -7.2], [-6.2, -7.8]],
+      lanterns: [[-6.2, 6.2], [6.4, -6.0], [-5.4, -6.4]],
+      barriers: [[-7.2, 11.0, 1.3], [8.6, -4.4, 1.3]],
+    },
   ];
 
+  function nearPolyline(x, z, wps, minDist) {
+    for (var k = 0; k < wps.length - 1; k++) {
+      var ax = wps[k][0], az = wps[k][1];
+      var bx = wps[k + 1][0], bz = wps[k + 1][1];
+      var vx = bx - ax, vz = bz - az;
+      var l2 = vx * vx + vz * vz || 1;
+      var u = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / l2));
+      if (Math.hypot(x - (ax + vx * u), z - (az + vz * u)) < minDist) return true;
+    }
+    return false;
+  }
+
   function generateForestLayout(lvl) {
-    var rng = mulberry32(lvl.id * 977 + 1337);
+    var seedNum = typeof lvl.customSeed === "number" ? lvl.customSeed : (lvl.id * 977 + 1337);
+    var rng = mulberry32(seedNum);
     var R = lvl.radius;
     var trees = [];
     var rocks = [
@@ -442,22 +800,52 @@
       });
     });
 
-    // Build waypoints for every target trail & decoy trail first so trees never block trails!
-    var builtTargets = lvl.targets.map(function (t, idx) {
-      var wps = buildTrailWaypoints(t.trackStart, t.pos, t.bend || 2.0, lvl.id * 100 + idx * 17);
+    // Build waypoints for every target trail, decoy trail & old trail first so trees never block trails!
+    var builtTargets = (lvl.targets || []).map(function (t, idx) {
+      var wps = Array.isArray(t.waypoints) && t.waypoints.length >= 2
+        ? t.waypoints.map(function (p) { return p.slice(); })
+        : buildTrailWaypoints(t.trackStart, t.pos, t.bend || 2.0, lvl.id * 100 + idx * 17);
       return {
         species: t.species,
         pos: t.pos,
         waypoints: wps,
+        sprintFromSeg: typeof t.sprintFromSeg === "number" ? t.sprintFromSeg : -1,
+        strideMult: t.strideMult || 1.0,
+        coverKind: t.coverKind || null,
       };
     });
 
     var builtDecoys = (lvl.decoys || []).map(function (d, idx) {
+      var wps = Array.isArray(d.waypoints) && d.waypoints.length >= 2
+        ? d.waypoints.map(function (p) { return p.slice(); })
+        : buildTrailWaypoints(d.start, d.end, d.bend || 1.5, lvl.id * 200 + idx * 31);
       return {
         kind: d.kind,
         end: d.end,
-        waypoints: buildTrailWaypoints(d.start, d.end, d.bend || 1.5, lvl.id * 200 + idx * 31),
+        waypoints: wps,
       };
+    });
+
+    var builtOldTrails = (lvl.oldTrails || []).map(function (ot, idx) {
+      var wps = Array.isArray(ot.waypoints) && ot.waypoints.length >= 2
+        ? ot.waypoints.map(function (p) { return p.slice(); })
+        : buildTrailWaypoints(ot.start, ot.end, ot.bend || 1.5, lvl.id * 300 + idx * 43);
+      return {
+        species: ot.species,
+        end: ot.end,
+        prop: ot.prop || "TreeStump",
+        hint: ot.hint || "",
+        snowCover: typeof ot.snowCover === "number" ? ot.snowCover : 0.78,
+        waypoints: wps,
+      };
+    });
+
+    var builtClues = (lvl.clues || []).map(function (c) {
+      return Object.assign({}, c);
+    });
+
+    var builtExtraProps = (lvl.extraProps || []).map(function (p) {
+      return Object.assign({}, p);
     });
 
     function nearProtected(x, z, minDist) {
@@ -466,15 +854,21 @@
       for (var i = 0; i < builtTargets.length; i++) {
         var tp = builtTargets[i].pos;
         if (Math.hypot(x - tp[0], z - tp[1]) < 2.8) return true;
-        var wps = builtTargets[i].waypoints;
-        for (var k = 0; k < wps.length - 1; k++) {
-          var ax = wps[k][0], az = wps[k][1];
-          var bx = wps[k + 1][0], bz = wps[k + 1][1];
-          var vx = bx - ax, vz = bz - az;
-          var l2 = vx * vx + vz * vz || 1;
-          var u = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / l2));
-          if (Math.hypot(x - (ax + vx * u), z - (az + vz * u)) < minDist) return true;
-        }
+        if (nearPolyline(x, z, builtTargets[i].waypoints, minDist)) return true;
+      }
+      for (var d = 0; d < builtDecoys.length; d++) {
+        if (Math.hypot(x - builtDecoys[d].end[0], z - builtDecoys[d].end[1]) < 2.1) return true;
+        if (nearPolyline(x, z, builtDecoys[d].waypoints, minDist * 0.85)) return true;
+      }
+      for (var o = 0; o < builtOldTrails.length; o++) {
+        if (Math.hypot(x - builtOldTrails[o].end[0], z - builtOldTrails[o].end[1]) < 2.2) return true;
+        if (nearPolyline(x, z, builtOldTrails[o].waypoints, minDist * 0.85)) return true;
+      }
+      for (var c = 0; c < builtClues.length; c++) {
+        if (Math.hypot(x - builtClues[c].pos[0], z - builtClues[c].pos[1]) < 2.2) return true;
+      }
+      for (var ep = 0; ep < builtExtraProps.length; ep++) {
+        if (Math.hypot(x - builtExtraProps[ep].x, z - builtExtraProps[ep].z) < 2.0) return true;
       }
       for (var w = 0; w < (lvl.woods || []).length; w++) {
         if (Math.hypot(x - lvl.woods[w][0], z - lvl.woods[w][1]) < 1.9) return true;
@@ -513,12 +907,12 @@
     });
 
     // Scatter clustered natural pine groves across the snowfield + soft boundary ring
-    var desiredTrees = Math.round(R * 2.5);
+    var desiredTrees = Math.round(R * (lvl.treeDensity || 2.5));
     var attempts = 0;
     while (trees.length < desiredTrees && attempts < 900) {
       attempts++;
       var ang = rng() * Math.PI * 2;
-      var dist = 5.2 + Math.pow(rng(), 0.72) * (R + 2.5 - 5.2);
+      var dist = 5.4 + Math.pow(rng(), 0.72) * (R + 2.5 - 5.4);
       var tx = Math.cos(ang) * dist;
       var tz = Math.sin(ang) * dist;
       if (nearProtected(tx, tz, 1.55)) continue;
@@ -546,8 +940,13 @@
       snowRate: lvl.snowRate,
       trackFade: lvl.trackFade,
       wind: lvl.wind,
+      hideSeed: lvl.hideSeed || 0,
+      hideWeather: lvl.hideWeather || 0,
       targets: builtTargets,
       decoys: builtDecoys,
+      oldTrails: builtOldTrails,
+      clues: builtClues,
+      extraProps: builtExtraProps,
       woods: (lvl.woods || []).slice(),
       lanterns: (lvl.lanterns || []).slice(),
       trees: trees,
@@ -561,7 +960,7 @@
       chapter: 0,
       chapterName: "自由漫步 · 暖屋雪院",
       title: "暖屋雪院",
-      subtitle: "和救回来的小动物们一起在雪地里踩脚印、摇松雪、添柴看烟圈吧！",
+      subtitle: "和救回来的小动物们一起在雪地里踩脚印、喂松子、添柴看烟圈吧！",
       radius: 19,
       dusk: 0.12,
       snowRate: 0.30,
@@ -576,6 +975,39 @@
     return generateForestLayout(base);
   }
 
+  function createHideArenaLevel(seed, weather) {
+    var s = (Number(seed) || 2026) & 0xffff;
+    var w = Math.max(0, Math.min(2, Number(weather) || 0));
+    var presets = [
+      { dusk: 0.04, snowRate: 0.12, trackFade: 0.0, wind: [0.88, -0.28], lanterns: [] },
+      { dusk: 0.26, snowRate: 0.45, trackFade: 0.005, wind: [-0.84, 0.42], lanterns: [[-5.6, 5.6], [5.8, -4.8]] },
+      { dusk: 0.84, snowRate: 0.78, trackFade: 0.010, wind: [0.86, 0.44], lanterns: [[-5.8, 5.8], [6.0, 5.6], [5.8, -5.8], [-5.8, -5.6]] },
+    ];
+    var p = presets[w];
+    var base = {
+      id: -1,
+      customSeed: s * 131 + 7919,
+      hideSeed: s,
+      hideWeather: w,
+      treeDensity: 2.15,
+      chapter: 0,
+      chapterName: "亲子藏踪 · 双人同乐",
+      title: "亲子雪原藏踪",
+      subtitle: "仔细分辨地上的真实动物脚印与假脚印岔路，找出藏起来的小动物并领回暖木屋！",
+      radius: 22,
+      dusk: p.dusk,
+      snowRate: p.snowRate,
+      trackFade: p.trackFade,
+      wind: p.wind,
+      targets: [],
+      decoys: [],
+      woods: [[-6.2, 4.8], [6.4, -3.8]],
+      lanterns: p.lanterns,
+      barriers: [[-7.6, 8.6, 1.25], [8.2, -7.4, 1.25], [7.8, 7.6, 1.2]],
+    };
+    return generateForestLayout(base);
+  }
+
   root.SnowTracksLevels = {
     COUNT: RAW_LEVELS.length,
     ALL: RAW_LEVELS,
@@ -584,5 +1016,6 @@
       var idx = Math.max(0, Math.min(RAW_LEVELS.length - 1, (levelNumber || 1) - 1));
       return generateForestLayout(RAW_LEVELS[idx]);
     },
+    buildHideArena: createHideArenaLevel,
   };
 })(window);

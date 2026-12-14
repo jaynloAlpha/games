@@ -606,6 +606,324 @@ button:focus-visible {
   color: var(--ink);
 }
 
+/* Stage 1 Expansion: Start Mode Chips, Story Theater, Detective & Hide-and-Seek */
+.start-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.accent-chip-btn {
+  background: #fde7c0;
+  font-size: 14px;
+}
+
+.accent-chip-btn:hover:not(:disabled) {
+  background: #fbdca6;
+}
+
+.ticket-story-btn {
+  background: #fde7c0;
+  border-color: var(--ink);
+}
+
+.ticket-story-btn.ready {
+  background: #dff0e5;
+  border-color: var(--pine-ok);
+  color: #19442b;
+}
+
+.split-footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* Hider Bottom Floating Toolbar */
+.hide-toolbar {
+  position: absolute;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 14;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  max-width: min(95vw, 720px);
+  background: rgba(250, 248, 243, 0.96);
+  border: 2.5px solid var(--ink);
+  border-radius: 20px;
+  box-shadow: 4px 4px 0 var(--shadow-blue);
+}
+
+.hide-toolbar .pill-btn[aria-pressed="true"] {
+  background: #fde4b8;
+  color: #1f1409;
+}
+
+.hider-done-btn {
+  font-size: 15px;
+  padding: 8px 18px;
+  border-radius: 999px;
+}
+
+.app.hider-active .hint-banner {
+  bottom: max(86px, calc(env(safe-area-inset-bottom) + 74px));
+}
+
+/* Story Theater & Snow Detective Modal */
+.story-card,
+.hide-card {
+  width: min(100%, 620px);
+}
+
+.story-scroll {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 3px;
+}
+
+.story-clues-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.clue-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 12px;
+  border-radius: 13px;
+  background: var(--paper-warm);
+  border: 1.5px solid rgba(20, 25, 32, 0.25);
+  font-size: 13px;
+}
+
+.clue-row.found {
+  background: #e7f3eb;
+  border-color: var(--pine-ok);
+}
+
+.clue-row b {
+  display: block;
+  font-size: 13.5px;
+  margin-bottom: 2px;
+}
+
+.clue-row p {
+  margin: 0;
+  color: var(--ink-soft);
+  line-height: 1.42;
+}
+
+.detective-panel {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #fdf2dc;
+  border: 2px solid var(--ink);
+}
+
+.detective-question {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.45;
+}
+
+.detective-suspects {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.suspect-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: var(--paper);
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+.suspect-btn.correct {
+  background: #daf0e2;
+  border-color: var(--pine-ok);
+}
+
+.suspect-btn.wrong {
+  background: #f5ebe6;
+  opacity: 0.78;
+}
+
+.suspect-svg {
+  width: 34px;
+  height: 34px;
+}
+
+.suspect-svg svg {
+  width: 100%;
+  height: 100%;
+}
+
+.detective-feedback {
+  margin: 10px 0 0;
+  padding: 8px 11px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1.5px solid rgba(20, 25, 32, 0.2);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.theater-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--paper-warm);
+  border: 2px solid var(--ink);
+}
+
+.theater-svg-box {
+  width: 100%;
+  max-height: 185px;
+  display: flex;
+  justify-content: center;
+}
+
+.theater-svg-box svg {
+  width: 100%;
+  max-width: 360px;
+  height: auto;
+  display: block;
+}
+
+.theater-step-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.theater-caption {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.theater-controls {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 8px;
+}
+
+.story-locked-tip {
+  margin: 2px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #eef3f8;
+  border: 1.5px dashed var(--shadow-blue-deep);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+/* Parent-Child Hide & Seek Modal & Handoff Screen */
+.hide-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hide-section h3 {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  color: var(--shadow-blue-deep);
+}
+
+.hide-species-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.hide-sp-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 13px;
+  background: var(--paper-warm);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.hide-sp-btn.selected,
+.weather-opt.selected {
+  background: #fde4b8;
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+.hide-weather-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.hide-divider {
+  border-top: 1.5px dashed rgba(20, 25, 32, 0.22);
+  margin: 4px 0;
+}
+
+.share-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.code-input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 6px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--ink);
+  font: 700 13px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.hide-presets-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.handoff-backdrop {
+  justify-content: center;
+  background: radial-gradient(circle at 50% 35%, #f7f9fc 0%, #dce6f1 100%);
+}
+
 /* Mobile & Portrait iPad Responsive Rules */
 @media (max-width: 720px) {
   .hud {
@@ -629,13 +947,19 @@ button:focus-visible {
     margin-left: 0;
     margin-bottom: max(8px, env(safe-area-inset-bottom));
   }
-  .guide-tabs {
-    grid-template-columns: repeat(3, 1fr);
+  .guide-tabs,
+  .hide-species-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
-  .guide-body {
+  .guide-body,
+  .split-footer,
+  .hide-presets-row {
     grid-template-columns: 1fr;
   }
   .guide-stage-wrap {
     min-height: 195px;
+  }
+  .app.hider-active .hint-banner {
+    bottom: max(126px, calc(env(safe-area-inset-bottom) + 114px));
   }
 }

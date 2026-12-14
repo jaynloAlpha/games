@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="description" content="欧漫清线绘本风格的 3D 冬日雪原寻踪游戏：顺着六种真实动物脚印走进松林，领迷路的小动物循着炊烟回暖木屋。">
+  <meta name="description" content="欧漫清线绘本风格的 3D 冬日雪原寻踪游戏：分辨新旧动物足迹、解开雪地侦探剧场、与家人同玩亲子藏踪，领迷路小动物循着炊烟回暖木屋。">
   <title>踏雪寻踪：暖屋守林人</title>
-  <link rel="stylesheet" href="game.css?v=1">
+  <link rel="stylesheet" href="game.css?v=2">
 </head>
 <body>
   <main id="app" class="app" aria-label="踏雪寻踪：暖屋守林人">
-    <canvas id="snow-canvas" class="snow-canvas" aria-label="三维雪原游戏画布：拖动或点击雪地引导守林人行走"></canvas>
+    <canvas id="snow-canvas" class="snow-canvas" aria-label="三维雪原游戏画布：拖动或点击雪地引导角色行走"></canvas>
 
     <!-- Top Gameplay HUD -->
     <header id="hud" class="hud" hidden>
@@ -35,6 +35,22 @@
       </div>
     </header>
 
+    <!-- Bottom Action Toolbar during Parent-Child Hide & Seek Setup Turn -->
+    <div id="hide-toolbar" class="hide-toolbar" hidden>
+      <button id="btn-hider-sprint" class="ink-btn pill-btn" type="button" aria-pressed="false">
+        🏃 大步快跑：关
+      </button>
+      <button id="btn-hider-decoy" class="ink-btn pill-btn" type="button">
+        🐾 留假岔路 (0/3)
+      </button>
+      <button id="btn-hider-cover" class="ink-btn pill-btn" type="button">
+        ⛺ 藏进：圆雪包
+      </button>
+      <button id="btn-hider-done" class="ink-btn primary-btn hider-done-btn" type="button">
+        🌲 就藏在这里！
+      </button>
+    </div>
+
     <!-- Gentle Story & Clue Hint Banner -->
     <p id="hint-banner" class="hint-banner" hidden aria-live="polite"></p>
 
@@ -48,8 +64,12 @@
           <button id="btn-start" class="ink-btn primary-btn" type="button" disabled>
             <span id="btn-start-text">正在铺雪…</span>
           </button>
+          <div class="start-mode-grid">
+            <button id="btn-start-theater" class="ink-btn secondary-btn accent-chip-btn" type="button">🎭 雪地剧场·新</button>
+            <button id="btn-start-hide" class="ink-btn secondary-btn accent-chip-btn" type="button">🙈 亲子藏踪·新</button>
+          </div>
           <div class="start-sub-actions">
-            <button id="btn-open-levels" class="ink-btn secondary-btn" type="button">选关 (18)</button>
+            <button id="btn-open-levels" class="ink-btn secondary-btn" type="button">选关 (24)</button>
             <button id="btn-yard" class="ink-btn secondary-btn" type="button">暖屋雪院</button>
             <button id="btn-start-guide" class="ink-btn secondary-btn" type="button">3D 足迹图鉴</button>
           </div>
@@ -64,8 +84,9 @@
         <p id="pause-level-info" class="modal-sub"></p>
         <div class="stack-actions">
           <button id="btn-resume" class="ink-btn primary-btn" type="button">继续踏雪</button>
-          <button id="btn-restart" class="ink-btn secondary-btn" type="button">重新开始本关</button>
-          <button id="btn-pause-levels" class="ink-btn secondary-btn" type="button">选择其他关卡</button>
+          <button id="btn-restart" class="ink-btn secondary-btn" type="button">重新开始本局</button>
+          <button id="btn-pause-hide" class="ink-btn secondary-btn" type="button">🙈 亲子藏踪模式</button>
+          <button id="btn-pause-levels" class="ink-btn secondary-btn" type="button">选择其他关卡 (24)</button>
           <button id="btn-pause-yard" class="ink-btn secondary-btn" type="button">去暖屋雪院散步</button>
         </div>
       </div>
@@ -74,18 +95,23 @@
     <!-- Level Complete Modal -->
     <section id="win-modal" class="overlay modal-backdrop" hidden>
       <div class="paper-card modal-card win-card" role="dialog" aria-modal="true" aria-labelledby="win-title">
-        <p class="chapter-kicker">木屋暖灯亮起 · 炊烟袅袅</p>
+        <p id="win-kicker" class="chapter-kicker">木屋暖灯亮起 · 炊烟袅袅</p>
         <h2 id="win-title">平安回到暖木屋！</h2>
         <p id="win-desc" class="modal-sub"></p>
         <div id="win-rescued-strip" class="rescued-strip"></div>
+        <div id="win-share-wrap" class="share-box" hidden>
+          <input id="win-share-input" class="code-input" type="text" readonly aria-label="本局藏踪分享码">
+          <button id="btn-win-copy" class="ink-btn secondary-btn" type="button">📋 复制码</button>
+        </div>
         <div class="win-actions">
           <button id="btn-next-level" class="ink-btn primary-btn" type="button">下一关 ›</button>
+          <button id="btn-win-story" class="ink-btn secondary-btn" type="button" hidden>📖 回看雪地剧场故事</button>
           <button id="btn-win-guide" class="ink-btn secondary-btn" type="button">查看 3D 足迹图鉴</button>
         </div>
       </div>
     </section>
 
-    <!-- 18-Level & Free Yard Selector Modal -->
+    <!-- 24-Level, Snow Theater & Free Yard Selector Modal -->
     <section id="levels-modal" class="overlay modal-backdrop" hidden>
       <div class="paper-card modal-card levels-card" role="dialog" aria-modal="true" aria-labelledby="levels-title">
         <div class="modal-head">
@@ -93,10 +119,119 @@
           <button id="btn-close-levels" class="ink-btn round-btn" type="button" aria-label="关闭选关">✕</button>
         </div>
         <div id="levels-container" class="levels-scroll"></div>
-        <div class="levels-footer">
-          <button id="btn-levels-yard" class="ink-btn secondary-btn full-btn" type="button">
-            🏡 进入「暖屋雪院」自由漫步模式（与所有小动物玩耍、添柴吐烟圈）
+        <div class="levels-footer split-footer">
+          <button id="btn-levels-hide" class="ink-btn secondary-btn" type="button">
+            🙈 进入「亲子雪原藏踪」（双人轮流藏找 / 分享码）
           </button>
+          <button id="btn-levels-yard" class="ink-btn secondary-btn" type="button">
+            🏡 进入「暖屋雪院」自由漫步模式
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Snow Story Theater & Snow Detective Case Modal -->
+    <section id="story-modal" class="overlay modal-backdrop" hidden>
+      <div class="paper-card modal-card story-card" role="dialog" aria-modal="true" aria-labelledby="story-title">
+        <div class="modal-head">
+          <div>
+            <p id="story-badge" class="chapter-kicker">雪地剧场 · 现场速写本</p>
+            <h2 id="story-title">雪地小故事</h2>
+          </div>
+          <button id="btn-close-story" class="ink-btn round-btn" type="button" aria-label="关闭剧场">✕</button>
+        </div>
+
+        <div class="story-scroll">
+          <!-- Discovered Clues Checklist -->
+          <div id="story-clues-list" class="story-clues-list"></div>
+
+          <!-- Detective Suspect Deduction Panel (Levels 22 & 23) -->
+          <div id="detective-panel" class="detective-panel" hidden>
+            <p id="detective-question" class="detective-question"></p>
+            <div id="detective-suspects" class="detective-suspects"></div>
+            <p id="detective-feedback" class="detective-feedback" hidden></p>
+          </div>
+
+          <!-- 3-Act Flip-Book Illustrated Theater -->
+          <div id="theater-stage" class="theater-stage" hidden>
+            <div id="theater-svg-box" class="theater-svg-box"></div>
+            <div class="theater-copy">
+              <div class="theater-step-row">
+                <b id="theater-step-title"></b>
+                <span id="theater-page-indicator" class="count-tag">1/3</span>
+              </div>
+              <p id="theater-caption" class="theater-caption"></p>
+            </div>
+            <div class="theater-controls">
+              <button id="btn-theater-prev" class="ink-btn secondary-btn" type="button">‹ 上一幕</button>
+              <button id="btn-theater-speak" class="ink-btn secondary-btn" type="button">🔊 听故事</button>
+              <button id="btn-theater-next" class="ink-btn secondary-btn" type="button">下一幕 ›</button>
+            </div>
+          </div>
+
+          <p id="story-locked-tip" class="story-locked-tip" hidden></p>
+        </div>
+
+        <div class="levels-footer">
+          <button id="btn-story-continue" class="ink-btn primary-btn full-btn" type="button">继续踏雪寻踪 ›</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Parent-Child Hide & Seek Setup & Share-Code Modal -->
+    <section id="hide-modal" class="overlay modal-backdrop" hidden>
+      <div class="paper-card modal-card hide-card" role="dialog" aria-modal="true" aria-labelledby="hide-title">
+        <div class="modal-head">
+          <div>
+            <p class="chapter-kicker">双人同屏互动 · 亦可分享藏踪码</p>
+            <h2 id="hide-title">🙈 亲子雪原藏踪</h2>
+          </div>
+          <button id="btn-close-hide" class="ink-btn round-btn" type="button" aria-label="关闭亲子藏踪">✕</button>
+        </div>
+
+        <div class="levels-scroll">
+          <div class="hide-section">
+            <h3>第一步：出题人选一只小动物扮演（小侦探请先闭眼哦）</h3>
+            <div id="hide-species-picker" class="hide-species-grid"></div>
+
+            <h3>第二步：选一个雪原天气</h3>
+            <div id="hide-weather-picker" class="hide-weather-row">
+              <button type="button" class="ink-btn secondary-btn weather-opt selected" data-weather="0">☀️ 晴日初雪</button>
+              <button type="button" class="ink-btn secondary-btn weather-opt" data-weather="1">🌬️ 起风松林</button>
+              <button type="button" class="ink-btn secondary-btn weather-opt" data-weather="2">🏮 暮色路灯</button>
+            </div>
+
+            <button id="btn-begin-hiding" class="ink-btn primary-btn full-btn" type="button">
+              🐾 开始踩脚印去藏身 ›
+            </button>
+          </div>
+
+          <div class="hide-divider"></div>
+
+          <div class="hide-section">
+            <h3>或者：输入朋友/爸妈发来的藏踪码，或挑战爷爷的谜题</h3>
+            <div class="share-box">
+              <input id="hide-code-input" class="code-input" type="text" placeholder="粘贴 SNOW-... 藏踪分享码" aria-label="藏踪分享码输入框">
+              <button id="btn-play-code" class="ink-btn secondary-btn" type="button">🔍 解码寻踪</button>
+            </div>
+            <div id="hide-presets-row" class="hide-presets-row"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hider -> Seeker Privacy Handoff Screen -->
+    <section id="handoff-modal" class="overlay handoff-backdrop" hidden>
+      <div class="paper-card modal-card win-card" role="dialog" aria-modal="true" aria-labelledby="handoff-title">
+        <p class="chapter-kicker">脚印与假岔路都已铺好 · 镜头已回木屋门前</p>
+        <h2 id="handoff-title">🙈 藏好啦！请小侦探睁眼</h2>
+        <p class="modal-sub">把屏幕交给小侦探吧！低头观察小木屋门前的立体脚印，分辨真假岔路，找出藏起来的小动物并领回暖屋。</p>
+        <div class="share-box">
+          <input id="handoff-code-output" class="code-input" type="text" readonly aria-label="生成的藏踪分享码">
+          <button id="btn-copy-handoff" class="ink-btn secondary-btn" type="button">📋 复制藏踪码</button>
+        </div>
+        <div class="win-actions">
+          <button id="btn-start-seeking" class="ink-btn primary-btn" type="button">🔍 小侦探出发寻踪！›</button>
         </div>
       </div>
     </section>
@@ -149,11 +284,12 @@
 
   <script src="vendor/three-0.149.0.min.js" defer></script>
   <script src="vendor/gltf-loader-r149.js" defer></script>
-  <script src="catalog.js?v=1" defer></script>
-  <script src="sound.js?v=1" defer></script>
-  <script src="ligne-claire.js?v=1" defer></script>
-  <script src="levels.js?v=1" defer></script>
-  <script src="world3d.js?v=1" defer></script>
-  <script src="game.js?v=1" defer></script>
+  <script src="catalog.js?v=2" defer></script>
+  <script src="sound.js?v=2" defer></script>
+  <script src="ligne-claire.js?v=2" defer></script>
+  <script src="levels.js?v=2" defer></script>
+  <script src="stories.js?v=2" defer></script>
+  <script src="world3d.js?v=2" defer></script>
+  <script src="game.js?v=2" defer></script>
 </body>
 </html>

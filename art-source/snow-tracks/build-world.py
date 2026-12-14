@@ -464,17 +464,80 @@ def build_trail_lantern(layout_offset):
     return acc.build_object(loc=layout_offset, smooth=False)
 
 
+def build_wood_bird_feeder(layout_offset):
+    """Wooden cabin-yard bird feeder with snow-capped gable roof for Snow Detective cases."""
+    acc = MeshAccumulator("WoodBirdFeeder")
+    # Post & snow collar at base
+    acc.cyl("wood_dark", 0.065, 0.058, 1.12, segs=8, loc=(0, 0, 0))
+    acc.cyl("snow", 0.28, 0.18, 0.09, segs=10, loc=(0, 0, 0))
+    # Feeding tray + raised rim
+    acc.box("wood_ochre", 0.62, 0.50, 0.06, loc=(0, 0, 1.08), bevel=0.015)
+    acc.box("wood_warm", 0.66, 0.06, 0.09, loc=(0, -0.23, 1.10), bevel=0.01)
+    acc.box("wood_warm", 0.66, 0.06, 0.09, loc=(0, 0.23, 1.10), bevel=0.01)
+    acc.box("wood_warm", 0.06, 0.44, 0.09, loc=(-0.30, 0, 1.10), bevel=0.01)
+    acc.box("wood_warm", 0.06, 0.44, 0.09, loc=(0.30, 0, 1.10), bevel=0.01)
+    # Corner pillars & pitched roof
+    for sx in (-0.23, 0.23):
+        for sy in (-0.17, 0.17):
+            acc.box("wood_dark", 0.05, 0.05, 0.34, loc=(sx, sy, 1.14), bevel=0.008)
+    acc.box("wood_warm", 0.46, 0.58, 0.05, loc=(-0.17, 0, 1.52), rot=(0, math.radians(-28), 0), bevel=0.012)
+    acc.box("wood_warm", 0.46, 0.58, 0.05, loc=(0.17, 0, 1.52), rot=(0, math.radians(28), 0), bevel=0.012)
+    # Thick snow cap on roof
+    acc.box("snow", 0.44, 0.60, 0.08, loc=(-0.16, 0, 1.57), rot=(0, math.radians(-28), 0), bevel=0.03)
+    acc.box("snow", 0.44, 0.60, 0.08, loc=(0.16, 0, 1.57), rot=(0, math.radians(28), 0), bevel=0.03)
+    return acc.build_object(loc=layout_offset, smooth=False)
+
+
+def build_clue_feather(layout_offset):
+    """Owl striped flight feather resting on a small snow tuft (Snow Story Theater clue)."""
+    acc = MeshAccumulator("ClueFeather")
+    acc.cyl("snow", 0.30, 0.20, 0.06, segs=10, loc=(0, 0, 0))
+    # Tilted feather quill + cream/barred vane
+    tilt = (math.radians(22), math.radians(-28), math.radians(15))
+    acc.cyl("ink", 0.016, 0.008, 0.62, segs=6, loc=(-0.05, 0.02, 0.04), rot=tilt)
+    acc.box("snow", 0.16, 0.03, 0.44, loc=(-0.14, 0.06, 0.16), rot=tilt, bevel=0.012)
+    acc.box("wood_dark", 0.17, 0.034, 0.06, loc=(-0.16, 0.07, 0.24), rot=tilt, bevel=0.008)
+    acc.box("wood_dark", 0.15, 0.034, 0.055, loc=(-0.21, 0.09, 0.36), rot=tilt, bevel=0.008)
+    acc.box("ink", 0.12, 0.036, 0.05, loc=(-0.25, 0.11, 0.47), rot=tilt, bevel=0.008)
+    return acc.build_object(loc=layout_offset, smooth=False)
+
+
+def build_clue_shell_heap(layout_offset):
+    """Freshly stripped pinecone scales & cores scattered on snow (Squirrel feeding clue)."""
+    acc = MeshAccumulator("ClueShellHeap")
+    acc.cyl("track_rim", 0.40, 0.36, 0.02, segs=12, loc=(0, 0, 0))
+    # Stripped central cob + scattered scale flakes
+    acc.cyl("wood_end", 0.035, 0.028, 0.22, segs=7, loc=(-0.06, 0.04, 0.05), rot=(0.3, 1.2, 0.4))
+    acc.cyl("pine_cone", 0.075, 0.05, 0.14, segs=7, loc=(0.12, -0.06, 0.03), rot=(1.1, 0.3, 0.8))
+    flakes = [
+        (-0.16, -0.10, 0.4), (0.04, 0.16, 1.1), (0.20, 0.08, 2.0),
+        (-0.04, -0.18, 2.6), (-0.20, 0.11, 0.9), (0.14, -0.17, 1.7),
+    ]
+    for fx, fy, frot in flakes:
+        acc.box("pine_cone", 0.085, 0.065, 0.024, loc=(fx, fy, 0.022), rot=(0.18, -0.15, frot), bevel=0.008)
+    return acc.build_object(loc=layout_offset, smooth=False)
+
+
+def build_clue_gnawed_twig(layout_offset):
+    """Low winter shrub branch with bright freshly gnawed 45-degree incisor cuts (Hare clue)."""
+    acc = MeshAccumulator("ClueGnawedTwig")
+    acc.cyl("snow", 0.32, 0.22, 0.06, segs=10, loc=(0, 0, 0))
+    # Main woody stems + bright pale gnawed inner bark patches + wood chips on snow
+    acc.cyl("wood_dark", 0.055, 0.045, 0.48, segs=8, loc=(-0.05, 0, 0.03), rot=(0.15, 0.32, 0))
+    acc.box("wood_end", 0.065, 0.062, 0.15, loc=(0.02, 0.01, 0.22), rot=(0.15, 0.32, 0), bevel=0.01)
+    acc.cyl("wood_end", 0.044, 0.040, 0.07, segs=8, loc=(0.10, 0.06, 0.44), rot=(0.15, 0.85, 0))
+    acc.cyl("wood_dark", 0.042, 0.032, 0.34, segs=7, loc=(-0.08, -0.04, 0.10), rot=(-0.25, -0.48, 0))
+    acc.box("wood_end", 0.05, 0.048, 0.10, loc=(-0.18, -0.09, 0.26), rot=(-0.25, -0.48, 0), bevel=0.008)
+    for cx, cy, cr in [(0.14, -0.08, 0.4), (0.06, 0.14, 1.2), (-0.12, 0.10, 2.1)]:
+        acc.box("wood_end", 0.055, 0.032, 0.016, loc=(cx, cy, 0.055), rot=(0, 0, cr), bevel=0.004)
+    return acc.build_object(loc=layout_offset, smooth=False)
+
+
 # ==============================================================================
-# 4. SEVEN AUTHENTIC 3D SNOW FOOTPRINT STAMPS (oriented facing -Y / +Z forward)
+# 4. EIGHT AUTHENTIC 3D SNOW FOOTPRINT & WING STAMPS (oriented facing -Y / +Z forward)
 # ==============================================================================
 def build_track_stamp(name, blobs, layout_offset):
     """Each blob is (x, y, sx, sy, rot_z). Builds recessed blue snow rim + dark ink center."""
-    acc = MeshAccumulator(name)
-    for bx, by, sx, sy, brot in blobs:
-        acc.cyl("track_rim", 0.5, 0.5, 0.014, segs=10, loc=(bx + 0.018, by - 0.018, 0.0), rot=(0, 0, brot))
-        # scale oval via box with generous bevel for crisp organic ink print
-        acc.box("track_ink", sx, sy, 0.022, loc=(bx, by, 0.008), rot=(0, 0, brot), bevel=min(sx, sy) * 0.38)
-    # Remove unused cyl if we do both rim and ink as smooth beveled ovals:
     acc2 = MeshAccumulator(name)
     for bx, by, sx, sy, brot in blobs:
         acc2.box("track_rim", sx * 1.34, sy * 1.30, 0.012, loc=(bx + 0.02, by - 0.018, 0.0), rot=(0, 0, brot), bevel=min(sx, sy) * 0.45)
@@ -496,7 +559,11 @@ assets = [
     build_wood_bundle((-6.5, -7.0, 0)),
     build_pine_cone((-9.0, -7.0, 0)),
     build_trail_lantern((-11.5, -7.0, 0)),
-    # 7 Distinct Footprint Stamps:
+    build_wood_bird_feeder((-14.0, -7.0, 0)),
+    build_clue_feather((-6.5, -9.5, 0)),
+    build_clue_shell_heap((-9.0, -9.5, 0)),
+    build_clue_gnawed_twig((-11.5, -9.5, 0)),
+    # 8 Distinct Footprint & Swoop Stamps:
     # 1. Ranger Boot: sole + heel
     build_track_stamp("TrackBoot", [
         (0.0, 0.07, 0.13, 0.17, 0.0),
@@ -543,6 +610,18 @@ assets = [
         (0.075, 0.04, 0.045, 0.17, -0.56),
         (0.0, -0.08, 0.042, 0.065, 0.0),
     ], (7.2, -8.0, 0)),
+    # 8. Owl Swoop Wing-Sweep Impression: dramatic fanned flight feathers brushed across the snow!
+    build_track_stamp("TrackWingSweep", [
+        (0.0, -0.04, 0.14, 0.20, 0.0),
+        (-0.28, 0.02, 0.34, 0.065, 0.22),
+        (-0.38, 0.14, 0.44, 0.058, 0.38),
+        (-0.46, 0.27, 0.50, 0.052, 0.52),
+        (-0.50, 0.41, 0.46, 0.046, 0.66),
+        (0.28, 0.02, 0.34, 0.065, -0.22),
+        (0.38, 0.14, 0.44, 0.058, -0.38),
+        (0.46, 0.27, 0.50, 0.052, -0.52),
+        (0.50, 0.41, 0.46, 0.046, -0.66),
+    ], (9.0, -8.0, 0)),
 ]
 
 # Save editable .blend with props laid out side by side
