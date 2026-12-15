@@ -115,7 +115,7 @@ fn render_or_500(page: &str, pairs: &[(String, String)]) -> Response {
 
 pub fn render_page(page: &str, pairs: &[(String, String)]) -> Option<String> {
     let template = web::text(page)?;
-    let mut html = template.to_string();
+    let mut html = template.replace("{{STAGE}}", web::text("stage.html")?);
     for (token, value) in pairs {
         html = html.replace(token.as_str(), value);
     }

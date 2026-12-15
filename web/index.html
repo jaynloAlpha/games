@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <title>{{PAGE_TITLE}}</title>
   <meta name="description" content="{{PAGE_DESC}}">
   <meta name="theme-color" content="#fffaf0">
@@ -63,7 +65,9 @@
     </div>
   </footer>
 
+  <div id="gameHost" hidden>{{STAGE}}</div>
   <script src="/assets/js/common.js?v={{ASSET_VERSION}}" defer></script>
+  <script src="/assets/js/play.js?v={{ASSET_VERSION}}" defer></script>
   <script src="/assets/js/home.js?v={{ASSET_VERSION}}" defer></script>
 </body>
 </html>

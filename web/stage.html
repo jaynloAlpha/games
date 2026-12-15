@@ -1,0 +1,22 @@
+<div class="stage" id="stage">
+  <div class="safe-view">
+    <div class="game-view">
+      <div class="stage-loading" id="loading">
+        <div class="loader" aria-hidden="true"><span></span><span></span><span></span></div>
+        <p id="opening" role="status">正在打开游戏…</p>
+        <button id="retryBtn" type="button" class="btn btn-primary" hidden>重新加载</button>
+      </div>
+      <iframe id="frame" title="游戏" allow="autoplay; fullscreen; gamepad; accelerometer; gyroscope" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"></iframe>
+      <nav class="stage-tools" aria-label="游戏操作">
+        <button id="toolsBtn" type="button" aria-label="游戏菜单" aria-controls="toolsMenu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+        </button>
+        <div id="toolsMenu" hidden>
+          <button id="expandGame" type="button">全屏</button>
+          <button id="reloadGame" type="button">重新开始</button>
+          <a href="/" id="leaveGame">回到乐园</a>
+        </div>
+      </nav>
+    </div>
+  </div>
+</div>

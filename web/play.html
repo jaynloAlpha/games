@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <title>{{PAGE_TITLE}}</title>
   <meta name="description" content="{{PAGE_DESC}}">
   <meta name="theme-color" content="#fffaf0">
@@ -37,15 +39,8 @@
   </header>
 
   <main class="play-main">
-    <div class="stage-wrap">
-      <div class="stage accent-{{GAME_ACCENT}}" id="stage">
-        <div class="stage-loading" id="loading">
-          <div class="loader" aria-hidden="true"><span></span><span></span><span></span></div>
-          <p id="opening" role="status">正在下载「{{GAME_TITLE}}」…</p>
-          <button id="retryBtn" type="button" class="btn btn-primary" hidden>重新加载</button>
-        </div>
-        <iframe id="frame" data-entry="{{GAME_ENTRY}}" title="{{GAME_TITLE}}" allow="autoplay; fullscreen; gamepad; accelerometer; gyroscope" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"></iframe>
-      </div>
+    <div class="stage-wrap accent-{{GAME_ACCENT}}" data-entry="{{GAME_ENTRY}}">
+      {{STAGE}}
     </div>
   </main>
 

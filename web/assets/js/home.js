@@ -11,6 +11,13 @@
     category: "全部",
   };
 
+  grid.addEventListener("click", event => {
+    const card = event.target.closest(".game-card-link");
+    if (!card || !window.Clay.playFromCatalog) return;
+    const game = state.games.find(item => item.slug === card.dataset.slug);
+    window.Clay.playFromCatalog(event, game, card.href);
+  });
+
   async function boot() {
     try {
       const payload = await api("/api/games");
@@ -72,7 +79,7 @@
         index * 40,
         280
       )}ms">
-        <a class="game-card-link" href="/play/${encodeURIComponent(game.slug)}" aria-label="开始玩 ${escapeHtml(
+        <a class="game-card-link" data-slug="${escapeHtml(game.slug)}" href="/play/${encodeURIComponent(game.slug)}" aria-label="开始玩 ${escapeHtml(
           game.title
         )}">
           <div class="game-cover-wrap">

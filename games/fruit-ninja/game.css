@@ -1174,3 +1174,33 @@ button {
     font-size: 10.5px;
   }
 }
+
+@media (max-height: 460px), (max-width: 720px) {
+  .home-header .title-tag,
+  .home-book-btn .book-pill-count {
+    display: none;
+  }
+  .home-header .title-plaque {
+    max-width: calc(100% - 220px);
+    padding: 5px 10px 7px;
+    border-radius: 18px;
+  }
+  .home-header .title-plaque h1 {
+    font-size: 20px;
+  }
+  .home-header .home-book-btn {
+    left: 10px;
+    min-height: 44px;
+    padding: 0 9px;
+  }
+}
+
+@media (max-height: 300px), (max-width: 480px) {
+  .home-header .title-plaque p,
+  .home-book-btn span:not(.book-pill-ico) {
+    display: none;
+  }
+  .home-header .title-plaque {
+    max-width: calc(100% - 142px);
+  }
+}
