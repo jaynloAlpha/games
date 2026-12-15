@@ -3,286 +3,120 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="description" content="欧漫清线绘本风格的 3D 冬日雪原寻踪游戏：分辨新旧动物足迹、解开雪地侦探剧场、与家人同玩亲子藏踪，领迷路小动物循着炊烟回暖木屋。">
+  <meta name="description" content="欧漫清线绘本风格的无缝 3D 冬林雪谷寻踪游戏：走过初雪松林、冰封镜湖、白桦冰溪与风口雪脊，顺着立体足迹领九种冬日小动物回暖木屋。">
   <title>踏雪寻踪：暖屋守林人</title>
-  <link rel="stylesheet" href="game.css?v=3">
+  <link rel="stylesheet" href="game.css?v=4">
 </head>
 <body>
 <script src="/assets/js/game-load.js?v=1"></script>
   <main id="app" class="app" aria-label="踏雪寻踪：暖屋守林人">
-    <canvas id="snow-canvas" class="snow-canvas" aria-label="三维雪原游戏画布：拖动或点击雪地引导角色行走"></canvas>
+    <canvas id="snow-canvas" class="snow-canvas" aria-label="三维冬林雪谷画布：拖动或点击雪地引导守林人行走与滑冰"></canvas>
 
-    <!-- Top Gameplay HUD -->
+    <!-- Minimal Unobtrusive Corner Stamps HUD -->
     <header id="hud" class="hud" hidden>
-      <div class="hud-side hud-left">
-        <button id="btn-levels" class="ink-btn pill-btn" type="button" aria-label="选择关卡">
-          <span id="hud-level-label">第 1 关</span>
-        </button>
-        <button id="btn-guide" class="ink-btn pill-btn" type="button" aria-label="打开冬日足迹图鉴">
+      <div class="hud-corner">
+        <button id="btn-guide" class="ink-btn stamp-pill" type="button" aria-label="打开雪谷方位图与足迹手账">
           <span aria-hidden="true">🐾</span>
-          <span class="hide-xs">足迹手册</span>
-          <b id="hud-guide-count" class="count-tag">1/9</b>
+          <b id="hud-guide-count">0/9</b>
         </button>
+        <div id="wood-pill" class="wood-pill" aria-label="背包干柴数量">
+          <span aria-hidden="true">🪵</span>
+          <b id="hud-wood-count">0</b>
+        </div>
       </div>
 
-      <div id="mission-ticket" class="mission-ticket" role="status" aria-live="polite"></div>
-
-      <div class="hud-side hud-right">
-        <button id="btn-zoom" class="ink-btn icon-pill" type="button" aria-pressed="false" aria-label="切换远景眺望炊烟">
-          <span id="zoom-label">远景看烟</span>
-        </button>
-        <button id="btn-mute" class="ink-btn round-btn" type="button" aria-label="声音开关">🔊</button>
-        <button id="btn-pause" class="ink-btn round-btn" type="button" aria-label="暂停菜单">Ⅱ</button>
+      <div class="hud-corner">
+        <button id="btn-solstice" class="ink-btn round-btn solstice-toggle" type="button" hidden aria-pressed="false" title="切换冬至灯笼夜" aria-label="切换冬至灯笼夜">🏮</button>
+        <button id="btn-home" class="ink-btn round-btn" type="button" title="回到暖木屋门前" aria-label="回到暖木屋门前">🏠</button>
+        <button id="btn-zoom" class="ink-btn round-btn" type="button" aria-pressed="false" title="切换远景看炊烟" aria-label="切换远景看炊烟">🔭</button>
+        <button id="btn-mute" class="ink-btn round-btn" type="button" title="声音开关" aria-label="声音开关">🔊</button>
       </div>
     </header>
 
-    <!-- Bottom Action Toolbar during Parent-Child Hide & Seek Setup Turn -->
-    <div id="hide-toolbar" class="hide-toolbar" hidden>
-      <button id="btn-hider-sprint" class="ink-btn pill-btn" type="button" aria-pressed="false">
-        🏃 大步快跑：关
-      </button>
-      <button id="btn-hider-decoy" class="ink-btn pill-btn" type="button">
-        🐾 留假岔路 (0/3)
-      </button>
-      <button id="btn-hider-cover" class="ink-btn pill-btn" type="button">
-        ⛺ 藏进：圆雪包
-      </button>
-      <button id="btn-hider-done" class="ink-btn primary-btn hider-done-btn" type="button">
-        🌲 就藏在这里！
-      </button>
+    <!-- Non-Blocking 1.8s Floating Ink Stamp Ribbon (pointer-events: none) -->
+    <div id="stamp-toast" class="stamp-toast" hidden aria-live="polite">
+      <span id="stamp-toast-icon" class="stamp-toast-icon"></span>
+      <span id="stamp-toast-text"></span>
     </div>
 
-    <!-- Bottom Homestead Builder & Winter Solstice Toolbar in Warm Cabin Yard -->
-    <div id="yard-toolbar" class="hide-toolbar yard-toolbar" hidden>
-      <span id="yard-wood-badge" class="yard-wood-badge" title="在雪院松林拾取木柴或闯关均可获得干木柴">🪵 柴火 6</span>
-      <div id="yard-build-list" class="yard-build-list"></div>
-    </div>
-
-    <!-- Gentle Story & Clue Hint Banner -->
-    <p id="hint-banner" class="hint-banner" hidden aria-live="polite"></p>
-
-    <!-- Start Screen Overlay over Live 3D Cabin Scene -->
-    <section id="start-screen" class="overlay start-overlay">
-      <div class="paper-card start-card">
-        <p class="chapter-kicker">3D 清线绘本 · 冬日自然寻踪</p>
-        <h1>踏雪寻踪<br><span>暖屋守林人</span></h1>
-        <p id="start-subtitle" class="start-desc">顺着白雪上的小脚印走进松林，领迷路的小动物循着炊烟回暖木屋。</p>
-        <div class="start-actions">
-          <button id="btn-start" class="ink-btn primary-btn" type="button" disabled>
-            <span id="btn-start-text">正在铺雪…</span>
-          </button>
-          <div class="start-mode-grid">
-            <button id="btn-yard" class="ink-btn secondary-btn accent-chip-btn" type="button">🏡 雪院家园·新</button>
-            <button id="btn-start-theater" class="ink-btn secondary-btn accent-chip-btn" type="button">🎭 雪地剧场</button>
-          </div>
-          <div class="start-sub-actions">
-            <button id="btn-open-levels" class="ink-btn secondary-btn" type="button">选关 (27)</button>
-            <button id="btn-start-hide" class="ink-btn secondary-btn" type="button">🙈 亲子藏踪</button>
-            <button id="btn-start-guide" class="ink-btn secondary-btn" type="button">3D 图鉴 (9)</button>
-          </div>
-        </div>
+    <!-- Minimal Lower Title Plaque (leaves the live 3D Warm Cabin & Snowfield unobstructed!) -->
+    <section id="start-screen" class="start-plaque-wrap">
+      <div class="paper-card start-plaque">
+        <h1>踏雪寻踪</h1>
+        <p class="plaque-sub">冬林雪谷 · 暖屋守林人</p>
+        <button id="btn-start" class="ink-btn primary-btn" type="button" disabled>
+          <span id="btn-start-text">铺雪中…</span>
+        </button>
+        <button id="btn-new-snow" class="quiet-reset-btn" type="button" hidden>↺ 重新铺雪</button>
       </div>
     </section>
 
-    <!-- Pause Modal -->
-    <section id="pause-modal" class="overlay modal-backdrop" hidden>
-      <div class="paper-card modal-card narrow-card" role="dialog" aria-modal="true" aria-labelledby="pause-title">
-        <h2 id="pause-title">围炉歇一歇</h2>
-        <p id="pause-level-info" class="modal-sub"></p>
-        <div class="stack-actions">
-          <button id="btn-resume" class="ink-btn primary-btn" type="button">继续踏雪</button>
-          <button id="btn-restart" class="ink-btn secondary-btn" type="button">重新开始本局</button>
-          <button id="btn-pause-yard" class="ink-btn secondary-btn" type="button">🏡 去暖屋雪院盖新家</button>
-          <button id="btn-pause-hide" class="ink-btn secondary-btn" type="button">🙈 亲子藏踪模式</button>
-          <button id="btn-pause-levels" class="ink-btn secondary-btn" type="button">选择其他关卡 (27)</button>
-        </div>
-      </div>
-    </section>
+    <!-- Visual 4-Biome Valley Map & 360° 3D Footprint Sketchbook -->
+    <section id="guide-modal" class="modal-backdrop" hidden>
+      <div class="paper-card sketchbook-card" role="dialog" aria-modal="true" aria-labelledby="guide-animal-name">
+        <button id="btn-close-guide" class="ink-btn round-btn close-sketch-btn" type="button" aria-label="合上手账">✕</button>
 
-    <!-- Level Complete Modal -->
-    <section id="win-modal" class="overlay modal-backdrop" hidden>
-      <div class="paper-card modal-card win-card" role="dialog" aria-modal="true" aria-labelledby="win-title">
-        <p id="win-kicker" class="chapter-kicker">木屋暖灯亮起 · 炊烟袅袅</p>
-        <h2 id="win-title">平安回到暖木屋！</h2>
-        <p id="win-desc" class="modal-sub"></p>
-        <div id="win-rescued-strip" class="rescued-strip"></div>
-        <div id="win-share-wrap" class="share-box" hidden>
-          <input id="win-share-input" class="code-input" type="text" readonly aria-label="本局藏踪分享码">
-          <button id="btn-win-copy" class="ink-btn secondary-btn" type="button">📋 复制码</button>
-        </div>
-        <div class="win-actions">
-          <button id="btn-next-level" class="ink-btn primary-btn" type="button">下一关 ›</button>
-          <button id="btn-win-story" class="ink-btn secondary-btn" type="button" hidden>📖 回看雪地剧场故事</button>
-          <button id="btn-win-guide" class="ink-btn secondary-btn" type="button">查看 3D 足迹图鉴</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- 24-Level, Snow Theater & Free Yard Selector Modal -->
-    <section id="levels-modal" class="overlay modal-backdrop" hidden>
-      <div class="paper-card modal-card levels-card" role="dialog" aria-modal="true" aria-labelledby="levels-title">
-        <div class="modal-head">
-          <h2 id="levels-title">冬日雪谷选关</h2>
-          <button id="btn-close-levels" class="ink-btn round-btn" type="button" aria-label="关闭选关">✕</button>
-        </div>
-        <div id="levels-container" class="levels-scroll"></div>
-        <div class="levels-footer split-footer">
-          <button id="btn-levels-hide" class="ink-btn secondary-btn" type="button">
-            🙈 进入「亲子雪原藏踪」（双人轮流藏找 / 分享码）
-          </button>
-          <button id="btn-levels-yard" class="ink-btn secondary-btn" type="button">
-            🏡 进入「暖屋雪院」自由漫步模式
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Snow Story Theater & Snow Detective Case Modal -->
-    <section id="story-modal" class="overlay modal-backdrop" hidden>
-      <div class="paper-card modal-card story-card" role="dialog" aria-modal="true" aria-labelledby="story-title">
-        <div class="modal-head">
-          <div>
-            <p id="story-badge" class="chapter-kicker">雪地剧场 · 现场速写本</p>
-            <h2 id="story-title">雪地小故事</h2>
-          </div>
-          <button id="btn-close-story" class="ink-btn round-btn" type="button" aria-label="关闭剧场">✕</button>
-        </div>
-
-        <div class="story-scroll">
-          <!-- Discovered Clues Checklist -->
-          <div id="story-clues-list" class="story-clues-list"></div>
-
-          <!-- Detective Suspect Deduction Panel (Levels 22 & 23) -->
-          <div id="detective-panel" class="detective-panel" hidden>
-            <p id="detective-question" class="detective-question"></p>
-            <div id="detective-suspects" class="detective-suspects"></div>
-            <p id="detective-feedback" class="detective-feedback" hidden></p>
-          </div>
-
-          <!-- 3-Act Flip-Book Illustrated Theater -->
-          <div id="theater-stage" class="theater-stage" hidden>
-            <div id="theater-svg-box" class="theater-svg-box"></div>
-            <div class="theater-copy">
-              <div class="theater-step-row">
-                <b id="theater-step-title"></b>
-                <span id="theater-page-indicator" class="count-tag">1/3</span>
-              </div>
-              <p id="theater-caption" class="theater-caption"></p>
-            </div>
-            <div class="theater-controls">
-              <button id="btn-theater-prev" class="ink-btn secondary-btn" type="button">‹ 上一幕</button>
-              <button id="btn-theater-speak" class="ink-btn secondary-btn" type="button">🔊 听故事</button>
-              <button id="btn-theater-next" class="ink-btn secondary-btn" type="button">下一幕 ›</button>
+        <div class="sketchbook-grid">
+          <!-- Left Page: Hand-Inked 4-Biome Valley Compass Map with 9 Clickable Footprint Pins -->
+          <div class="valley-map-pane">
+            <div id="valley-map-box" class="valley-map-box" aria-label="冬林雪谷四方手绘地图：点击足迹印章查看对应小动物">
+              <svg class="valley-map-svg" viewBox="0 0 240 240" aria-hidden="true">
+                <!-- North Windy Ridge Peaks & Wind Ribbons -->
+                <path d="M44 58 L76 24 L104 54 L132 18 L164 52 L192 28 L212 58 Z" fill="#e6ecf3" stroke="#141920" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M56 34 Q82 28 102 34 M146 28 Q174 22 196 30" fill="none" stroke="#7a93ad" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="5 4"/>
+                <!-- East Frozen Mirror Lake & Snow Islands -->
+                <ellipse cx="192" cy="126" rx="34" ry="46" fill="#c7dfef" stroke="#141920" stroke-width="2"/>
+                <path d="M174 102 L206 126 M172 124 L204 148" stroke="#f5f9fd" stroke-width="2.4" stroke-linecap="round"/>
+                <circle cx="182" cy="108" r="6" fill="#faf8f3" stroke="#141920" stroke-width="1.5"/>
+                <circle cx="196" cy="128" r="7" fill="#faf8f3" stroke="#141920" stroke-width="1.5"/>
+                <circle cx="188" cy="150" r="6.5" fill="#faf8f3" stroke="#141920" stroke-width="1.5"/>
+                <!-- West Flowing Birch Creek & Two Wooden Log Bridges -->
+                <path d="M56 54 C42 88, 66 126, 52 164 C44 186, 54 206, 58 222" fill="none" stroke="#4b758e" stroke-width="11" stroke-linecap="round"/>
+                <path d="M56 54 C42 88, 66 126, 52 164 C44 186, 54 206, 58 222" fill="none" stroke="#dcecf6" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 8"/>
+                <rect x="46" y="114" width="22" height="5" rx="2" fill="#c9883e" stroke="#141920" stroke-width="1.5"/>
+                <rect x="42" y="148" width="22" height="5" rx="2" fill="#c9883e" stroke="#141920" stroke-width="1.5"/>
+                <!-- White Birch Trunks (West) -->
+                <path d="M22 86 L22 70 M28 134 L28 118 M24 186 L24 170" stroke="#141920" stroke-width="2.5" stroke-linecap="round"/>
+                <!-- South Whispering Snow Pines -->
+                <path d="M114 218 L122 198 L130 218 Z M74 222 L82 204 L90 222 Z M168 220 L176 202 L184 220 Z" fill="#dce5ef" stroke="#141920" stroke-width="1.8" stroke-linejoin="round"/>
+                <!-- Center Warm Cabin & Chimney Smoke -->
+                <path d="M116 98 C122 88, 134 84, 142 74" fill="none" stroke="#7a93ad" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="4 3"/>
+                <rect x="106" y="112" width="28" height="20" rx="2" fill="#c9883e" stroke="#141920" stroke-width="2"/>
+                <path d="M102 114 L120 98 L138 114 Z" fill="#faf8f3" stroke="#141920" stroke-width="2" stroke-linejoin="round"/>
+                <rect x="111" y="118" width="6" height="6" fill="#fab94b" stroke="#141920" stroke-width="1.3"/>
+                <rect x="123" y="118" width="6" height="6" fill="#fab94b" stroke="#141920" stroke-width="1.3"/>
+                <!-- Subtle 2-Char Biome Labels -->
+                <text x="120" y="15" text-anchor="middle" class="map-label">北 · 风口雪脊</text>
+                <text x="120" y="234" text-anchor="middle" class="map-label">南 · 初雪松林</text>
+                <text x="14" y="48" text-anchor="start" class="map-label">白桦溪</text>
+                <text x="226" y="74" text-anchor="end" class="map-label">冰镜湖</text>
+              </svg>
+              <div id="valley-map-pins" class="valley-map-pins"></div>
             </div>
           </div>
 
-          <p id="story-locked-tip" class="story-locked-tip" hidden></p>
-        </div>
-
-        <div class="levels-footer">
-          <button id="btn-story-continue" class="ink-btn primary-btn full-btn" type="button">继续踏雪寻踪 ›</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Parent-Child Hide & Seek Setup & Share-Code Modal -->
-    <section id="hide-modal" class="overlay modal-backdrop" hidden>
-      <div class="paper-card modal-card hide-card" role="dialog" aria-modal="true" aria-labelledby="hide-title">
-        <div class="modal-head">
-          <div>
-            <p class="chapter-kicker">双人同屏互动 · 亦可分享藏踪码</p>
-            <h2 id="hide-title">🙈 亲子雪原藏踪</h2>
-          </div>
-          <button id="btn-close-hide" class="ink-btn round-btn" type="button" aria-label="关闭亲子藏踪">✕</button>
-        </div>
-
-        <div class="levels-scroll">
-          <div class="hide-section">
-            <h3>第一步：出题人选一只小动物扮演（小侦探请先闭眼哦）</h3>
-            <div id="hide-species-picker" class="hide-species-grid"></div>
-
-            <h3>第二步：选一个雪原天气</h3>
-            <div id="hide-weather-picker" class="hide-weather-row">
-              <button type="button" class="ink-btn secondary-btn weather-opt selected" data-weather="0">☀️ 晴日初雪</button>
-              <button type="button" class="ink-btn secondary-btn weather-opt" data-weather="1">🌬️ 起风松林</button>
-              <button type="button" class="ink-btn secondary-btn weather-opt" data-weather="2">🏮 暮色路灯</button>
+          <!-- Right Page: 360° 3D Turntable + Compact Visual Specimen -->
+          <div class="turntable-pane">
+            <div class="guide-stage-wrap">
+              <canvas id="guide-canvas" class="guide-canvas" aria-label="拖动可 360 度旋转观察 3D 小动物与立体足迹"></canvas>
+              <button id="btn-guide-speak" class="ink-btn round-btn speak-float-btn" type="button" title="听动物叫声" aria-label="听动物叫声">🔊</button>
             </div>
 
-            <button id="btn-begin-hiding" class="ink-btn primary-btn full-btn" type="button">
-              🐾 开始踩脚印去藏身 ›
-            </button>
-          </div>
-
-          <div class="hide-divider"></div>
-
-          <div class="hide-section">
-            <h3>或者：输入朋友/爸妈发来的藏踪码，或挑战爷爷的谜题</h3>
-            <div class="share-box">
-              <input id="hide-code-input" class="code-input" type="text" placeholder="粘贴 SNOW-... 藏踪分享码" aria-label="藏踪分享码输入框">
-              <button id="btn-play-code" class="ink-btn secondary-btn" type="button">🔍 解码寻踪</button>
-            </div>
-            <div id="hide-presets-row" class="hide-presets-row"></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Hider -> Seeker Privacy Handoff Screen -->
-    <section id="handoff-modal" class="overlay handoff-backdrop" hidden>
-      <div class="paper-card modal-card win-card" role="dialog" aria-modal="true" aria-labelledby="handoff-title">
-        <p class="chapter-kicker">脚印与假岔路都已铺好 · 镜头已回木屋门前</p>
-        <h2 id="handoff-title">🙈 藏好啦！请小侦探睁眼</h2>
-        <p class="modal-sub">把屏幕交给小侦探吧！低头观察小木屋门前的立体脚印，分辨真假岔路，找出藏起来的小动物并领回暖屋。</p>
-        <div class="share-box">
-          <input id="handoff-code-output" class="code-input" type="text" readonly aria-label="生成的藏踪分享码">
-          <button id="btn-copy-handoff" class="ink-btn secondary-btn" type="button">📋 复制藏踪码</button>
-        </div>
-        <div class="win-actions">
-          <button id="btn-start-seeking" class="ink-btn primary-btn" type="button">🔍 小侦探出发寻踪！›</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- 360° 3D Rotatable Winter Track Field Guide Modal -->
-    <section id="guide-modal" class="overlay modal-backdrop" hidden>
-      <div class="paper-card modal-card guide-card" role="dialog" aria-modal="true" aria-labelledby="guide-title">
-        <div class="modal-head">
-          <div>
-            <p class="chapter-kicker">360° 立体模型与雪地拓印</p>
-            <h2 id="guide-title">冬日雪原足迹图鉴</h2>
-          </div>
-          <button id="btn-close-guide" class="ink-btn round-btn" type="button" aria-label="关闭图鉴">✕</button>
-        </div>
-
-        <div id="guide-tabs" class="guide-tabs" role="tablist" aria-label="九种冬日动物"></div>
-
-        <div class="guide-body">
-          <div class="guide-stage-wrap">
-            <canvas id="guide-canvas" class="guide-canvas" aria-label="手指左右拖动可 360 度旋转观察 3D 小动物与立体脚印"></canvas>
-            <span class="rotate-tip">↔ 手指拖动 360° 旋转观察模型与脚印</span>
-          </div>
-
-          <div class="guide-info">
-            <div class="guide-name-row">
-              <div>
-                <p id="guide-pinyin" class="guide-pinyin"></p>
-                <h3 id="guide-animal-name" class="guide-animal-name"></h3>
-                <p id="guide-en" class="guide-en"></p>
-              </div>
-              <button id="btn-guide-speak" class="ink-btn pill-btn speak-btn" type="button">
-                🔊 听介绍
-              </button>
-            </div>
-
-            <div class="track-specimen">
+            <div class="specimen-bar">
               <div id="guide-track-svg" class="track-svg-box"></div>
-              <div class="track-specimen-copy">
-                <b id="guide-track-title"></b>
-                <p id="guide-gait-tip"></p>
+              <div class="specimen-meta">
+                <div class="specimen-title-row">
+                  <h2 id="guide-animal-name">小梅花鹿</h2>
+                  <span id="guide-region-tag" class="region-tag">南麓松林</span>
+                </div>
+                <p id="guide-track-cue" class="track-cue">双瓣尖蹄印</p>
               </div>
             </div>
 
-            <p id="guide-fact" class="guide-fact"></p>
+            <div class="sketchbook-foot">
+              <span id="sketch-yard-progress" class="yard-mini-stat">🏡 庭院木屋 0/4</span>
+              <button id="btn-reset-valley" class="quiet-reset-btn" type="button">↺ 重新铺雪开新局</button>
+            </div>
           </div>
         </div>
       </div>
@@ -291,12 +125,11 @@
 
   <script src="vendor/three-0.149.0.min.js" defer></script>
   <script src="vendor/gltf-loader-r149.js" defer></script>
-  <script src="catalog.js?v=3" defer></script>
-  <script src="sound.js?v=3" defer></script>
-  <script src="ligne-claire.js?v=3" defer></script>
-  <script src="levels.js?v=3" defer></script>
-  <script src="stories.js?v=3" defer></script>
-  <script src="world3d.js?v=3" defer></script>
-  <script src="game.js?v=3" defer></script>
+  <script src="catalog.js?v=4" defer></script>
+  <script src="sound.js?v=4" defer></script>
+  <script src="ligne-claire.js?v=4" defer></script>
+  <script src="levels.js?v=4" defer></script>
+  <script src="world3d.js?v=4" defer></script>
+  <script src="game.js?v=4" defer></script>
 </body>
 </html>

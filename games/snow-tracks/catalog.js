@@ -295,7 +295,35 @@
     SPECIES.otter,
   ];
 
-  // Stage 2: Buildable Homestead Structures in the Warm Cabin Yard
+  var BIOMES = {
+    south: { id: "south", name: "南麓松林", icon: "🌲" },
+    east: { id: "east", name: "冰封镜湖", icon: "🧊" },
+    west: { id: "west", name: "白桦冰溪", icon: "🌊" },
+    north: { id: "north", name: "风口雪脊", icon: "🌬️" },
+  };
+
+  var SPECIES_BIOME_MAP = {
+    fawn: { region: "south", compassPos: [136, 156] },
+    hare: { region: "south", compassPos: [94, 198] },
+    squirrel: { region: "south", compassPos: [154, 198] },
+    bird: { region: "east", compassPos: [184, 152] },
+    otter: { region: "east", compassPos: [210, 108] },
+    boar: { region: "west", compassPos: [48, 164] },
+    fox: { region: "west", compassPos: [36, 98] },
+    lynx: { region: "north", compassPos: [74, 48] },
+    owl: { region: "north", compassPos: [132, 34] },
+  };
+
+  Object.keys(SPECIES_BIOME_MAP).forEach(function (k) {
+    if (SPECIES[k]) {
+      var info = SPECIES_BIOME_MAP[k];
+      SPECIES[k].region = info.region;
+      SPECIES[k].regionName = BIOMES[info.region].name;
+      SPECIES[k].compassPos = info.compassPos;
+    }
+  });
+
+  // In-world diegetic Homestead Structures around the Warm Cabin Courtyard (built by walking up with firewood!)
   var YARD_BUILDINGS = [
     {
       id: "birdhouse",
@@ -304,13 +332,10 @@
       icon: "🏠",
       cost: 2,
       modelName: "YardBirdhouse",
-      pos: [-5.8, 1.8],
+      pos: [-6.0, 2.0],
       rot: 0.42,
       radius: 0.72,
       visitor: "owl",
-      visitorHidePos: [-14.2, -6.8],
-      visitorWaypoints: [[-5.8, 1.8], [-8.8, -1.2], [-11.6, -4.2], [-14.2, -6.8]],
-      desc: "搭起高高的避风木鸟屋，引来北极白雪鸮留下 X 字爪印！",
     },
     {
       id: "haystack",
@@ -319,49 +344,43 @@
       icon: "🌾",
       cost: 2,
       modelName: "YardHaystack",
-      pos: [6.0, 2.8],
+      pos: [6.2, 2.6],
       rot: -0.35,
       radius: 1.05,
       visitor: "lynx",
-      visitorHidePos: [15.0, 9.2],
-      visitorWaypoints: [[6.0, 2.8], [9.2, 5.0], [12.2, 7.2], [15.0, 9.2]],
-      desc: "堆起金黄松软的避风草垛，引来耳簇小猞猁留下圆雪鞋猫掌印！",
     },
     {
       id: "feedtable",
       order: 3,
-      name: "原木喂食滑台",
+      name: "原木冰滑喂食台",
       icon: "🐟",
-      cost: 3,
+      cost: 2,
       modelName: "YardFeedTable",
-      pos: [-3.8, 6.2],
+      pos: [-4.4, 6.6],
       rot: 0.25,
       radius: 1.05,
       visitor: "otter",
-      visitorHidePos: [-12.6, 14.2],
-      visitorWaypoints: [[-3.8, 6.2], [-6.8, 9.0], [-9.8, 11.8], [-12.6, 14.2]],
-      desc: "搭好点心桌与迷你冰滑道，引来爱肚皮滑雪的溪谷小水獭！",
     },
     {
       id: "woodshed",
       order: 4,
-      name: "储柴棚与冬至灯架",
+      name: "冬至灯架储柴棚",
       icon: "🏮",
-      cost: 3,
+      cost: 2,
       modelName: "YardWoodShed",
-      pos: [3.2, 6.0],
+      pos: [4.2, 6.4],
       rot: -0.32,
       radius: 1.15,
       visitor: null,
       smokeBoost: true,
       unlocksSolstice: true,
-      desc: "让壁炉炊烟升得更高更旺，并解锁『冬至灯笼夜』全员烤火庆典！",
     },
   ];
 
   root.SnowTracksCatalog = {
     SPECIES: SPECIES,
     LIST: SPECIES_LIST,
+    BIOMES: BIOMES,
     YARD_BUILDINGS: YARD_BUILDINGS,
     byId: function (id) {
       return SPECIES[id] || SPECIES.fawn;

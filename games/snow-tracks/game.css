@@ -5,11 +5,8 @@
   --ink: #141920;
   --ink-soft: #434f5e;
   --shadow-blue: #7a93ad;
-  --shadow-blue-deep: #5c7692;
   --ochre: #d89643;
   --ochre-light: #f3bc6c;
-  --ochre-deep: #9c6222;
-  --rust: #c84f2e;
   --pine-ok: #3a7554;
   font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
   color: var(--ink);
@@ -67,11 +64,11 @@ button:focus-visible {
   cursor: grabbing;
 }
 
-/* Ligne Claire Hand-Inked Paper Buttons & Cards */
+/* Ligne Claire Hand-Inked Paper Cards & Stamps */
 .paper-card {
-  background: var(--paper);
+  background: rgba(250, 248, 243, 0.96);
   border: 2.5px solid var(--ink);
-  border-radius: 20px;
+  border-radius: 22px;
   box-shadow: 5px 5px 0 var(--shadow-blue);
 }
 
@@ -80,24 +77,24 @@ button:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 44px;
-  padding: 8px 16px;
+  min-height: 40px;
+  padding: 6px 14px;
   border: 2px solid var(--ink);
-  border-radius: 14px;
-  background: var(--paper);
+  border-radius: 999px;
+  background: rgba(250, 248, 243, 0.92);
   color: var(--ink);
   font-weight: 800;
-  box-shadow: 0 3px 0 var(--ink);
+  box-shadow: 0 2.5px 0 var(--ink);
   transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
 }
 
 .ink-btn:hover:not(:disabled) {
-  background: #fffdf8;
+  background: #fffdf9;
 }
 
 .ink-btn:active:not(:disabled) {
   transform: translateY(2px);
-  box-shadow: 0 1px 0 var(--ink);
+  box-shadow: 0 0.5px 0 var(--ink);
 }
 
 .ink-btn:disabled {
@@ -108,461 +105,309 @@ button:focus-visible {
 .primary-btn {
   background: linear-gradient(180deg, var(--ochre-light), var(--ochre));
   color: #1f1409;
-  font-size: clamp(16px, 2.2vw, 20px);
-  padding: 11px 24px;
-  border-radius: 16px;
-}
-
-.primary-btn:hover:not(:disabled) {
-  background: linear-gradient(180deg, #f8c87e, #e19f4b);
-}
-
-.secondary-btn {
-  background: var(--paper-warm);
-  font-size: 14px;
+  font-size: 18px;
+  padding: 10px 28px;
+  min-height: 46px;
 }
 
 .round-btn {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
   padding: 0;
   border-radius: 50%;
-  font-size: 17px;
+  font-size: 16px;
 }
 
-.pill-btn,
-.icon-pill {
-  border-radius: 999px;
-  font-size: 14px;
-  padding: 6px 14px;
+.round-btn[aria-pressed="true"] {
+  background: #dce8f5;
 }
 
-.icon-pill[aria-pressed="true"] {
-  background: #dce7f3;
-  color: #12263a;
+.solstice-toggle[aria-pressed="true"] {
+  background: linear-gradient(180deg, #ffd778, #e69539);
 }
 
-.count-tag {
-  display: inline-block;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--paper-warm);
-  border: 1.5px solid var(--ink);
-  font-size: 12px;
-}
-
-/* Top HUD */
+/* Minimal Corner HUD (leaves 96% of the 3D valley completely open!) */
 .hud {
   position: absolute;
   inset: 0 0 auto;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
   padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
   pointer-events: none;
   z-index: 10;
 }
 
-.hud-side {
+.hud-corner {
   display: flex;
   align-items: center;
   gap: 8px;
   pointer-events: auto;
-  flex-shrink: 0;
 }
 
-.mission-ticket {
-  pointer-events: auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 6px 12px;
-  min-height: 44px;
-  background: rgba(250, 248, 243, 0.95);
-  border: 2px solid var(--ink);
-  border-radius: 16px;
-  box-shadow: 3px 3px 0 var(--shadow-blue);
-  max-width: min(56vw, 540px);
+.stamp-pill {
+  font-size: 15px;
+  padding: 5px 13px;
 }
 
-.ticket-item {
+.wood-pill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 9px 3px 5px;
+  height: 40px;
+  padding: 0 12px;
   border-radius: 999px;
-  background: var(--paper-warm);
-  border: 1.5px solid rgba(20, 25, 32, 0.25);
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
+  border: 2px solid var(--ink);
+  background: rgba(243, 237, 224, 0.9);
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: 0 2.5px 0 var(--shadow-blue);
 }
 
-.ticket-item.done {
-  background: #e3f1e8;
-  border-color: var(--pine-ok);
-  color: #1e4630;
+/* Non-Blocking Floating Visual Ink Stamp Ribbon */
+.stamp-toast {
+  position: absolute;
+  top: max(62px, calc(env(safe-area-inset-top) + 54px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(250, 248, 243, 0.95);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--shadow-blue);
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 15;
+  animation: stampPop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.15);
 }
 
-.ticket-track-icon {
-  width: 24px;
-  height: 24px;
-  display: inline-block;
-  flex-shrink: 0;
+.stamp-toast-icon {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.ticket-track-icon svg {
+.stamp-toast-icon:empty {
+  display: none;
+}
+
+.stamp-toast-icon svg {
   width: 100%;
   height: 100%;
   display: block;
 }
 
-.ticket-home-call {
-  font-size: 14px;
-  font-weight: 800;
-  color: var(--ochre-deep);
-  padding: 2px 6px;
+@keyframes stampPop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
 }
 
-/* Bottom Hint Banner */
-.hint-banner {
+/* Lower Floating Title Plaque (does NOT cover the 3D Warm Cabin at center!) */
+.start-plaque-wrap {
   position: absolute;
-  left: 50%;
-  bottom: max(18px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  margin: 0;
-  padding: 9px 18px;
-  max-width: min(90vw, 540px);
-  background: rgba(250, 248, 243, 0.96);
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  box-shadow: 3px 3px 0 var(--shadow-blue);
-  font-size: 14px;
-  font-weight: 700;
-  text-align: center;
+  inset: auto 0 max(26px, calc(env(safe-area-inset-bottom) + 18px)) 0;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px;
   pointer-events: none;
-  z-index: 12;
+  z-index: 20;
 }
 
-/* Overlays & Modals */
-.overlay {
+.start-plaque {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 28px 14px;
+  text-align: center;
+  max-width: 310px;
+  width: 100%;
+}
+
+.start-plaque h1 {
+  margin: 0;
+  font-size: 28px;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+}
+
+.plaque-sub {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  letter-spacing: 0.08em;
+}
+
+.quiet-reset-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 8px;
+  opacity: 0.78;
+}
+
+.quiet-reset-btn:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+/* Visual 4-Biome Map & 360° 3D Footprint Sketchbook */
+.modal-backdrop {
   position: absolute;
   inset: 0;
-  z-index: 20;
   display: flex;
   align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: rgba(20, 25, 32, 0.28);
+  backdrop-filter: blur(2px);
+  z-index: 30;
+}
+
+.sketchbook-card {
+  position: relative;
+  width: min(690px, 96vw);
+  max-height: 92vh;
   padding: 18px;
-}
-
-.start-overlay {
-  justify-content: flex-start;
-  background: linear-gradient(90deg, rgba(244, 245, 248, 0.78) 0%, rgba(244, 245, 248, 0.32) 48%, rgba(244, 245, 248, 0) 76%);
-  pointer-events: none;
-}
-
-.start-card {
-  pointer-events: auto;
-  margin-left: clamp(8px, 4vw, 48px);
-  width: min(100%, 400px);
-  padding: clamp(20px, 3vw, 28px);
-}
-
-.chapter-kicker {
-  margin: 0 0 6px;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  color: var(--shadow-blue-deep);
-}
-
-.start-card h1 {
-  margin: 0 0 10px;
-  font-size: clamp(32px, 5vw, 46px);
-  line-height: 1.08;
-  letter-spacing: 0.02em;
-  font-weight: 900;
-}
-
-.start-card h1 span {
-  color: var(--ochre-deep);
-  font-size: 0.74em;
-}
-
-.start-desc {
-  margin: 0 0 18px;
-  font-size: 14.5px;
-  line-height: 1.55;
-  color: var(--ink-soft);
-}
-
-.start-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.start-sub-actions {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.start-sub-actions .ink-btn {
-  padding: 8px 6px;
-  font-size: 13px;
-}
-
-.modal-backdrop {
-  justify-content: center;
-  background: rgba(34, 48, 64, 0.36);
-  backdrop-filter: blur(3px);
-}
-
-.modal-card {
-  width: min(100%, 540px);
-  max-height: min(90vh, 680px);
-  padding: 22px 24px;
-  display: flex;
-  flex-direction: column;
-}
-
-.narrow-card {
-  width: min(100%, 360px);
-  text-align: center;
-}
-
-.modal-card h2 {
-  margin: 0;
-  font-size: 23px;
-  font-weight: 900;
-}
-
-.modal-sub {
-  margin: 8px 0 16px;
-  font-size: 14.5px;
-  line-height: 1.5;
-  color: var(--ink-soft);
-}
-
-.modal-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.stack-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-/* Win Modal */
-.win-card {
-  width: min(100%, 440px);
-  text-align: center;
-}
-
-.rescued-strip {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin: 4px 0 18px;
-}
-
-.rescued-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 12px;
-  border-radius: 14px;
-  background: var(--paper-warm);
-  border: 2px solid var(--ink);
-  font-weight: 800;
-  font-size: 14px;
-}
-
-.win-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-/* Level Select Modal */
-.levels-card {
-  width: min(100%, 640px);
-}
-
-.levels-scroll {
   overflow-y: auto;
-  padding-right: 4px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
 }
 
-.chapter-group h3 {
-  margin: 0 0 8px;
-  font-size: 14px;
-  color: var(--shadow-blue-deep);
+.close-sketch-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
 }
 
-.chapter-grid {
+.sketchbook-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-  gap: 8px;
-}
-
-.lvl-btn {
-  display: flex;
+  grid-template-columns: 256px 1fr;
+  gap: 18px;
   align-items: center;
-  justify-content: space-between;
-  text-align: left;
-  min-height: 48px;
-  padding: 8px 12px;
-  border: 2px solid var(--ink);
-  border-radius: 13px;
-  background: var(--paper-warm);
-  font-size: 13.5px;
-  font-weight: 700;
 }
 
-.lvl-btn.current {
-  background: #fde5bd;
-  box-shadow: 0 2px 0 var(--ink);
-}
-
-.lvl-btn.completed .lvl-check {
-  color: var(--pine-ok);
-  font-weight: 900;
-}
-
-.levels-footer {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1.5px dashed rgba(20, 25, 32, 0.2);
-}
-
-.full-btn {
-  width: 100%;
-}
-
-/* 360° 3D Field Guide Modal */
-.guide-card {
-  width: min(100%, 760px);
-}
-
-.guide-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
-  margin-bottom: 14px;
-}
-
-.guide-tab {
+.valley-map-pane {
   display: flex;
-  flex-direction: row;
-  align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 5px 8px;
-  min-height: 40px;
+}
+
+.valley-map-box {
+  position: relative;
+  width: 248px;
+  height: 248px;
+  border-radius: 18px;
   border: 2px solid var(--ink);
-  border-radius: 12px;
-  background: var(--paper-warm);
-  font-size: 12.5px;
-  font-weight: 800;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 3px var(--paper-warm);
+  overflow: hidden;
+  flex-shrink: 0;
 }
 
-.guide-tab[aria-selected="true"] {
-  background: #fde4ba;
-  box-shadow: 0 2px 0 var(--ink);
-}
-
-.guide-tab .tab-svg {
-  width: 24px;
-  height: 24px;
-}
-
-.guide-tab .tab-svg svg {
+.valley-map-svg {
   width: 100%;
   height: 100%;
+  display: block;
 }
 
-.guide-body {
-  display: grid;
-  grid-template-columns: 1fr 1.15fr;
-  gap: 16px;
-  align-items: stretch;
-  overflow-y: auto;
+.map-label {
+  font-size: 9.5px;
+  font-weight: 800;
+  fill: var(--ink-soft);
+  letter-spacing: 0.04em;
+}
+
+.valley-map-pins {
+  position: absolute;
+  inset: 0;
+}
+
+.map-pin-btn {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 34px;
+  padding: 4px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  box-shadow: 0 2px 0 var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s ease, background-color 0.14s ease;
+}
+
+.map-pin-btn svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.map-pin-btn.met {
+  background: #dff0e4;
+  border-color: var(--pine-ok);
+}
+
+.map-pin-btn.selected {
+  transform: translate(-50%, -50%) scale(1.18);
+  background: var(--ochre-light);
+  border-color: var(--ink);
+  z-index: 2;
+}
+
+.turntable-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
 }
 
 .guide-stage-wrap {
   position: relative;
-  min-height: 240px;
-  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #e7eef6 100%);
-  border: 2px solid var(--ink);
+  height: 200px;
   border-radius: 16px;
+  border: 2px solid var(--ink);
+  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #e7eef5 100%);
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
 }
 
 .guide-canvas {
   width: 100%;
-  flex: 1;
-  min-height: 215px;
+  height: 100%;
+  display: block;
   touch-action: none;
   cursor: grab;
 }
 
-.rotate-tip {
-  text-align: center;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--ink-soft);
-  padding: 5px 8px 7px;
-  background: rgba(250, 248, 243, 0.85);
+.speak-float-btn {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  font-size: 15px;
 }
 
-.guide-info {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-}
-
-.guide-name-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.guide-pinyin {
-  margin: 0;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--ochre-deep);
-}
-
-.guide-animal-name {
-  margin: 2px 0;
-  font-size: 22px;
-  font-weight: 900;
-}
-
-.guide-en {
-  margin: 0;
-  font-size: 12px;
-  color: var(--ink-soft);
-}
-
-.track-specimen {
+.specimen-bar {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -573,496 +418,87 @@ button:focus-visible {
 }
 
 .track-svg-box {
-  width: 54px;
-  height: 54px;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
-  background: var(--snow);
+  border-radius: 11px;
+  background: var(--paper);
   border: 1.5px solid var(--ink);
-  border-radius: 12px;
-  padding: 3px;
+  padding: 4px;
 }
 
 .track-svg-box svg {
   width: 100%;
   height: 100%;
-}
-
-.track-specimen-copy b {
   display: block;
-  font-size: 15px;
-  margin-bottom: 3px;
 }
 
-.track-specimen-copy p {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: var(--ink-soft);
+.specimen-meta {
+  min-width: 0;
+  flex: 1;
 }
 
-.guide-fact {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.6;
-  color: var(--ink);
-}
-
-/* Stage 1 Expansion: Start Mode Chips, Story Theater, Detective & Hide-and-Seek */
-.start-mode-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-}
-
-.accent-chip-btn {
-  background: #fde7c0;
-  font-size: 14px;
-}
-
-.accent-chip-btn:hover:not(:disabled) {
-  background: #fbdca6;
-}
-
-.ticket-story-btn {
-  background: #fde7c0;
-  border-color: var(--ink);
-}
-
-.ticket-story-btn.ready {
-  background: #dff0e5;
-  border-color: var(--pine-ok);
-  color: #19442b;
-}
-
-.split-footer {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-/* Hider Bottom Floating Toolbar */
-.hide-toolbar {
-  position: absolute;
-  left: 50%;
-  bottom: max(16px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  z-index: 14;
+.specimen-title-row {
   display: flex;
+  align-items: center;
+  gap: 8px;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 12px;
-  max-width: min(95vw, 720px);
-  background: rgba(250, 248, 243, 0.96);
-  border: 2.5px solid var(--ink);
-  border-radius: 20px;
-  box-shadow: 4px 4px 0 var(--shadow-blue);
 }
 
-.hide-toolbar .pill-btn[aria-pressed="true"] {
-  background: #fde4b8;
-  color: #1f1409;
-}
-
-.hider-done-btn {
-  font-size: 15px;
-  padding: 8px 18px;
-  border-radius: 999px;
-}
-
-.app.hider-active .hint-banner {
-  bottom: max(86px, calc(env(safe-area-inset-bottom) + 74px));
-}
-
-/* Story Theater & Snow Detective Modal */
-.story-card,
-.hide-card {
-  width: min(100%, 620px);
-}
-
-.story-scroll {
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-right: 3px;
-}
-
-.story-clues-list {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.clue-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  padding: 8px 12px;
-  border-radius: 13px;
-  background: var(--paper-warm);
-  border: 1.5px solid rgba(20, 25, 32, 0.25);
-  font-size: 13px;
-}
-
-.clue-row.found {
-  background: #e7f3eb;
-  border-color: var(--pine-ok);
-}
-
-.clue-row b {
-  display: block;
-  font-size: 13.5px;
-  margin-bottom: 2px;
-}
-
-.clue-row p {
+.specimen-title-row h2 {
   margin: 0;
-  color: var(--ink-soft);
-  line-height: 1.42;
+  font-size: 19px;
+  line-height: 1.2;
 }
 
-.detective-panel {
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: #fdf2dc;
-  border: 2px solid var(--ink);
-}
-
-.detective-question {
-  margin: 0 0 10px;
-  font-size: 14px;
+.region-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
   font-weight: 800;
-  line-height: 1.45;
-}
-
-.detective-suspects {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.suspect-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 6px;
-  border: 2px solid var(--ink);
-  border-radius: 14px;
   background: var(--paper);
-  font-size: 13px;
-  font-weight: 800;
-  box-shadow: 0 2px 0 var(--ink);
+  border: 1.5px solid var(--ink);
 }
 
-.suspect-btn.correct {
-  background: #daf0e2;
+.region-tag.met {
+  background: #dff0e4;
   border-color: var(--pine-ok);
+  color: #1c4a30;
 }
 
-.suspect-btn.wrong {
-  background: #f5ebe6;
-  opacity: 0.78;
-}
-
-.suspect-svg {
-  width: 34px;
-  height: 34px;
-}
-
-.suspect-svg svg {
-  width: 100%;
-  height: 100%;
-}
-
-.detective-feedback {
-  margin: 10px 0 0;
-  padding: 8px 11px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.78);
-  border: 1.5px solid rgba(20, 25, 32, 0.2);
+.track-cue {
+  margin: 3px 0 0;
   font-size: 13px;
   font-weight: 700;
-  line-height: 1.45;
+  color: var(--ink-soft);
 }
 
-.theater-stage {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 16px;
-  background: var(--paper-warm);
-  border: 2px solid var(--ink);
-}
-
-.theater-svg-box {
-  width: 100%;
-  max-height: 185px;
-  display: flex;
-  justify-content: center;
-}
-
-.theater-svg-box svg {
-  width: 100%;
-  max-width: 360px;
-  height: auto;
-  display: block;
-}
-
-.theater-step-row {
+.sketchbook-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 4px;
+  padding: 0 2px;
 }
 
-.theater-caption {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.55;
-  color: var(--ink);
-}
-
-.theater-controls {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  gap: 8px;
-}
-
-.story-locked-tip {
-  margin: 2px 0;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: #eef3f8;
-  border: 1.5px dashed var(--shadow-blue-deep);
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--ink-soft);
-  text-align: center;
-}
-
-/* Parent-Child Hide & Seek Modal & Handoff Screen */
-.hide-section {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.hide-section h3 {
-  margin: 2px 0 0;
-  font-size: 13.5px;
-  color: var(--shadow-blue-deep);
-}
-
-.hide-species-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.hide-sp-btn {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 10px;
-  border: 2px solid var(--ink);
-  border-radius: 13px;
-  background: var(--paper-warm);
-  font-size: 13px;
+.yard-mini-stat {
+  font-size: 12.5px;
   font-weight: 800;
+  color: var(--ink-soft);
 }
 
-.hide-sp-btn.selected,
-.weather-opt.selected {
-  background: #fde4b8;
-  box-shadow: 0 2px 0 var(--ink);
-}
-
-.hide-weather-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.hide-divider {
-  border-top: 1.5px dashed rgba(20, 25, 32, 0.22);
-  margin: 4px 0;
-}
-
-.share-box {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-
-.code-input {
-  flex: 1;
-  min-width: 0;
-  height: 44px;
-  padding: 6px 12px;
-  border: 2px solid var(--ink);
-  border-radius: 12px;
-  background: #ffffff;
-  color: var(--ink);
-  font: 700 13px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  -webkit-user-select: text;
-  user-select: text;
-}
-
-.hide-presets-row {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-}
-
-.handoff-backdrop {
-  justify-content: center;
-  background: radial-gradient(circle at 50% 35%, #f7f9fc 0%, #dce6f1 100%);
-}
-
-/* Stage 2: Cabin Yard Homestead Builder & Winter Solstice Toolbar */
-.yard-toolbar {
-  max-width: min(96vw, 840px);
-  gap: 8px;
-}
-
-.yard-wood-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: #f5e6cc;
-  border: 2px solid var(--ink);
-  font-size: 13.5px;
-  font-weight: 900;
-  color: #3a2310;
-  white-space: nowrap;
-}
-
-.yard-build-list {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-}
-
-.yard-build-btn {
-  min-height: 40px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  font-size: 13px;
-  background: var(--paper-warm);
-}
-
-.yard-build-btn.can-build {
-  background: linear-gradient(180deg, #fce2ad, #eab05b);
-}
-
-.yard-build-btn.need-wood {
-  opacity: 0.78;
-}
-
-.yard-build-btn.visitor-waiting {
-  background: #fdf0c4;
-  border-color: var(--ochre-deep);
-}
-
-.yard-build-btn.built-done {
-  background: #e3f1e8;
-  border-color: var(--pine-ok);
-  color: #19442b;
-}
-
-.yard-build-btn.solstice-btn {
-  background: linear-gradient(180deg, #ffd88a, #e2953b);
-  color: #211306;
-}
-
-.yard-build-btn.solstice-btn.active {
-  background: #354768;
-  color: #fff6e0;
-}
-
-.app.yard-active .hint-banner {
-  bottom: max(86px, calc(env(safe-area-inset-bottom) + 74px));
-}
-
-/* Mobile & Portrait iPad Responsive Rules */
-@media (max-width: 720px) {
-  .hud {
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .mission-ticket {
-    order: 3;
-    max-width: 100%;
-    width: 100%;
-  }
-  .hide-xs {
-    display: none;
-  }
-  .start-overlay {
-    align-items: flex-end;
-    justify-content: center;
-    background: linear-gradient(0deg, rgba(244, 245, 248, 0.88) 0%, rgba(244, 245, 248, 0.25) 56%, transparent 100%);
-  }
-  .start-card {
-    margin-left: 0;
-    margin-bottom: max(8px, env(safe-area-inset-bottom));
-  }
-  .guide-tabs,
-  .hide-species-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .guide-body,
-  .split-footer,
-  .hide-presets-row {
+@media (max-width: 620px) {
+  .sketchbook-grid {
     grid-template-columns: 1fr;
+    gap: 12px;
   }
-  .guide-stage-wrap {
-    min-height: 195px;
-  }
-  .app.hider-active .hint-banner,
-  .app.yard-active .hint-banner {
-    bottom: max(132px, calc(env(safe-area-inset-bottom) + 120px));
-  }
-}
 
-@media (max-height: 480px) and (orientation: landscape) {
-  .start-overlay {
-    align-items: center;
-    justify-content: flex-start;
-    padding: 10px 16px;
+  .valley-map-box {
+    width: 222px;
+    height: 222px;
   }
-  .start-card {
-    max-height: 100%;
-    overflow-y: auto;
-    margin: 0;
-    padding: 12px 16px;
-  }
-  .start-card .chapter-kicker, .start-card h1 br {
-    display: none;
-  }
-  .start-card h1 {
-    margin-bottom: 6px;
-    font-size: 26px;
-  }
-  .start-card h1 span {
-    margin-left: 10px;
-  }
-  .start-desc {
-    margin-bottom: 8px;
-    font-size: 13px;
-  }
-  .modal-card {
-    overflow-y: auto;
-    padding: 12px 16px;
+
+  .guide-stage-wrap {
+    height: 168px;
   }
 }

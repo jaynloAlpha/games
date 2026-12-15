@@ -62,6 +62,9 @@ MATS = {
     "track_ink": make_mat("MatTrackInk", (0.16, 0.20, 0.26), roughness=0.98),
     "track_rim": make_mat("MatTrackRim", (0.50, 0.62, 0.76), roughness=0.96),
     "hay_gold": make_mat("MatHayGold", (0.87, 0.70, 0.35), roughness=0.92),
+    "birch_bark": make_mat("MatBirchBark", (0.93, 0.92, 0.89), roughness=0.88),
+    "ice_thin": make_mat("MatIceThin", (0.56, 0.72, 0.85), roughness=0.35),
+    "ice_crystal": make_mat("MatIceCrystal", (0.77, 0.89, 0.97), roughness=0.28),
 }
 
 
@@ -646,6 +649,161 @@ def build_yard_woodshed(layout_offset):
 
 
 # ==============================================================================
+# 3C. STAGE 3 WINTER VALLEY BIOME PROPS (Birch Creek, Frozen Mirror Lake, Windy Ridge)
+# ==============================================================================
+def build_white_birch(layout_offset):
+    """Slender Ligne Claire paper-birch tree with black ink bark stripes and snow branch tufts."""
+    acc = MeshAccumulator("WhiteBirchTree")
+    acc.cyl("snow", 0.54, 0.36, 0.14, segs=10, loc=(0, 0, 0))
+    # Main slightly leaning white trunk + ink lenticel bands
+    acc.cyl("birch_bark", 0.20, 0.15, 1.85, segs=9, loc=(0, 0, 0.04), rot=(0.04, -0.05, 0))
+    acc.cyl("birch_bark", 0.145, 0.095, 1.95, segs=9, loc=(-0.09, -0.07, 1.82), rot=(-0.06, 0.07, 0))
+    # Secondary upper fork limb
+    acc.cyl("birch_bark", 0.10, 0.055, 1.48, segs=8, loc=(-0.04, -0.04, 1.68), rot=(0.24, -0.34, 0))
+    acc.cyl("wood_dark", 0.048, 0.024, 0.88, segs=7, loc=(0.12, 0.06, 2.75), rot=(-0.34, 0.30, 0))
+
+    # Crisp horizontal black ink birch-bark markings along trunk
+    bark_marks = [
+        (0.0, -0.185, 0.42, 0.17, 0.045),
+        (0.14, -0.11, 0.78, 0.15, 0.040),
+        (-0.15, -0.08, 1.14, 0.18, 0.048),
+        (0.03, -0.155, 1.52, 0.14, 0.038),
+        (-0.08, -0.19, 2.15, 0.13, 0.036),
+        (0.04, -0.17, 2.68, 0.12, 0.034),
+        (-0.16, -0.11, 3.12, 0.10, 0.032),
+    ]
+    for mx, my, mz, mw, mh in bark_marks:
+        acc.box("ink", mw, 0.05, mh, loc=(mx, my, mz), rot=(0, 0, mx * 2.2), bevel=0.0)
+
+    # Airy snow-draped winter canopy puffs (distinct rounded pillows vs conical pines!)
+    canopy_puffs = [
+        ((0.02, -0.06, 3.62), (0.86, 0.78, 0.38)),
+        ((-0.56, -0.34, 2.96), (0.66, 0.60, 0.32)),
+        ((0.46, 0.32, 3.34), (0.62, 0.56, 0.30)),
+    ]
+    for (px, py, pz), (sx, sy, sz) in canopy_puffs:
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=7, radius=1.0)
+        for v in bm.verts:
+            v.co.x *= sx
+            v.co.y *= sy
+            v.co.z = v.co.z * sz if v.co.z > 0 else v.co.z * sz * 0.45
+        acc.add_from_bmesh("snow", bm, loc=(px, py, pz))
+    return acc.build_object(loc=layout_offset, smooth=True)
+
+
+def build_birch_small(layout_offset):
+    """Twin young white-birch saplings along the winter creek bank."""
+    acc = MeshAccumulator("BirchSmall")
+    acc.cyl("snow", 0.44, 0.30, 0.11, segs=9, loc=(0, 0, 0))
+    acc.cyl("birch_bark", 0.12, 0.068, 2.35, segs=8, loc=(-0.10, 0, 0.03), rot=(0.06, -0.12, 0))
+    acc.cyl("birch_bark", 0.095, 0.052, 1.85, segs=8, loc=(0.12, 0.04, 0.03), rot=(-0.08, 0.18, 0))
+    for mz, mx in [(0.48, -0.14), (0.96, -0.18), (1.48, -0.24), (0.66, 0.22), (1.22, 0.30)]:
+        acc.box("ink", 0.11, 0.045, 0.036, loc=(mx, -0.09, mz), bevel=0.0)
+    for (px, py, pz), r in [((-0.34, -0.12, 2.28), 0.52), ((0.42, 0.16, 1.82), 0.44)]:
+        bm = bmesh.new()
+        bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=r)
+        for v in bm.verts:
+            v.co.z *= 0.48
+        acc.add_from_bmesh("snow", bm, loc=(px, py, pz))
+    return acc.build_object(loc=layout_offset, smooth=True)
+
+
+def build_stepping_stone(layout_offset):
+    """Flat slate creek stepping boulder with wet dark rim and crescent snow cap."""
+    acc = MeshAccumulator("SteppingStone")
+    acc.cyl("stone_dark", 0.64, 0.58, 0.24, segs=10, loc=(0, 0, -0.10))
+    acc.cyl("stone", 0.56, 0.50, 0.15, segs=10, loc=(0, 0, 0.10))
+    acc.box("snow", 0.44, 0.26, 0.08, loc=(-0.16, 0.24, 0.22), rot=(0, 0, 0.42), bevel=0.035)
+    return acc.build_object(loc=layout_offset, smooth=False)
+
+
+def build_push_bridge_log(layout_offset):
+    """Tall notched cedar trunk hinged at base (0,0,0): tips from upright (+Z in Blender / +Y in Three.js)
+    to horizontal (+Z in Three.js when rotation.x = +pi/2) to form a flat-topped creek footbridge!"""
+    acc = MeshAccumulator("PushBridgeLog")
+    L = 4.55
+    # Main cedar trunk extending from z=0 to z=L
+    acc.cyl("wood_dark", 0.36, 0.32, L, segs=10, loc=(0, 0, 0.0))
+    acc.cyl("wood_end", 0.27, 0.25, L + 0.03, segs=10, loc=(0, 0, -0.015))
+    # Flattened ochre plank walkway along +Y face (becomes +Y top surface when fallen horizontal!)
+    acc.box("wood_ochre", 0.54, 0.14, L - 0.24, loc=(0, 0.23, 0.12), bevel=0.025)
+    # Snow-trimmed side curbs along the bridge walkway
+    acc.box("snow", 0.13, 0.10, L - 0.36, loc=(-0.25, 0.28, 0.18), bevel=0.03)
+    acc.box("snow", 0.13, 0.10, L - 0.36, loc=(0.25, 0.28, 0.18), bevel=0.03)
+    # Bright beaver/axe wedge notch on -Y face near base so players immediately spot it can tip over!
+    acc.box("wood_end", 0.48, 0.22, 0.28, loc=(0, -0.23, 0.36), bevel=0.015)
+    acc.box("ink", 0.50, 0.12, 0.05, loc=(0, -0.30, 0.48), bevel=0.0)
+    return acc.build_object(loc=layout_offset, smooth=False)
+
+
+def build_thin_ice_patch(layout_offset):
+    """Darker translucent-look thin ice slab on the Frozen Mirror Lake."""
+    acc = MeshAccumulator("ThinIcePatch")
+    acc.cyl("ice_thin", 1.85, 1.80, 0.024, segs=11, loc=(0, 0, 0.0))
+    acc.cyl("ice_crystal", 1.94, 1.90, 0.012, segs=11, loc=(0, 0, -0.004))
+    # Subtle frost snow beads along rim
+    for k in range(5):
+        ang = k * (math.tau / 5.0) + 0.3
+        acc.box("snow", 0.36, 0.16, 0.04, loc=(math.cos(ang) * 1.78, math.sin(ang) * 1.78, 0.018), rot=(0, 0, ang + 1.57), bevel=0.015)
+    return acc.build_object(loc=layout_offset, smooth=False)
+
+
+def build_thin_ice_crack(layout_offset):
+    """Crisp Ligne Claire ink & white-frost fracture star that appears when ThinIcePatch cracks!"""
+    acc = MeshAccumulator("ThinIceCrack")
+    rays = [
+        (0.0, 0.0, 1.55, 0.15),
+        (0.10, -0.05, 1.42, 1.18),
+        (-0.08, 0.06, 1.48, 2.26),
+        (0.38, 0.32, 0.78, 0.72),
+        (-0.42, -0.26, 0.82, -0.58),
+    ]
+    for rx, ry, rlen, rrot in rays:
+        acc.box("snow", rlen + 0.08, 0.075, 0.014, loc=(rx, ry, 0.008), rot=(0, 0, rrot), bevel=0.0)
+        acc.box("ink", rlen, 0.036, 0.020, loc=(rx, ry, 0.014), rot=(0, 0, rrot), bevel=0.0)
+    return acc.build_object(loc=layout_offset, smooth=False)
+
+
+def build_lake_reed_drift(layout_offset):
+    """Snow-drift bumper on the Frozen Lake with golden winter reeds and cattails."""
+    acc = MeshAccumulator("LakeReedDrift")
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=7, radius=0.88)
+    for v in bm.verts:
+        v.co.x *= 1.32
+        v.co.y *= 0.82
+        v.co.z = max(0.0, v.co.z * 0.52)
+    acc.add_from_bmesh("snow", bm)
+    reeds = [(-0.42, 0.05, 1.15, 0.12), (-0.12, -0.08, 1.38, -0.06), (0.22, 0.08, 1.24, 0.15), (0.48, -0.04, 0.96, 0.22)]
+    for rx, ry, rh, rtilt in reeds:
+        acc.cyl("hay_gold", 0.024, 0.018, rh, segs=6, loc=(rx, ry, 0.15), rot=(0.05, rtilt, 0))
+        if rh > 1.1:
+            acc.cyl("wood_dark", 0.048, 0.044, 0.24, segs=7, loc=(rx + math.sin(rtilt) * (rh * 0.76), ry, 0.15 + rh * 0.72), rot=(0.05, rtilt, 0))
+    return acc.build_object(loc=layout_offset, smooth=True)
+
+
+def build_ridge_stone_cairn(layout_offset):
+    """North Windy Ridge summit stone cairn & rust-pennant wind beacon."""
+    acc = MeshAccumulator("RidgeStoneCairn")
+    tiers = [
+        (1.15, 1.05, 0.36, 0.0, 0.0),
+        (0.90, 0.82, 0.34, 0.32, 0.25),
+        (0.68, 0.62, 0.30, 0.62, -0.20),
+        (0.46, 0.44, 0.26, 0.88, 0.40),
+    ]
+    for sx, sy, sz, z0, rz in tiers:
+        acc.box("stone", sx, sy, sz, loc=(0, 0, z0), rot=(0, 0, rz), bevel=0.05)
+        acc.box("snow", sx * 0.86, sy * 0.82, 0.09, loc=(-0.03, 0.03, z0 + sz - 0.02), rot=(0, 0, rz), bevel=0.035)
+    # Weathered timber wind-post + rust cloth pennant streaming in the wind
+    acc.cyl("wood_dark", 0.055, 0.045, 1.65, segs=8, loc=(0, 0, 1.05))
+    acc.box("wood_warm", 0.86, 0.06, 0.06, loc=(0.36, 0, 2.52), bevel=0.01)
+    acc.box("rust_cloth", 0.72, 0.035, 0.26, loc=(0.44, 0, 2.24), bevel=0.01)
+    acc.box("rust_cloth", 0.34, 0.032, 0.16, loc=(0.92, 0, 2.29), bevel=0.008)
+    return acc.build_object(loc=layout_offset, smooth=False)
+
+
+# ==============================================================================
 # 4. ELEVEN AUTHENTIC 3D SNOW FOOTPRINT & WING STAMPS (oriented facing -Y / +Z forward)
 # ==============================================================================
 def build_track_stamp(name, blobs, layout_offset):
@@ -663,6 +821,8 @@ assets = [
     build_snow_pine("SnowPineTall", 4.1, 5, 101, (7.0, 0, 0)),
     build_snow_pine("SnowPineMid", 3.1, 4, 202, (11.0, 0, 0)),
     build_snow_pine("SnowPineSmall", 2.1, 4, 303, (14.5, 0, 0)),
+    build_white_birch((18.0, 0, 0)),
+    build_birch_small((21.5, 0, 0)),
     build_crag_rock("CragRockA", 1.45, 0.82, 1.32, 404, (-6.5, 0, 0)),
     build_crag_rock("CragRockB", 1.15, 0.95, 0.92, 505, (-10.0, 0, 0)),
     build_snow_mound((-6.5, -4.0, 0)),
@@ -680,6 +840,12 @@ assets = [
     build_yard_haystack((-12.5, -12.5, 0)),
     build_yard_feed_table((-15.8, -12.5, 0)),
     build_yard_woodshed((-19.5, -12.5, 0)),
+    build_stepping_stone((-6.5, -16.0, 0)),
+    build_push_bridge_log((-9.5, -16.0, 0)),
+    build_thin_ice_patch((-13.5, -16.0, 0)),
+    build_thin_ice_crack((-18.0, -16.0, 0)),
+    build_lake_reed_drift((-22.0, -16.0, 0)),
+    build_ridge_stone_cairn((-25.5, -16.0, 0)),
     # 11 Distinct Footprint & Swoop Stamps:
     # 1. Ranger Boot: sole + heel
     build_track_stamp("TrackBoot", [
