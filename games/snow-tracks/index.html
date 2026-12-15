@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="description" content="欧漫清线绘本风格的 3D 冬日雪原寻踪游戏：分辨新旧动物足迹、解开雪地侦探剧场、与家人同玩亲子藏踪，领迷路小动物循着炊烟回暖木屋。">
   <title>踏雪寻踪：暖屋守林人</title>
-  <link rel="stylesheet" href="game.css?v=2">
+  <link rel="stylesheet" href="game.css?v=3">
 </head>
 <body>
 <script src="/assets/js/game-load.js?v=1"></script>
@@ -21,7 +21,7 @@
         <button id="btn-guide" class="ink-btn pill-btn" type="button" aria-label="打开冬日足迹图鉴">
           <span aria-hidden="true">🐾</span>
           <span class="hide-xs">足迹手册</span>
-          <b id="hud-guide-count" class="count-tag">1/6</b>
+          <b id="hud-guide-count" class="count-tag">1/9</b>
         </button>
       </div>
 
@@ -52,6 +52,12 @@
       </button>
     </div>
 
+    <!-- Bottom Homestead Builder & Winter Solstice Toolbar in Warm Cabin Yard -->
+    <div id="yard-toolbar" class="hide-toolbar yard-toolbar" hidden>
+      <span id="yard-wood-badge" class="yard-wood-badge" title="在雪院松林拾取木柴或闯关均可获得干木柴">🪵 柴火 6</span>
+      <div id="yard-build-list" class="yard-build-list"></div>
+    </div>
+
     <!-- Gentle Story & Clue Hint Banner -->
     <p id="hint-banner" class="hint-banner" hidden aria-live="polite"></p>
 
@@ -66,13 +72,13 @@
             <span id="btn-start-text">正在铺雪…</span>
           </button>
           <div class="start-mode-grid">
-            <button id="btn-start-theater" class="ink-btn secondary-btn accent-chip-btn" type="button">🎭 雪地剧场·新</button>
-            <button id="btn-start-hide" class="ink-btn secondary-btn accent-chip-btn" type="button">🙈 亲子藏踪·新</button>
+            <button id="btn-yard" class="ink-btn secondary-btn accent-chip-btn" type="button">🏡 雪院家园·新</button>
+            <button id="btn-start-theater" class="ink-btn secondary-btn accent-chip-btn" type="button">🎭 雪地剧场</button>
           </div>
           <div class="start-sub-actions">
-            <button id="btn-open-levels" class="ink-btn secondary-btn" type="button">选关 (24)</button>
-            <button id="btn-yard" class="ink-btn secondary-btn" type="button">暖屋雪院</button>
-            <button id="btn-start-guide" class="ink-btn secondary-btn" type="button">3D 足迹图鉴</button>
+            <button id="btn-open-levels" class="ink-btn secondary-btn" type="button">选关 (27)</button>
+            <button id="btn-start-hide" class="ink-btn secondary-btn" type="button">🙈 亲子藏踪</button>
+            <button id="btn-start-guide" class="ink-btn secondary-btn" type="button">3D 图鉴 (9)</button>
           </div>
         </div>
       </div>
@@ -86,9 +92,9 @@
         <div class="stack-actions">
           <button id="btn-resume" class="ink-btn primary-btn" type="button">继续踏雪</button>
           <button id="btn-restart" class="ink-btn secondary-btn" type="button">重新开始本局</button>
+          <button id="btn-pause-yard" class="ink-btn secondary-btn" type="button">🏡 去暖屋雪院盖新家</button>
           <button id="btn-pause-hide" class="ink-btn secondary-btn" type="button">🙈 亲子藏踪模式</button>
-          <button id="btn-pause-levels" class="ink-btn secondary-btn" type="button">选择其他关卡 (24)</button>
-          <button id="btn-pause-yard" class="ink-btn secondary-btn" type="button">去暖屋雪院散步</button>
+          <button id="btn-pause-levels" class="ink-btn secondary-btn" type="button">选择其他关卡 (27)</button>
         </div>
       </div>
     </section>
@@ -248,7 +254,7 @@
           <button id="btn-close-guide" class="ink-btn round-btn" type="button" aria-label="关闭图鉴">✕</button>
         </div>
 
-        <div id="guide-tabs" class="guide-tabs" role="tablist" aria-label="六种冬日动物"></div>
+        <div id="guide-tabs" class="guide-tabs" role="tablist" aria-label="九种冬日动物"></div>
 
         <div class="guide-body">
           <div class="guide-stage-wrap">
@@ -285,12 +291,12 @@
 
   <script src="vendor/three-0.149.0.min.js" defer></script>
   <script src="vendor/gltf-loader-r149.js" defer></script>
-  <script src="catalog.js?v=2" defer></script>
-  <script src="sound.js?v=2" defer></script>
-  <script src="ligne-claire.js?v=2" defer></script>
-  <script src="levels.js?v=2" defer></script>
-  <script src="stories.js?v=2" defer></script>
-  <script src="world3d.js?v=2" defer></script>
-  <script src="game.js?v=2" defer></script>
+  <script src="catalog.js?v=3" defer></script>
+  <script src="sound.js?v=3" defer></script>
+  <script src="ligne-claire.js?v=3" defer></script>
+  <script src="levels.js?v=3" defer></script>
+  <script src="stories.js?v=3" defer></script>
+  <script src="world3d.js?v=3" defer></script>
+  <script src="game.js?v=3" defer></script>
 </body>
 </html>

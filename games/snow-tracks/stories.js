@@ -1,7 +1,7 @@
 (function (root) {
   "use strict";
 
-  var SPECIES_KEYS = ["fawn", "fox", "hare", "squirrel", "boar", "bird"];
+  var SPECIES_KEYS = ["fawn", "fox", "hare", "squirrel", "boar", "bird", "owl", "lynx", "otter"];
   var COVER_KEYS = ["mound", "log", "stump"];
 
   function clamp(v, lo, hi) {
@@ -312,6 +312,128 @@
         },
       ],
     },
+
+    // ==================== Chapter 5: New Homestead Visitors (Levels 25 - 27) ====================
+    25: {
+      id: 25,
+      badge: "新访客图鉴 · 白雪鸮",
+      title: "高桩上的白雪鸮",
+      summary: "认识猛禽独特的 X 字对生爪印，迎接金琥珀眼睛的北极白雪鸮！",
+      frames: [
+        {
+          step: "第一幕 · 和竹叶印不同的 X 字爪印",
+          caption: "雪松鸡的三根脚趾都朝前，而这串新脚印前后各伸出两根脚趾，像一个个对称的小 X 字！",
+          svg: wrapSvg(
+            '<rect x="38" y="34" width="90" height="76" rx="12" fill="#faf8f3" stroke="#141920" stroke-width="2.2"/>' +
+            '<path d="M83 52 L83 78 M83 74 L70 58 M83 74 L96 58" stroke="#7a93ad" stroke-width="4" stroke-linecap="round"/>' +
+            '<text x="83" y="100" text-anchor="middle" font-size="11.5" font-weight="800" fill="#5c7692">松鸡 · 三趾朝前</text>' +
+            '<rect x="152" y="34" width="90" height="76" rx="12" fill="#fde5bd" stroke="#141920" stroke-width="2.2"/>' +
+            '<path d="M185 52 L209 78 M209 52 L185 78" stroke="#141920" stroke-width="4.5" stroke-linecap="round"/>' +
+            '<text x="197" y="100" text-anchor="middle" font-size="11.5" font-weight="800" fill="#141920">白雪鸮 · X 字印 ✓</text>'
+          ),
+        },
+        {
+          step: "第二幕 · 树桩旁的斑纹飞羽",
+          caption: "白雪鸮喜欢站在视野开阔的高桩或老树桩上眺望雪原，脚边还落着洁白带墨斑的飞羽。",
+          svg: wrapSvg(
+            '<rect x="116" y="78" width="44" height="36" rx="5" fill="#7c4b27" stroke="#141920" stroke-width="2.3"/>' +
+            '<ellipse cx="138" cy="58" rx="19" ry="22" fill="#ffffff" stroke="#141920" stroke-width="2.4"/>' +
+            '<circle cx="131" cy="52" r="4" fill="#fab94b" stroke="#141920" stroke-width="1.8"/>' +
+            '<circle cx="145" cy="52" r="4" fill="#fab94b" stroke="#141920" stroke-width="1.8"/>'
+          ),
+        },
+        {
+          step: "第三幕 · 飞回暖屋高栖鸟屋",
+          caption: "只要在暖屋雪院里搭起「松木高栖鸟屋」，白雪鸮就会常驻在院子里陪大家过冬啦！",
+          svg: wrapSvg(
+            '<line x1="140" y1="54" x2="140" y2="126" stroke="#5a3921" stroke-width="7"/>' +
+            '<rect x="116" y="34" width="48" height="32" rx="5" fill="#d89643" stroke="#141920" stroke-width="2.2"/>' +
+            '<polygon points="108,36 140,16 172,36" fill="#ffffff" stroke="#141920" stroke-width="2.2"/>' +
+            '<circle cx="140" cy="50" r="7" fill="#141920"/>'
+          ),
+        },
+      ],
+    },
+
+    26: {
+      id: 26,
+      badge: "新访客图鉴 · 小猞猁",
+      title: "穿雪鞋的小猞猁",
+      summary: "对比狐狸与猫科脚印：小猞猁走路会把指甲收起来，留下一串圆滚滚的无爪雪鞋掌印！",
+      frames: [
+        {
+          step: "第一幕 · 没有爪尖点的大圆梅花印",
+          caption: "狐狸是犬科动物，脚印偏窄；而猫科的小猞猁走路时把爪尖收进厚肉垫，脚印又大又圆，像天然大雪鞋！",
+          svg: wrapSvg(
+            '<g fill="#141920">' +
+            '<ellipse cx="98" cy="96" rx="14" ry="10"/><circle cx="80" cy="80" r="5.5"/><circle cx="92" cy="70" r="5.5"/><circle cx="105" cy="70" r="5.5"/><circle cx="116" cy="81" r="5.5"/>' +
+            "</g>" +
+            '<ellipse cx="192" cy="84" rx="22" ry="20" fill="#e5bd7b" stroke="#141920" stroke-width="2.3"/>' +
+            '<line x1="176" y1="66" x2="172" y2="48" stroke="#141920" stroke-width="3.5" stroke-linecap="round"/>' +
+            '<line x1="208" y1="66" x2="212" y2="48" stroke="#141920" stroke-width="3.5" stroke-linecap="round"/>'
+          ),
+        },
+        {
+          step: "第二幕 · 两撮神气的黑墨耳簇毛",
+          caption: "小猞猁耳朵尖立着两撮黑墨笔尖一样的毛簇，帮它听清雪层下的细微声音，短尾巴尖也像蘸了黑墨水。",
+          svg: wrapSvg(
+            '<polygon points="118,72 128,44 138,72" fill="#e5bd7b" stroke="#141920" stroke-width="2.2"/>' +
+            '<polygon points="142,72 152,44 162,72" fill="#e5bd7b" stroke="#141920" stroke-width="2.2"/>' +
+            '<line x1="128" y1="44" x2="128" y2="28" stroke="#141920" stroke-width="3.5" stroke-linecap="round"/>' +
+            '<line x1="152" y1="44" x2="152" y2="28" stroke="#141920" stroke-width="3.5" stroke-linecap="round"/>' +
+            '<circle cx="140" cy="86" r="22" fill="#e5bd7b" stroke="#141920" stroke-width="2.3"/>'
+          ),
+        },
+        {
+          step: "第三幕 · 干草垛边的暖阳午睡",
+          caption: "在暖屋雪院里堆起金黄松软的「暖暖干草垛」，小猞猁就会蜷在草垫边晒太阳打呼噜啦！",
+          svg: wrapSvg(
+            '<path d="M92 118 Q140 42 188 118 Z" fill="#e5bd5b" stroke="#141920" stroke-width="2.4"/>' +
+            '<path d="M112 76 Q140 48 168 76 Z" fill="#ffffff" stroke="#141920" stroke-width="2.2"/>'
+          ),
+        },
+      ],
+    },
+
+    27: {
+      id: 27,
+      badge: "新访客图鉴 · 小水獭",
+      title: "肚皮滑雪的小水獭",
+      summary: "追踪五趾扇形蹼印与有趣的肚皮滑雪槽，邀请三位新朋友共赴冬至灯笼夜！",
+      frames: [
+        {
+          step: "第一幕 · 脚印中间怎么有一条滑道？",
+          caption: "雪地上除了五颗像小扇子一样张开的圆趾蹼印，中间还拖着一条圆润光滑的冰蓝凹槽！",
+          svg: wrapSvg(
+            '<path d="M46 112 Q136 96 232 108" fill="none" stroke="#9db4cb" stroke-width="12" stroke-linecap="round"/>' +
+            '<g fill="#141920">' +
+            '<circle cx="72" cy="96" r="4"/><circle cx="78" cy="92" r="4"/><circle cx="84" cy="96" r="4"/>' +
+            '<circle cx="164" cy="88" r="4"/><circle cx="170" cy="84" r="4"/><circle cx="176" cy="88" r="4"/>' +
+            "</g>"
+          ),
+        },
+        {
+          step: "第二幕 · 哧溜！用圆肚皮当雪橇",
+          caption: "原来溪谷小水獭最爱玩雪啦——助跑两步就收起小短腿，用滑溜溜的圆肚皮在雪坡上『哧溜』滑出老远！",
+          svg: wrapSvg(
+            '<ellipse cx="146" cy="96" rx="34" ry="15" fill="#6b442a" stroke="#141920" stroke-width="2.3"/>' +
+            '<circle cx="180" cy="90" r="13" fill="#6b442a" stroke="#141920" stroke-width="2.3"/>' +
+            '<path d="M74 106 L108 102 M64 96 L98 94" stroke="#7a93ad" stroke-width="3" stroke-linecap="round"/>'
+          ),
+        },
+        {
+          step: "第三幕 · 冬至灯笼夜大团圆",
+          caption: "接齐白雪鸮、小猞猁和小水獭，去「暖屋雪院」搭好四座建筑、点亮冬至灯笼夜，九位伙伴一起围炉过冬至！",
+          svg: wrapSvg(
+            '<rect x="2" y="2" width="276" height="104" rx="12" fill="#d8d4e8"/>' +
+            '<circle cx="78" cy="56" r="9" fill="#fab94b" stroke="#141920" stroke-width="2"/>' +
+            '<circle cx="140" cy="48" r="10" fill="#fab94b" stroke="#141920" stroke-width="2"/>' +
+            '<circle cx="202" cy="56" r="9" fill="#fab94b" stroke="#141920" stroke-width="2"/>' +
+            '<path d="M56 44 Q140 66 224 44" fill="none" stroke="#141920" stroke-width="2"/>'
+          ),
+        },
+      ],
+    },
   };
 
   // ==================== Hide & Seek Compact Share-Code Codec (SNOW-...) ====================
@@ -364,8 +486,8 @@
 
     var buf = new Uint8Array(8 + decs.length * 4 + pts.length * 2);
     var o = 0;
-    buf[o++] = 1; // codec version 1
-    buf[o++] = (weather & 0x03) | ((spIdx & 0x07) << 2) | ((cvIdx & 0x03) << 5);
+    buf[o++] = 1; // codec version 1 (bit 7 of flags carries spIdx bit 3 for 9+ species!)
+    buf[o++] = (weather & 0x03) | ((spIdx & 0x07) << 2) | ((cvIdx & 0x03) << 5) | ((spIdx & 0x08) << 4);
     buf[o++] = seed & 0xff;
     buf[o++] = (seed >> 8) & 0xff;
     buf[o++] = qCoord(puzzle.hideX);
@@ -396,7 +518,7 @@
       var o = 1;
       var flags = buf[o++];
       var weather = flags & 0x03;
-      var spIdx = (flags >> 2) & 0x07;
+      var spIdx = ((flags >> 2) & 0x07) | ((flags >> 4) & 0x08);
       var cvIdx = (flags >> 5) & 0x03;
       var seed = buf[o++] | (buf[o++] << 8);
       var hideX = uqCoord(buf[o++]);

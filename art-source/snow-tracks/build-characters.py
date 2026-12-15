@@ -56,6 +56,8 @@ MATS = {
     "snout": make_mat("CharSnout", (0.85, 0.60, 0.53)),
     "boot": make_mat("CharBoot", (0.38, 0.24, 0.14)),
     "comb_red": make_mat("CharCombRed", (0.86, 0.22, 0.17)),
+    "lynx_fur": make_mat("CharLynxFur", (0.85, 0.67, 0.45)),
+    "otter_fur": make_mat("CharOtterFur", (0.36, 0.24, 0.16)),
 }
 
 
@@ -437,6 +439,145 @@ def build_ptarmigan(offset):
     return root
 
 
+# ==============================================================================
+# 8. SNOWY OWL (北极白雪鸮)
+# ==============================================================================
+def build_owl(offset):
+    root = make_root("SnowyOwl", offset)
+    body = PartBuilder("Body")
+    body.ellipsoid("ivory_fur", 0.185, 0.19, 0.22, loc=(0, 0, 0.02), rot=(-0.10, 0, 0))
+    body.ellipsoid("cream", 0.145, 0.13, 0.17, loc=(0, -0.065, 0.01))
+    # Crisp Ligne Claire dark crescent speckles across snowy breast & back
+    speckles = [
+        (-0.07, -0.165, 0.06), (0.07, -0.165, 0.06), (0.0, -0.175, 0.01),
+        (-0.09, 0.155, 0.08), (0.09, 0.155, 0.08), (0.0, 0.17, 0.02),
+    ]
+    for sx, sy, sz in speckles:
+        body.box("ink", 0.045, 0.022, 0.016, loc=(sx, sy, sz), bevel=0.005)
+    body_obj = body.build(root, loc=(0, 0, 0.25))
+
+    head = PartBuilder("Head")
+    head.ellipsoid("ivory_fur", 0.155, 0.145, 0.135, loc=(0, -0.01, 0.09))
+    # Facial disc + big golden-amber owl eyes + ink pupils + hooked beak
+    for side in (-1, 1):
+        head.ellipsoid("cream", 0.062, 0.030, 0.062, loc=(side * 0.062, -0.125, 0.095))
+        head.ellipsoid("ochre", 0.036, 0.024, 0.036, loc=(side * 0.062, -0.142, 0.095))
+        head.ellipsoid("ink", 0.020, 0.022, 0.020, loc=(side * 0.062, -0.154, 0.095))
+        head.box("ink", 0.055, 0.022, 0.016, loc=(side * 0.065, -0.135, 0.138), rot=(0, side * -0.26, 0), bevel=0.004)
+    head.cone("ink", 0.028, 0.005, 0.065, loc=(0, -0.158, 0.072), rot=(math.radians(108), 0, 0))
+    head.build(body_obj, loc=(0, -0.03, 0.19))
+
+    for side, wname in ((-1, "WingL"), (1, "WingR")):
+        wing = PartBuilder(wname)
+        wing.ellipsoid("ivory_fur", 0.055, 0.16, 0.165, loc=(side * 0.025, 0.02, -0.05), rot=(-0.15, 0, 0))
+        wing.box("ink", 0.035, 0.075, 0.018, loc=(side * 0.062, 0.03, -0.03), bevel=0.005)
+        wing.box("ink", 0.035, 0.075, 0.018, loc=(side * 0.058, 0.05, -0.10), bevel=0.005)
+        wing.build(body_obj, loc=(side * 0.16, 0.0, 0.08))
+
+    tail = PartBuilder("Tail")
+    tail.box("ivory_fur", 0.15, 0.13, 0.04, loc=(0, 0.06, -0.02), rot=(-0.30, 0, 0), bevel=0.014)
+    tail.box("ink", 0.12, 0.03, 0.044, loc=(0, 0.10, -0.035), rot=(-0.30, 0, 0), bevel=0.008)
+    tail.build(body_obj, loc=(0, 0.16, -0.07))
+
+    for side, lname in ((-1, "LegL"), (1, "LegR")):
+        leg = PartBuilder(lname)
+        leg.ellipsoid("ivory_fur", 0.052, 0.058, 0.075, loc=(0, 0, -0.05))
+        leg.box("cream", 0.085, 0.11, 0.032, loc=(0, -0.015, -0.115), bevel=0.012)
+        leg.box("ink", 0.022, 0.045, 0.024, loc=(-0.025, -0.065, -0.12), bevel=0.005)
+        leg.box("ink", 0.022, 0.045, 0.024, loc=(0.025, -0.065, -0.12), bevel=0.005)
+        leg.build(root, loc=(side * 0.075, -0.01, 0.13))
+
+    return root
+
+
+# ==============================================================================
+# 9. BABY LYNX (耳簇小猞猁)
+# ==============================================================================
+def build_lynx(offset):
+    root = make_root("BabyLynx", offset)
+    body = PartBuilder("Body")
+    body.ellipsoid("lynx_fur", 0.175, 0.29, 0.175, loc=(0, 0, 0))
+    body.ellipsoid("cream", 0.135, 0.22, 0.12, loc=(0, -0.05, -0.06))
+    # Subtle dark ink rosettes on lynx flanks
+    for sx in (-0.155, 0.155):
+        for sy, sz in ((-0.05, 0.03), (0.09, 0.05), (0.02, -0.04)):
+            body.ellipsoid("ink", 0.022, 0.028, 0.024, loc=(sx, sy, sz))
+    body_obj = body.build(root, loc=(0, 0, 0.34))
+
+    head = PartBuilder("Head")
+    head.ellipsoid("lynx_fur", 0.15, 0.14, 0.135, loc=(0, -0.05, 0.10))
+    # Fluffy flared cheek ruffs!
+    for side in (-1, 1):
+        head.cone("cream", 0.075, 0.015, 0.11, loc=(side * 0.14, -0.05, 0.065), rot=(0, side * math.radians(78), 0))
+        head.ellipsoid("ochre", 0.026, 0.022, 0.028, loc=(side * 0.068, -0.165, 0.115))
+        head.ellipsoid("ink", 0.015, 0.020, 0.022, loc=(side * 0.068, -0.176, 0.115))
+    head.ellipsoid("cream", 0.085, 0.065, 0.062, loc=(0, -0.155, 0.068))
+    head.ellipsoid("blush", 0.025, 0.022, 0.020, loc=(0, -0.21, 0.085))
+    head_obj = head.build(body_obj, loc=(0, -0.22, 0.08))
+
+    # Signature tall black ink ear-tufts!
+    for side, ename in ((-1, "EarL"), (1, "EarR")):
+        ear = PartBuilder(ename)
+        ear.cone("lynx_fur", 0.052, 0.014, 0.11, loc=(0, 0, 0.05))
+        ear.cone("ink", 0.018, 0.004, 0.095, loc=(0, 0, 0.135))
+        ear.build(head_obj, loc=(side * 0.09, -0.03, 0.20), rot=(0, side * 0.18, 0))
+
+    # Short bobbed tail with bold black ink tip!
+    tail = PartBuilder("Tail")
+    tail.ellipsoid("lynx_fur", 0.048, 0.085, 0.048, loc=(0, 0.055, 0.02), rot=(0.35, 0, 0))
+    tail.ellipsoid("ink", 0.046, 0.055, 0.046, loc=(0, 0.115, 0.045), rot=(0.35, 0, 0))
+    tail.build(body_obj, loc=(0, 0.26, 0.04))
+
+    # Long sturdy legs with oversized round snowshoe cat paws!
+    for lname, lx, ly in [("LegFL", -0.095, -0.16), ("LegFR", 0.095, -0.16), ("LegBL", -0.095, 0.17), ("LegBR", 0.095, 0.17)]:
+        leg = PartBuilder(lname)
+        leg.cone("lynx_fur", 0.046, 0.058, 0.22, loc=(0, 0, -0.11))
+        leg.ellipsoid("cream", 0.062, 0.072, 0.042, loc=(0, -0.015, -0.235))
+        leg.build(root, loc=(lx, ly, 0.27))
+
+    return root
+
+
+# ==============================================================================
+# 10. RIVER OTTER (溪谷小水獭)
+# ==============================================================================
+def build_otter(offset):
+    root = make_root("RiverOtter", offset)
+    body = PartBuilder("Body")
+    body.ellipsoid("otter_fur", 0.155, 0.33, 0.135, loc=(0, 0.02, 0))
+    body.ellipsoid("cream", 0.125, 0.27, 0.095, loc=(0, -0.02, -0.055))
+    body_obj = body.build(root, loc=(0, 0, 0.19))
+
+    head = PartBuilder("Head")
+    head.ellipsoid("otter_fur", 0.135, 0.155, 0.115, loc=(0, -0.06, 0.06))
+    # Plump cream whisker-cheeks & throat bib
+    head.ellipsoid("cream", 0.115, 0.09, 0.068, loc=(0, -0.145, 0.038))
+    head.ellipsoid("cream", 0.095, 0.09, 0.075, loc=(0, -0.08, -0.005))
+    head.ellipsoid("ink", 0.026, 0.022, 0.020, loc=(0, -0.22, 0.065))
+    for side in (-1, 1):
+        head.ellipsoid("ink", 0.021, 0.020, 0.022, loc=(side * 0.075, -0.145, 0.088))
+    head_obj = head.build(body_obj, loc=(0, -0.25, 0.04))
+
+    for side, ename in ((-1, "EarL"), (1, "EarR")):
+        ear = PartBuilder(ename)
+        ear.ellipsoid("otter_fur", 0.026, 0.022, 0.032, loc=(0, 0, 0.015))
+        ear.build(head_obj, loc=(side * 0.115, -0.04, 0.095))
+
+    # Thick muscular tapering otter rudder tail
+    tail = PartBuilder("Tail")
+    tail.cone("otter_fur", 0.082, 0.022, 0.34, loc=(0, 0.16, -0.03), rot=(math.radians(-78), 0, 0))
+    tail.build(body_obj, loc=(0, 0.29, -0.02))
+
+    # Short cute webbed flippers
+    for lname, lx, ly in [("LegFL", -0.105, -0.15), ("LegFR", 0.105, -0.15), ("LegBL", -0.105, 0.17), ("LegBR", 0.105, 0.17)]:
+        leg = PartBuilder(lname)
+        leg.box("otter_fur", 0.062, 0.068, 0.095, loc=(0, 0, -0.045), bevel=0.02)
+        leg.box("ink", 0.088, 0.115, 0.032, loc=(0, -0.02, -0.10), bevel=0.012)
+        leg.build(root, loc=(lx, ly, 0.115))
+
+    return root
+
+
 characters = [
     build_ranger((0.0, 0.0, 0.0)),
     build_fawn((1.5, 0.0, 0.0)),
@@ -445,6 +586,9 @@ characters = [
     build_squirrel((6.0, 0.0, 0.0)),
     build_boar((7.5, 0.0, 0.0)),
     build_ptarmigan((9.0, 0.0, 0.0)),
+    build_owl((10.5, 0.0, 0.0)),
+    build_lynx((12.0, 0.0, 0.0)),
+    build_otter((13.5, 0.0, 0.0)),
 ]
 
 BLEND_OUT.parent.mkdir(parents=True, exist_ok=True)

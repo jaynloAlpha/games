@@ -16,16 +16,22 @@
       completed: [],
       metSpecies: ["fawn"],
       solvedStories: [],
+      woodStock: 5,
+      builtStructures: [],
     };
     try {
       var raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return def;
       var parsed = JSON.parse(raw);
+      var completed = Array.isArray(parsed.completed) ? parsed.completed : [];
+      var hasWood = typeof parsed.woodStock === "number" && !isNaN(parsed.woodStock);
       return {
         currentLevel: Math.max(1, Math.min(Levels.COUNT, Number(parsed.currentLevel) || 1)),
-        completed: Array.isArray(parsed.completed) ? parsed.completed : [],
+        completed: completed,
         metSpecies: Array.isArray(parsed.metSpecies) && parsed.metSpecies.length ? parsed.metSpecies : ["fawn"],
         solvedStories: Array.isArray(parsed.solvedStories) ? parsed.solvedStories : [],
+        woodStock: hasWood ? Math.max(0, Math.floor(parsed.woodStock)) : 5 + completed.length * 2,
+        builtStructures: Array.isArray(parsed.builtStructures) ? parsed.builtStructures : [],
       };
     } catch (e) {
       return def;
@@ -54,6 +60,10 @@
   var elBtnHiderDecoy = document.getElementById("btn-hider-decoy");
   var elBtnHiderCover = document.getElementById("btn-hider-cover");
   var elBtnHiderDone = document.getElementById("btn-hider-done");
+
+  var elYardToolbar = document.getElementById("yard-toolbar");
+  var elYardWoodBadge = document.getElementById("yard-wood-badge");
+  var elYardBuildList = document.getElementById("yard-build-list");
 
   var elStartScreen = document.getElementById("start-screen");
   var elStartSub = document.getElementById("start-subtitle");
@@ -150,8 +160,19 @@
 
   function setHiderToolbarVisible(visible) {
     elHideToolbar.hidden = !visible;
-    if (visible) elApp.classList.add("hider-active");
-    else elApp.classList.remove("hider-active");
+    if (visible) {
+      elApp.classList.add("hider-active");
+      setYardToolbarVisible(false);
+    } else {
+      elApp.classList.remove("hider-active");
+    }
+  }
+
+  function setYardToolbarVisible(visible) {
+    if (!elYardToolbar) return;
+    elYardToolbar.hidden = !visible;
+    if (visible) elApp.classList.add("yard-active");
+    else elApp.classList.remove("yard-active");
   }
 
   function closeAllModals() {
@@ -209,15 +230,181 @@
     return !!detectiveSolvedInSession[lvlId] || save.solvedStories.indexOf(lvlId) !== -1;
   }
 
+  // ==================== Cabin Yard Homestead & Winter Solstice Night ====================
+  function renderYardToolbar() {
+    if (!elYardToolbar || !elYardBuildList) return;
+    if (elYardWoodBadge) {
+      elYardWoodBadge.textContent = "🪵 柴火 " + save.woodStock;
+    }
+    elYardBuildList.innerHTML = "";
+    var st = world ? world.getState() : null;
+    var defs = Catalog.YARD_BUILDINGS || [];
+
+    defs.forEach(function (b) {
+      var isBuilt = save.builtStructures.indexOf(b.id) !== -1;
+      var btn = document.createElement("button");
+      btn.type = "button";
+
+      if (!isBuilt) {
+        var canAfford = save.woodStock >= b.cost;
+        btn.className = "ink-btn yard-build-btn" + (canAfford ? " can-build" : " need-wood");
+        btn.title = b.desc;
+        btn.textContent = b.icon + " " + b.name + " · " + b.cost + "🪵";
+        btn.addEventListener("click", function () {
+          tryBuildYardStructure(b);
+        });
+      } else if (b.unlocksSolstice) {
+        var solOn = !!(st && st.solsticeActive);
+        btn.className = "ink-btn yard-build-btn solstice-btn" + (solOn ? " active" : "");
+        btn.title = "点亮雪院六盏暖灯笼，开启冬至灯笼夜欢聚圆舞！";
+        btn.textContent = solOn ? "☀️ 回到晴日雪院" : "🏮 开启冬至灯笼夜";
+        btn.addEventListener("click", function () {
+          toggleYardSolstice();
+        });
+      } else if (b.visitor) {
+        var vMeta = Catalog.byId(b.visitor);
+        var resident = null;
+        if (st && st.animals) {
+          for (var i = 0; i < st.animals.length; i++) {
+            if (st.animals[i].meta.id === b.visitor) {
+              resident = st.animals[i];
+              break;
+            }
+          }
+        }
+        if (resident && resident.state === "hiding") {
+          btn.className = "ink-btn yard-build-btn visitor-waiting";
+          btn.title = "顺着" + b.name + "旁的新鲜" + vMeta.trackTitle + "去松林迎接" + vMeta.name + "！";
+          btn.textContent = "🐾 顺脚印迎" + vMeta.name;
+          btn.addEventListener("click", function () {
+            if (Sound) {
+              Sound.unlock();
+              if (Sound.clue) Sound.clue();
+              else Sound.click();
+            }
+            showHint(
+              "✨ 快看「" + b.name + "」旁有一串新鲜的" + vMeta.trackTitle + "，顺着脚印走进松林就能迎接" + vMeta.name + "啦！",
+              5200
+            );
+          });
+        } else {
+          btn.className = "ink-btn yard-build-btn built-done";
+          btn.title = "呼唤" + vMeta.name + "回到" + b.name + "旁玩耍";
+          btn.textContent = b.icon + " " + vMeta.name + " ✓";
+          btn.addEventListener("click", function () {
+            if (Sound) {
+              Sound.unlock();
+              Sound.animal(vMeta.soundType);
+            }
+            if (resident) {
+              resident.state = "yard";
+              resident.goalX = b.pos[0] + 0.3;
+              resident.goalZ = b.pos[1] + 1.1;
+              resident.wanderTimer = 5.0;
+              showHint(vMeta.name + "听到呼唤，蹦蹦跳跳跑回你搭的「" + b.name + "」旁玩耍啦！", 4200);
+            } else {
+              openGuide(vMeta.id);
+            }
+          });
+        }
+      }
+
+      elYardBuildList.appendChild(btn);
+    });
+  }
+
+  function tryBuildYardStructure(bDef) {
+    if (!world || !bDef) return;
+    var st = world.getState();
+    if (st.mode !== "yard") return;
+    if (save.builtStructures.indexOf(bDef.id) !== -1) return;
+
+    if (Sound) Sound.unlock();
+    if (save.woodStock < bDef.cost) {
+      if (Sound) Sound.click();
+      showHint(
+        "🪵 营造「" + bDef.name + "」需要 " + bDef.cost + " 捆干柴（当前 " + save.woodStock + " 捆），去雪院松林里捡几捆木柴或闯关都能获得哦！",
+        4800
+      );
+      return;
+    }
+
+    save.woodStock -= bDef.cost;
+    save.builtStructures.push(bDef.id);
+    writeSave(save);
+
+    var res = world.constructYardBuilding(bDef.id);
+    renderYardToolbar();
+    renderMissionTicket(world.getState().animals);
+
+    if (res && res.spawnedVisitor) {
+      showHint(
+        "🎉 建成「" + bDef.name + "」！快看建筑旁踩出了一串新鲜的" +
+          res.spawnedVisitor.trackTitle +
+          "，顺着脚印去松林迎接新访客「" + res.spawnedVisitor.name + "」吧！",
+        6000
+      );
+    } else if (bDef.unlocksSolstice) {
+      showHint(
+        "🏮 建成「" + bDef.name + "」！全关卡木屋炉火与炊烟永久更旺，快点下方「开启冬至灯笼夜」点亮雪院庆典吧！",
+        5800
+      );
+    } else if (bDef.visitor) {
+      var vm = Catalog.byId(bDef.visitor);
+      showHint("🎉 建成「" + bDef.name + "」！" + vm.name + "开心极了，正跑回它的专属小窝呢！", 4800);
+    }
+  }
+
+  function toggleYardSolstice() {
+    if (!world || world.getState().mode !== "yard") return;
+    if (Sound) Sound.unlock();
+    var on = world.setSolsticeNight();
+    renderYardToolbar();
+    renderMissionTicket(world.getState().animals);
+    showHint(
+      on
+        ? "🏮 冬至灯笼夜点亮啦！六盏暖灯映亮白雪，烟囱连吐烟圈，小动物们围着庭院欢快跳起圆舞曲！"
+        : "☀️ 雪院回到清朗晴日，小动物们各自回小窝附近散步晒太阳啦。",
+      5400
+    );
+  }
+
   function renderMissionTicket(animals) {
     elTicket.innerHTML = "";
     if (!world || !activeLevelData) return;
     var st = world.getState();
 
     if (st.mode === "yard") {
+      var hidingVisitors = (animals || []).filter(function (a) {
+        return a.state === "hiding";
+      });
+      if (hidingVisitors.length > 0) {
+        hidingVisitors.forEach(function (a) {
+          var vChip = document.createElement("button");
+          vChip.type = "button";
+          vChip.className = "ticket-item ticket-story-btn";
+          vChip.title = "点击打开足迹图鉴认识新访客 " + a.meta.name;
+          vChip.innerHTML =
+            '<span class="ticket-track-icon">' + a.meta.svgTrack + "</span>" +
+            "<span>新访客：" + a.meta.name + " · " + a.meta.clueShort + "</span>";
+          vChip.addEventListener("click", function () {
+            if (Sound) Sound.click();
+            openGuide(a.meta.id);
+          });
+          elTicket.appendChild(vChip);
+        });
+        var vCall = document.createElement("span");
+        vCall.className = "ticket-home-call";
+        vCall.textContent = "🐾 顺着新建筑旁延伸的脚印去松林迎接它！";
+        elTicket.appendChild(vCall);
+        return;
+      }
+
       var yardSpan = document.createElement("span");
       yardSpan.className = "ticket-home-call";
-      yardSpan.textContent = "🏡 暖屋雪院：点动物跟队，点喂鸟台撒松子，点木屋添柴吐烟圈";
+      yardSpan.textContent = st.solsticeActive
+        ? "🏮 冬至灯笼夜庆典中 · 六盏暖灯齐亮，点小动物可邀它跟队共舞！"
+        : "🏡 暖屋雪院（家园 " + save.builtStructures.length + "/4）：捡木柴盖新家迎访客，点喂鸟台撒松子";
       elTicket.appendChild(yardSpan);
       return;
     }
@@ -259,7 +446,7 @@
       return;
     }
 
-    // Story Theater / Detective Clue Chip (Chapter 4 & any level with clues)
+    // Story Theater / Detective Clue Chip (Chapter 4, Chapter 5 & any level with clues)
     if (st.clues && st.clues.length > 0) {
       var foundClues = st.clues.filter(function (c) { return c.found; }).length;
       var totalClues = st.clues.length;
@@ -317,11 +504,13 @@
       writeSave(save);
     }
     setHiderToolbarVisible(false);
+    setYardToolbarVisible(Boolean(enterPlay && num === 0));
     activeLevelData = Levels.build(num);
     if (world) {
       world.toggleFarView(false);
-      world.loadLevel(activeLevelData, save.metSpecies);
+      world.loadLevel(activeLevelData, save.metSpecies, { built: save.builtStructures });
       updateZoomUI();
+      if (num === 0) renderYardToolbar();
       renderMissionTicket(world.getState().animals);
     }
 
@@ -366,6 +555,14 @@
     }
     renderMissionTicket(allAnimals);
     var st = world ? world.getState() : null;
+    if (st && st.mode === "yard") {
+      renderYardToolbar();
+      showHint(
+        "🎉 新访客「" + meta.name + "」正式入住暖屋雪院并收录进 3D 足迹图鉴啦！现在正开心地跟在你身后呢！",
+        5800
+      );
+      return;
+    }
     if (st && st.mode === "hide_seek") {
       showHint("🎉 太棒啦！藏在林间的小动物正是「" + meta.name + "」！快顺着炊烟领它回暖木屋吧！", 5200);
       return;
@@ -385,7 +582,11 @@
     elWinStrip.innerHTML = "";
     var st = world.getState();
 
+    // Award +2 homestead firewood bundles on every completed mission or Hide & Seek round!
+    save.woodStock = (save.woodStock || 0) + 2;
+
     if (isHideSeek) {
+      writeSave(save);
       elWinKicker.textContent = "亲子雪原藏踪 · 寻踪大成功";
       elWinTitle.textContent = "小侦探顺利找回藏踪伙伴！";
       var secs = summary.seekSeconds || 12;
@@ -393,7 +594,7 @@
       elWinDesc.textContent =
         "本次寻踪用时 " + secs + " 秒" +
         (decs > 0 ? "，沿途识破了 " + decs + " 处迷惑假岔路" : "，一眼认准真脚印没有走弯路") +
-        "，成功把伙伴领回暖洋洋的壁炉边！";
+        "，成功把伙伴领回暖洋洋的壁炉边！（获赠 2 捆雪院营造干柴 🪵）";
       if (activeHideShareCode) {
         elWinShareInput.value = activeHideShareCode;
         elWinShareWrap.hidden = false;
@@ -412,15 +613,16 @@
       writeSave(save);
 
       elWinKicker.textContent = "木屋暖灯亮起 · 炊烟袅袅";
-      elWinTitle.textContent = lvl.id === Levels.COUNT ? "二十四关冬日寻踪圆满通关！" : "第 " + lvl.id + " 关 · 平安归家！";
-      elWinDesc.textContent = "木门推开，壁炉暖洋洋，小动物们围在火边烤干绒毛，烟囱噗噗吐出了欢快的烟圈。";
+      elWinTitle.textContent = lvl.id === Levels.COUNT ? "二十七关冬日寻踪圆满通关！" : "第 " + lvl.id + " 关 · 平安归家！";
+      elWinDesc.textContent =
+        "木门推开，壁炉暖洋洋，小动物们围在火边烤干绒毛，烟囱噗噗吐出了欢快的烟圈。（获赠 2 捆雪院营造干柴 🪵）";
       elWinShareWrap.hidden = true;
 
       var hasStory = Stories && !!Stories.byLevel(lvl.id);
       elBtnWinStory.hidden = !hasStory;
 
       if (lvl.id >= Levels.COUNT) {
-        elBtnNextLevel.textContent = "去暖屋雪院和大家玩 ›";
+        elBtnNextLevel.textContent = "去暖屋雪院盖新家和大家玩 ›";
       } else {
         elBtnNextLevel.textContent = "下一关（第 " + (lvl.id + 1) + " 关）›";
       }
@@ -627,6 +829,7 @@
     activeHidePuzzle = puzzle;
     activeHideShareCode = codeStr || (Stories ? Stories.encodeHidePuzzle(puzzle) : "");
     setHiderToolbarVisible(false);
+    setYardToolbarVisible(false);
 
     var arena = Levels.buildHideArena(puzzle.seed, puzzle.weather);
     activeLevelData = arena;
@@ -647,7 +850,8 @@
   function openLevelsModal() {
     elLevelsContainer.innerHTML = "";
     var chapters = [
-      { id: 4, title: "✨ 第四章 · 雪地剧场（新！新旧足迹、步距与侦探案件）" },
+      { id: 5, title: "🏡 第五章 · 雪院新访客（新！白雪鸮、耳簇小猞猁与溪谷小水獭）" },
+      { id: 4, title: "🎭 第四章 · 雪地剧场（新旧足迹、步距与侦探案件）" },
       { id: 1, title: "第一章 · 晴日初雪（认识六种动物脚印）" },
       { id: 2, title: "第二章 · 起风松林（交叉足迹与炊烟导航）" },
       { id: 3, title: "第三章 · 暮色归途（雪原路灯与风雪归家）" },
@@ -906,7 +1110,8 @@
     if (!activeLevelData || !world) return;
     var st = world.getState();
     if (st.mode === "yard") {
-      elPauseInfo.textContent = "暖屋雪院 · 自由漫步模式";
+      elPauseInfo.textContent =
+        "暖屋雪院 · 家园营造与自由漫步（已建 " + save.builtStructures.length + "/4，柴火 " + save.woodStock + " 捆）";
     } else if (st.mode === "hide_setup") {
       elPauseInfo.textContent = "亲子雪原藏踪 · 出题人藏身回合";
     } else if (st.mode === "hide_seek") {
@@ -926,14 +1131,14 @@
     startLevel(save.currentLevel, true);
   });
 
-  // Jump straight into Chapter 4 Snow Story Theater (first unfinished 19..24 or 19)
+  // Jump straight into Snow Story Theater & New Visitors (first unfinished 19..27 or 19)
   document.getElementById("btn-start-theater").addEventListener("click", function () {
     if (Sound) {
       Sound.unlock();
       Sound.click();
     }
     var targetLvl = 19;
-    for (var id = 19; id <= 24; id++) {
+    for (var id = 19; id <= Levels.COUNT; id++) {
       if (save.completed.indexOf(id) === -1) {
         targetLvl = id;
         break;
@@ -1227,6 +1432,18 @@
         onRescue: onRescueAnimal,
         onClueFound: onClueFound,
         onLevelComplete: onLevelComplete,
+        onYardWoodPickup: function () {
+          save.woodStock = (save.woodStock || 0) + 1;
+          writeSave(save);
+          renderYardToolbar();
+          showHint("🪵 捡到一捆雪松干柴！（当前柴火 " + save.woodStock + " 捆，可在下方营造雪院新建筑）", 3800);
+        },
+        onTapYardPlot: function (bDef) {
+          tryBuildYardStructure(bDef);
+        },
+        onToggleSolstice: function () {
+          toggleYardSolstice();
+        },
         onHint: function (msg) {
           showHint(msg, 4200);
         },

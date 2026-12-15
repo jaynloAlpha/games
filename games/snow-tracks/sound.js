@@ -131,6 +131,23 @@
         tone(980, 1180, 0.11, "sine", 0.12, 0);
         tone(1180, 920, 0.15, "sine", 0.12, 0.12);
         break;
+      case "owl":
+        // Soft resonant snowy owl "hoo - hoo-hoo"
+        tone(392, 370, 0.24, "sine", 0.15, 0);
+        tone(392, 365, 0.16, "sine", 0.13, 0.28);
+        tone(349.23, 330, 0.28, "sine", 0.14, 0.46);
+        break;
+      case "lynx":
+        // Warm feline chirp-purr glide
+        tone(440, 660, 0.14, "triangle", 0.14, 0);
+        tone(620, 480, 0.18, "sine", 0.13, 0.13);
+        break;
+      case "otter":
+        // Playful bubbly otter squeak-chirp cascade
+        tone(880, 1320, 0.075, "sine", 0.13, 0);
+        tone(1046, 1480, 0.075, "sine", 0.13, 0.09);
+        tone(1174, 980, 0.10, "triangle", 0.12, 0.18);
+        break;
       default:
         tone(587, 784, 0.16, "sine", 0.13, 0);
     }
@@ -143,6 +160,24 @@
   function playWoodPickup() {
     tone(330, 392, 0.12, "triangle", 0.14, 0);
     tone(494, 587, 0.18, "sine", 0.11, 0.08);
+  }
+
+  function playBuildChime() {
+    if (muted) return;
+    // Cheerful timber mallet tok-tok + warm triad
+    tone(220, 150, 0.07, "triangle", 0.18, 0);
+    tone(260, 180, 0.07, "triangle", 0.18, 0.11);
+    tone(523.25, 523.25, 0.24, "sine", 0.11, 0.22);
+    tone(659.25, 659.25, 0.26, "sine", 0.11, 0.30);
+    tone(783.99, 783.99, 0.34, "sine", 0.12, 0.38);
+  }
+
+  function playFestivalChime() {
+    if (muted) return;
+    var notes = [523.25, 659.25, 783.99, 1046.5, 880.0, 1046.5];
+    for (var i = 0; i < notes.length; i++) {
+      tone(notes[i], notes[i], 0.42, "sine", 0.11, i * 0.095);
+    }
   }
 
   function playCabinHome() {
@@ -207,6 +242,8 @@
     shake: playSnowShake,
     animal: playAnimalVoice,
     wood: playWoodPickup,
+    build: playBuildChime,
+    festival: playFestivalChime,
     cabinHome: playCabinHome,
     puff: playSmokePuff,
     click: playClick,

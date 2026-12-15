@@ -254,8 +254,8 @@
       });
     }
     return (root.ClayLoad || Promise).all([
-      loadOne("art/snow-world.glb?v=2"),
-      loadOne("art/characters.glb?v=1"),
+      loadOne("art/snow-world.glb?v=3"),
+      loadOne("art/characters.glb?v=3"),
     ],"正在下载雪地和动物模型").then(function (res) {
       var worldScene = res[0].scene;
       var charScene = res[1].scene;
@@ -334,8 +334,11 @@
     var levelGroup = new T.Group();
     scene.add(levelGroup);
 
-    // 7 Ring-buffered 3D Footprint Instancers (zero runtime allocation, per-instance snow cover!)
-    var trackTypes = ["TrackBoot", "TrackFawn", "TrackFox", "TrackHare", "TrackSquirrel", "TrackBoar", "TrackBird"];
+    // 10 Ring-buffered 3D Footprint Instancers (zero runtime allocation, per-instance snow cover!)
+    var trackTypes = [
+      "TrackBoot", "TrackFawn", "TrackFox", "TrackHare", "TrackSquirrel",
+      "TrackBoar", "TrackBird", "TrackOwl", "TrackLynx", "TrackOtter",
+    ];
     var trackPools = {};
     var dummy = new T.Object3D();
 
@@ -528,6 +531,10 @@
     var clueInnerRingGeom = new T.RingGeometry(0.34, 0.39, 24);
     clueInnerRingGeom.rotateX(-Math.PI * 0.5);
 
+    var dayBgColor = new T.Color(0xf4f5f8);
+    var duskBgColor = new T.Color(0xd5d2e3);
+    var workBgColor = new T.Color();
+
     // Runtime Level State
     var state = {
       level: null,
@@ -539,6 +546,8 @@
       targetDoorAngle: 0,
       hearthLevel: 1.0,
       carriedWood: 0,
+      currentDusk: 0.0,
+      targetDusk: 0.0,
       windVec: new T.Vector2(0.88, -0.25),
       camFocus: new T.Vector3(0, 0, 2.5),
       ranger: {
@@ -562,6 +571,9 @@
       decoys: [],
       oldSpots: [],
       clues: [],
+      yardPlots: [],
+      homesteadBuilt: [],
+      solsticeActive: false,
       obstacles: [],
       shakingTrees: [],
       hider: null,
@@ -652,19 +664,197 @@
       return { hideProp: hideProp, animalOffset: animalOffset };
     }
 
-    function loadLevel(levelData, unlockedIds) {
+    // Spawn a newly attracted visitor's 3D footprint trail + hiding spot at the edge of the Cabin Yard!
+    function spawnYardVisitorEvent(buildingDef) {
+      if (!buildingDef || !buildingDef.visitor) return null;
+      var exists = state.animals.some(function (a) {
+        return a.meta.id === buildingDef.visitor;
+      });
+      if (exists) return null;
+
+      var meta = Catalog.byId(buildingDef.visitor);
+      stampTrailAlongWaypoints(meta.trackName, meta, buildingDef.visitorWaypoints, {
+        snowCover: 0.0,
+        stopMargin: 0.72,
+      });
+
+      var hx = buildingDef.visitorHidePos[0];
+      var hz = buildingDef.visitorHidePos[1];
+      var hy = groundHeight(hx, hz);
+      var coverKind = meta.hideType || "stump";
+      var builtCover = buildCoverPropForAnimal(coverKind, hx, hy, hz);
+
+      var aObj = LC.stylizeHierarchy(cloneAsset(assets.chars[meta.modelName]), 0.026);
+      aObj.scale.setScalar(meta.scale);
+      aObj.position.set(hx + builtCover.animalOffset.x, hy + builtCover.animalOffset.y, hz + builtCover.animalOffset.z);
+      aObj.rotation.y = builtCover.animalOffset.yaw;
+      levelGroup.add(aObj);
+
+      var entry = {
+        index: state.animals.length,
+        meta: meta,
+        coverKind: coverKind,
+        isYardVisitor: true,
+        homeX: buildingDef.pos[0],
+        homeZ: buildingDef.pos[1] + 1.1,
+        mesh: aObj,
+        rig: bindCharacterRig(aObj),
+        spotX: hx,
+        spotZ: hz,
+        x: hx + builtCover.animalOffset.x,
+        y: hy + builtCover.animalOffset.y,
+        z: hz + builtCover.animalOffset.z,
+        yaw: builtCover.animalOffset.yaw,
+        phase: state.animals.length * 1.4,
+        stepDist: 0,
+        state: "hiding",
+        wanderTimer: 2.5,
+        goalX: buildingDef.pos[0],
+        goalZ: buildingDef.pos[1] + 1.1,
+        timer: 0,
+        hideProp: builtCover.hideProp,
+        orderInLine: -1,
+      };
+      state.animals.push(entry);
+      return meta;
+    }
+
+    function populateYardPlotVisual(plot, isBuilt) {
+      while (plot.group.children.length > 0) {
+        plot.group.remove(plot.group.children[0]);
+      }
+      plot.ring = null;
+      if (isBuilt) {
+        var modelName = plot.def.modelName;
+        if (assets.world[modelName]) {
+          var bm = LC.stylizeHierarchy(cloneAsset(assets.world[modelName]), 0.028);
+          plot.group.add(bm);
+        }
+      } else {
+        if (assets.world.YardBuildStake) {
+          var sm = LC.stylizeHierarchy(cloneAsset(assets.world.YardBuildStake), 0.024);
+          plot.group.add(sm);
+        }
+        var ringMat = new T.MeshBasicMaterial({
+          color: 0xd89643,
+          side: T.DoubleSide,
+          transparent: true,
+          opacity: 0.78,
+        });
+        var ringMesh = new T.Mesh(clueOuterRingGeom, ringMat);
+        ringMesh.position.y = 0.025;
+        ringMesh.scale.setScalar(1.25);
+        plot.group.add(ringMesh);
+        plot.ring = ringMesh;
+      }
+    }
+
+    function constructYardBuilding(buildingId) {
+      if (state.mode !== "yard") return { ok: false };
+      var plot = null;
+      for (var i = 0; i < state.yardPlots.length; i++) {
+        if (state.yardPlots[i].def.id === buildingId) {
+          plot = state.yardPlots[i];
+          break;
+        }
+      }
+      if (!plot || plot.built) return { ok: false };
+
+      plot.built = true;
+      plot.popTimer = 0.46;
+      if (state.homesteadBuilt.indexOf(buildingId) === -1) {
+        state.homesteadBuilt.push(buildingId);
+      }
+      populateYardPlotVisual(plot, true);
+
+      var px = plot.def.pos[0], pz = plot.def.pos[1];
+      spawnSnowBurst(px, groundHeight(px, pz) + 0.45, pz, 20);
+      chimneyTip.getWorldPosition(chimneyWorldPos);
+      smoke.spawnRing(chimneyWorldPos);
+
+      if (plot.def.smokeBoost) {
+        state.hearthLevel = Math.max(state.hearthLevel, 1.92);
+        setTimeout(function () {
+          smoke.spawnRing(chimneyWorldPos);
+        }, 220);
+      }
+      if (Sound) {
+        if (Sound.build) Sound.build();
+        else Sound.cabinHome();
+      }
+
+      var visitorMeta = null;
+      if (plot.def.visitor) {
+        visitorMeta = spawnYardVisitorEvent(plot.def);
+        // If visitor was already unlocked earlier, call it happily over to its brand-new home!
+        if (!visitorMeta) {
+          state.animals.forEach(function (a) {
+            if (a.meta.id === plot.def.visitor && a.state === "yard") {
+              a.homeX = px;
+              a.homeZ = pz + 1.1;
+              a.goalX = px;
+              a.goalZ = pz + 1.1;
+              a.wanderTimer = 5.0;
+            }
+          });
+        }
+      }
+
+      return {
+        ok: true,
+        def: plot.def,
+        spawnedVisitor: visitorMeta,
+      };
+    }
+
+    function setSolsticeNight(forceActive) {
+      if (state.mode !== "yard") return false;
+      state.solsticeActive = typeof forceActive === "boolean" ? forceActive : !state.solsticeActive;
+      if (state.solsticeActive) {
+        state.targetDusk = 0.86;
+        state.hearthLevel = 2.35;
+        state.animals.forEach(function (a) {
+          if (a.state === "following") a.state = "yard";
+        });
+        state.lanterns.forEach(function (ln) {
+          ln.lit = true;
+          spawnSnowBurst(ln.x, 1.1, ln.z, 5);
+        });
+        chimneyTip.getWorldPosition(chimneyWorldPos);
+        smoke.spawnRing(chimneyWorldPos);
+        setTimeout(function () { smoke.spawnRing(chimneyWorldPos); }, 240);
+        setTimeout(function () { smoke.spawnRing(chimneyWorldPos); }, 480);
+        if (Sound) {
+          if (Sound.festival) Sound.festival();
+          else Sound.cabinHome();
+        }
+      } else {
+        state.targetDusk = state.level ? state.level.dusk : 0.10;
+        state.hearthLevel = state.homesteadBuilt.indexOf("woodshed") !== -1 ? 1.52 : 1.10;
+        if (Sound) Sound.click();
+      }
+      return state.solsticeActive;
+    }
+
+    function loadLevel(levelData, unlockedIds, homesteadCfg) {
       // Clear previous level objects & tracks
       while (levelGroup.children.length > 0) {
         levelGroup.remove(levelGroup.children[0]);
       }
       clearAllTracks();
 
+      if (homesteadCfg && Array.isArray(homesteadCfg.built)) {
+        state.homesteadBuilt = homesteadCfg.built.slice();
+      }
+      var hasWoodshed = state.homesteadBuilt.indexOf("woodshed") !== -1;
+
       state.level = levelData;
       state.mode = levelData.id === 0 ? "yard" : "mission";
       state.completed = false;
+      state.solsticeActive = false;
       state.doorAngle = 0;
       state.targetDoorAngle = 0;
-      state.hearthLevel = 1.0;
+      state.hearthLevel = hasWoodshed ? 1.48 : 1.0;
       state.carriedWood = 0;
       carriedWoodMesh.visible = false;
       rangerObj.visible = true;
@@ -677,6 +867,7 @@
       state.decoys = [];
       state.oldSpots = [];
       state.clues = [];
+      state.yardPlots = [];
       state.obstacles = [
         // Cabin collision box approximated by two overlapping circles
         { x: -0.9, z: -0.5, r: 2.05 },
@@ -686,13 +877,14 @@
 
       var wlen = Math.hypot(levelData.wind[0], levelData.wind[1]) || 1;
       state.windVec.set(levelData.wind[0] / wlen, levelData.wind[1] / wlen);
+      state.currentDusk = levelData.dusk;
+      state.targetDusk = levelData.dusk;
       LC.uniforms.uDusk.value = levelData.dusk;
-      LC.uniforms.uHearthWarmth.value = 1.0;
+      LC.uniforms.uHearthWarmth.value = state.hearthLevel;
 
       // Update sky clear color for day vs twilight dusk
-      var dayBg = new T.Color(0xf4f5f8);
-      var duskBg = new T.Color(0xd5d2e3);
-      renderer.setClearColor(dayBg.lerp(duskBg, levelData.dusk), 1);
+      workBgColor.copy(dayBgColor).lerp(duskBgColor, levelData.dusk);
+      renderer.setClearColor(workBgColor, 1);
 
       // Position Ranger on cabin front snow path
       state.ranger.x = doorFrontWorld.x + 0.3;
@@ -763,7 +955,7 @@
         wm.position.set(wp[0], groundHeight(wp[0], wp[1]), wp[1]);
         wm.rotation.y = (wp[0] * 1.7 + wp[1]) % Math.PI;
         levelGroup.add(wm);
-        state.woods.push({ x: wp[0], z: wp[1], mesh: wm, collected: false });
+        state.woods.push({ x: wp[0], z: wp[1], mesh: wm, collected: false, respawnTimer: 0 });
       });
 
       // Trail Lanterns (light up warm circles in dusk levels!)
@@ -860,7 +1052,7 @@
         });
       });
 
-      // Free-roam Cabin Yard mode (level 0): spawn bird feeder + all unlocked animals happily wandering around!
+      // Cabin Yard Homestead Mode (level 0): Bird Feeder + 4 Buildable Plots + Rescued & Attracted Visitor Animals!
       if (levelData.id === 0) {
         if (assets.world.WoodBirdFeeder) {
           var feeder = LC.stylizeHierarchy(cloneAsset(assets.world.WoodBirdFeeder), 0.026);
@@ -869,12 +1061,37 @@
           levelGroup.add(feeder);
           state.obstacles.push({ x: 2.85, z: 2.35, r: 0.48 });
         }
-        var list = (unlockedIds && unlockedIds.length ? unlockedIds : ["fawn", "fox", "hare", "squirrel", "boar", "bird"]);
-        list.forEach(function (spId, idx) {
+
+        // Spawn the 4 Homestead Building Plots
+        var yardDefs = Catalog.YARD_BUILDINGS || [];
+        yardDefs.forEach(function (bDef) {
+          var px = bDef.pos[0], pz = bDef.pos[1];
+          var isBuilt = state.homesteadBuilt.indexOf(bDef.id) !== -1;
+          var pGroup = new T.Group();
+          pGroup.position.set(px, groundHeight(px, pz), pz);
+          pGroup.rotation.y = bDef.rot || 0;
+          levelGroup.add(pGroup);
+
+          var plotObj = {
+            def: bDef,
+            group: pGroup,
+            built: isBuilt,
+            ring: null,
+            popTimer: 0,
+          };
+          populateYardPlotVisual(plotObj, isBuilt);
+          state.yardPlots.push(plotObj);
+          state.obstacles.push({ x: px, z: pz, r: bDef.radius || 0.85 });
+        });
+
+        var metSet = (unlockedIds && unlockedIds.length ? unlockedIds : ["fawn", "fox", "hare", "squirrel", "boar", "bird"]);
+        metSet.forEach(function (spId, idx) {
           var meta = Catalog.byId(spId);
-          var ang = (idx / list.length) * Math.PI * 2 + 0.5;
-          var ax = Math.cos(ang) * 4.4;
-          var az = Math.sin(ang) * 4.4 + 1.2;
+          var homeB = meta.yardStructure ? Catalog.buildingById(meta.yardStructure) : null;
+          var hasHomeB = homeB && state.homesteadBuilt.indexOf(homeB.id) !== -1;
+          var ang = (idx / Math.max(1, metSet.length)) * Math.PI * 2 + 0.5;
+          var ax = hasHomeB ? homeB.pos[0] + 0.4 : Math.cos(ang) * 4.4;
+          var az = hasHomeB ? homeB.pos[1] + 1.2 : Math.sin(ang) * 4.4 + 1.4;
           var aObj = LC.stylizeHierarchy(cloneAsset(assets.chars[meta.modelName]), 0.026);
           aObj.scale.setScalar(meta.scale);
           aObj.position.set(ax, groundHeight(ax, az), az);
@@ -883,6 +1100,8 @@
             meta: meta,
             mesh: aObj,
             rig: bindCharacterRig(aObj),
+            homeX: hasHomeB ? homeB.pos[0] : 0,
+            homeZ: hasHomeB ? homeB.pos[1] + 1.1 : 1.5,
             x: ax,
             z: az,
             yaw: ang + Math.PI,
@@ -895,6 +1114,13 @@
             hideProp: null,
             bounce: 0,
           });
+        });
+
+        // If any visitor-attracting building is ALREADY built, but its visitor hasn't been found yet, stamp its tracks!
+        yardDefs.forEach(function (bDef) {
+          if (bDef.visitor && state.homesteadBuilt.indexOf(bDef.id) !== -1 && metSet.indexOf(bDef.visitor) === -1) {
+            spawnYardVisitorEvent(bDef);
+          }
         });
         return;
       }
@@ -1184,12 +1410,12 @@
 
     function handleTapAt(wx, wz) {
       if (!state.level || state.completed) return;
-      // In Yard mode, tapping cabin/woodpile stokes smoke rings, tapping bird feeder gathers animals, tapping animals toggles follow!
+      // In Yard mode, tapping cabin stokes smoke rings, tapping plots builds/interacts, tapping animals toggles follow!
       if (state.mode === "yard") {
         if (Math.hypot(wx, wz) < 2.9) {
           chimneyTip.getWorldPosition(chimneyWorldPos);
           smoke.spawnRing(chimneyWorldPos);
-          state.hearthLevel = Math.min(2.0, state.hearthLevel + 0.25);
+          state.hearthLevel = Math.min(2.4, state.hearthLevel + 0.25);
           if (Sound) Sound.puff();
           if (callbacks && callbacks.onHint) callbacks.onHint("给暖木屋添了一把柴，烟囱吐出圆圆的烟圈啦！");
           return;
@@ -1208,9 +1434,50 @@
           if (callbacks && callbacks.onHint) callbacks.onHint("往木屋喂鸟台撒了一把松子，小动物们围过来吃点心啦！");
           return;
         }
+        for (var pi2 = 0; pi2 < state.yardPlots.length; pi2++) {
+          var yp = state.yardPlots[pi2];
+          var px = yp.def.pos[0], pz = yp.def.pos[1];
+          if (Math.hypot(wx - px, wz - pz) < (yp.def.radius || 0.9) + 0.85) {
+            if (!yp.built) {
+              if (callbacks && callbacks.onTapYardPlot) {
+                callbacks.onTapYardPlot(yp.def);
+              }
+              return;
+            } else {
+              spawnSnowBurst(px, 0.8, pz, 10);
+              if (yp.def.unlocksSolstice && callbacks && callbacks.onToggleSolstice) {
+                callbacks.onToggleSolstice();
+                return;
+              }
+              if (yp.def.visitor) {
+                var vMeta = Catalog.byId(yp.def.visitor);
+                var resident = null;
+                for (var ri = 0; ri < state.animals.length; ri++) {
+                  if (state.animals[ri].meta.id === yp.def.visitor) resident = state.animals[ri];
+                }
+                if (resident && resident.state === "hiding") {
+                  if (Sound) Sound.clue();
+                  if (callbacks && callbacks.onHint) {
+                    callbacks.onHint("快看！「" + yp.def.name + "」旁有一串新鲜的" + vMeta.trackTitle + "，顺着脚印去林间迎接" + vMeta.name + "吧！");
+                  }
+                } else if (resident) {
+                  resident.state = "yard";
+                  resident.goalX = px + 0.3;
+                  resident.goalZ = pz + 1.1;
+                  resident.wanderTimer = 5.0;
+                  if (Sound) Sound.animal(vMeta.soundType);
+                  if (callbacks && callbacks.onHint) {
+                    callbacks.onHint(vMeta.name + "特别喜欢你搭的「" + yp.def.name + "」，正跑过来玩耍呢！");
+                  }
+                }
+                return;
+              }
+            }
+          }
+        }
         for (var yi = 0; yi < state.animals.length; yi++) {
           var ya = state.animals[yi];
-          if (Math.hypot(wx - ya.x, wz - ya.z) < 1.55) {
+          if (ya.state !== "hiding" && Math.hypot(wx - ya.x, wz - ya.z) < 1.55) {
             ya.state = ya.state === "following" ? "yard" : "following";
             ya.orderInLine = yi + 1;
             spawnSnowBurst(ya.x, 0.3, ya.z, 10);
@@ -1317,6 +1584,31 @@
       if (!state.level) return;
       state.time += dt;
       LC.uniforms.uTime.value = state.time;
+
+      // Smooth dusk / Winter Solstice twilight transition
+      if (Math.abs(state.currentDusk - state.targetDusk) > 0.002) {
+        state.currentDusk += (state.targetDusk - state.currentDusk) * Math.min(1, dt * 2.6);
+        LC.uniforms.uDusk.value = state.currentDusk;
+        workBgColor.copy(dayBgColor).lerp(duskBgColor, state.currentDusk);
+        renderer.setClearColor(workBgColor, 1);
+      }
+
+      // Yard Homestead Plot Ring Pulse & Construction Elastic Pop
+      for (var ypi = 0; ypi < state.yardPlots.length; ypi++) {
+        var ypl = state.yardPlots[ypi];
+        if (ypl.ring) {
+          var rsc = 1.22 + 0.09 * Math.sin(state.time * 3.4 + ypi);
+          ypl.ring.scale.set(rsc, 1, rsc);
+        }
+        if (ypl.popTimer > 0) {
+          ypl.popTimer = Math.max(0, ypl.popTimer - dt);
+          var pt = 1.0 - ypl.popTimer / 0.46;
+          var popScale = pt < 0.7 ? (0.35 + (pt / 0.7) * 0.77) : (1.12 - ((pt - 0.7) / 0.3) * 0.12);
+          ypl.group.scale.setScalar(popScale);
+        } else {
+          ypl.group.scale.setScalar(1.0);
+        }
+      }
 
       // Smooth zoom transition
       if (Math.abs(zoomView - targetZoom) > 0.01) {
@@ -1467,15 +1759,30 @@
       if (!isHideSetup) {
         for (var wi = 0; wi < state.woods.length; wi++) {
           var wd = state.woods[wi];
-          if (!wd.collected && Math.hypot(r.x - wd.x, r.z - wd.z) < 1.25) {
+          if (wd.collected && state.mode === "yard" && wd.respawnTimer > 0) {
+            wd.respawnTimer -= dt;
+            if (wd.respawnTimer <= 0) {
+              wd.collected = false;
+              wd.mesh.visible = true;
+              spawnSnowBurst(wd.x, 0.25, wd.z, 6);
+            }
+          }
+          if (!wd.collected && Math.hypot(r.x - wd.x, r.z - wd.z) < 1.30) {
             wd.collected = true;
             wd.mesh.visible = false;
-            state.carriedWood++;
-            carriedWoodMesh.visible = true;
             spawnSnowBurst(wd.x, 0.25, wd.z, 8);
             if (Sound) Sound.wood();
-            if (callbacks && callbacks.onWoodChange) callbacks.onWoodChange(state.carriedWood, state.hearthLevel);
-            if (callbacks && callbacks.onHint) callbacks.onHint("捡到一捆干木柴！回小木屋时可以添进柴火堆让炊烟更旺。");
+            if (state.mode === "yard") {
+              wd.respawnTimer = 14.0;
+              if (callbacks && callbacks.onYardWoodPickup) {
+                callbacks.onYardWoodPickup();
+              }
+            } else {
+              state.carriedWood++;
+              carriedWoodMesh.visible = true;
+              if (callbacks && callbacks.onWoodChange) callbacks.onWoodChange(state.carriedWood, state.hearthLevel);
+              if (callbacks && callbacks.onHint) callbacks.onHint("捡到一捆干木柴！回小木屋时可以添进柴火堆让炊烟更旺。");
+            }
           }
         }
 
@@ -1484,7 +1791,7 @@
           var added = state.carriedWood;
           state.carriedWood = 0;
           carriedWoodMesh.visible = false;
-          state.hearthLevel = Math.min(2.2, state.hearthLevel + added * 0.38);
+          state.hearthLevel = Math.min(2.35, state.hearthLevel + added * 0.38);
           chimneyTip.getWorldPosition(chimneyWorldPos);
           for (var pi = 0; pi < added; pi++) {
             smoke.spawnRing(chimneyWorldPos);
@@ -1608,20 +1915,34 @@
           a.mesh.rotation.y = a.yaw;
           animateRig(a.rig, a.meta.id, a.phase, fspd / 3.8, state.time, "following");
         } else if (a.state === "yard") {
-          a.wanderTimer -= dt;
-          if (a.wanderTimer <= 0) {
-            a.wanderTimer = 2.6 + Math.random() * 3.5;
-            var wang = Math.random() * Math.PI * 2;
-            var wrad = 3.6 + Math.random() * 6.0;
-            a.goalX = Math.cos(wang) * wrad;
-            a.goalZ = Math.sin(wang) * wrad + 1.5;
+          if (state.solsticeActive) {
+            // Winter Solstice Lantern Night: animals happily circle and dance around the warm cabin front courtyard!
+            var circleAng = (ai / Math.max(1, state.animals.length)) * Math.PI * 2 + state.time * 0.32;
+            a.goalX = Math.cos(circleAng) * 3.75;
+            a.goalZ = 3.15 + Math.sin(circleAng) * 2.85;
+          } else {
+            a.wanderTimer -= dt;
+            if (a.wanderTimer <= 0) {
+              a.wanderTimer = 2.6 + Math.random() * 3.5;
+              var wang = Math.random() * Math.PI * 2;
+              if (a.homeX || a.homeZ) {
+                var hrad = 1.6 + Math.random() * 3.8;
+                a.goalX = (a.homeX || 0) + Math.cos(wang) * hrad;
+                a.goalZ = (a.homeZ || 1.5) + Math.sin(wang) * hrad;
+              } else {
+                var wrad = 3.6 + Math.random() * 6.0;
+                a.goalX = Math.cos(wang) * wrad;
+                a.goalZ = Math.sin(wang) * wrad + 1.5;
+              }
+            }
           }
           var ydx = a.goalX - a.x;
           var ydz = a.goalZ - a.z;
           var yd = Math.hypot(ydx, ydz);
           var yspd = 0;
+          var moveRate = state.solsticeActive ? 2.15 : 1.75;
           if (yd > 0.25) {
-            var ym = Math.min(yd, 1.75 * dt);
+            var ym = Math.min(yd, moveRate * dt);
             a.x += (ydx / yd) * ym;
             a.z += (ydz / yd) * ym;
             yspd = ym / Math.max(0.001, dt);
@@ -1633,9 +1954,10 @@
               addFootprint(a.meta.trackName, a.x, a.z, a.yaw + Math.PI, 0.96, false, 0.0);
             }
           }
-          a.mesh.position.set(a.x, groundHeight(a.x, a.z), a.z);
+          var festHop = state.solsticeActive ? Math.abs(Math.sin(state.time * 5.2 + ai * 1.1)) * 0.08 : 0;
+          a.mesh.position.set(a.x, groundHeight(a.x, a.z) + festHop, a.z);
           a.mesh.rotation.y = a.yaw;
-          animateRig(a.rig, a.meta.id, a.phase, yspd / 2.4, state.time, "yard");
+          animateRig(a.rig, a.meta.id, a.phase, yspd / 2.4, state.time, state.solsticeActive ? "following" : "yard");
         }
       }
 
@@ -1706,7 +2028,8 @@
       // 9. Update Footprints & Falling Snow (pause fading while setting up Hide & Seek trail!)
       updateFootprints(dt, isHideSetup ? 0 : state.level.trackFade || 0, state.lanterns);
 
-      snowFlakeMat.opacity = clamp((state.level.snowRate || 0) * 0.82, 0, 0.85);
+      var activeSnowRate = state.solsticeActive ? 0.62 : (state.level.snowRate || 0);
+      snowFlakeMat.opacity = clamp(activeSnowRate * 0.82, 0, 0.85);
       if (snowFlakeMat.opacity > 0.02) {
         var sArr = snowFlakeGeom.attributes.position.array;
         for (var sf = 0; sf < SNOW_FLAKES; sf++) {
@@ -1752,6 +2075,8 @@
 
     return {
       loadLevel: loadLevel,
+      constructYardBuilding: constructYardBuilding,
+      setSolsticeNight: setSolsticeNight,
       startHideSetup: startHideSetup,
       setHiderSprint: setHiderSprint,
       cycleHiderCover: cycleHiderCover,
@@ -1830,7 +2155,8 @@
         activeGroup.remove(activeGroup.children[0]);
       }
       var charObj = LC.stylizeHierarchy(cloneAsset(assets.chars[meta.modelName]), 0.022);
-      var fitScale = speciesId === "fawn" ? 1.18 : speciesId === "fox" ? 1.32 : 1.48;
+      var fitMap = { fawn: 1.18, fox: 1.32, lynx: 1.26, owl: 1.34, otter: 1.32 };
+      var fitScale = fitMap[speciesId] || 1.48;
       charObj.scale.setScalar(fitScale);
       charObj.position.set(-0.10, 0.0, 0.0);
       activeGroup.add(charObj);

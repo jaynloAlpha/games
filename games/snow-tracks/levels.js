@@ -764,6 +764,161 @@
       lanterns: [[-6.2, 6.2], [6.4, -6.0], [-5.4, -6.4]],
       barriers: [[-7.2, 11.0, 1.3], [8.6, -4.4, 1.3]],
     },
+
+    // ==================== CHAPTER 5: 雪院新访客 (25 - 27 · 白雪鸮、小猞猁、小水獭) ====================
+    {
+      id: 25,
+      chapter: 5,
+      chapterName: "第五章 · 雪院新访客",
+      title: "高桩上的白雪鸮",
+      subtitle: "分辨前后对称的 X 字猛禽爪印与浅白旧松鸡印，去老树桩迎接北极白雪鸮！",
+      radius: 23,
+      dusk: 0.14,
+      snowRate: 0.26,
+      trackFade: 0.0,
+      wind: [0.86, -0.32],
+      oldTrails: [
+        {
+          species: "bird",
+          start: [1.6, 4.2],
+          end: [9.2, 6.8],
+          bend: -1.6,
+          prop: "TreeStump",
+          hint: "这是三趾朝前的浅白旧雪松鸡脚印；白雪鸮的脚印是前后各两趾对称的 X 字印哦！",
+        },
+      ],
+      targets: [
+        {
+          species: "owl",
+          waypoints: [[-1.6, 4.2], [-4.8, 6.6], [-8.6, 9.2], [-12.4, 11.4]],
+          pos: [-12.4, 11.4],
+        },
+      ],
+      clues: [
+        {
+          id: "c25_xtalon",
+          pos: [-4.8, 6.6],
+          title: "对称的 X 字对生爪印",
+          detail: "两趾朝前、两趾朝后呈对称十字张开，这是猫头鹰家族特有的猛禽足迹！",
+        },
+        {
+          id: "c25_feather",
+          pos: [-8.6, 9.2],
+          prop: "ClueFeather",
+          scale: 1.2,
+          rot: 0.4,
+          title: "水墨月牙斑白飞羽",
+          detail: "洁白绒羽上点缀着乌墨斑纹，北极白雪鸮就在前方的积雪老树桩上歇脚呢！",
+        },
+      ],
+      decoys: [],
+      woods: [[-6.8, 5.2], [5.4, 4.6]],
+      lanterns: [],
+      barriers: [[-7.2, 12.2, 1.2]],
+    },
+    {
+      id: 26,
+      chapter: 5,
+      chapterName: "第五章 · 雪院新访客",
+      title: "穿雪鞋的小猞猁",
+      subtitle: "猫科动物走路不露爪尖！顺着圆滚滚的大雪鞋猫掌印找到耳簇小猞猁",
+      radius: 24,
+      dusk: 0.24,
+      snowRate: 0.36,
+      trackFade: 0.005,
+      wind: [-0.82, 0.42],
+      oldTrails: [
+        {
+          species: "fox",
+          start: [-1.8, 4.4],
+          end: [-10.2, 7.6],
+          bend: 1.8,
+          prop: "FallenLog",
+          hint: "这串偏窄的一字旧印是赤狐留下的；去另一边找又圆又宽的大猫掌印吧！",
+        },
+      ],
+      targets: [
+        {
+          species: "lynx",
+          waypoints: [[1.8, 4.4], [5.4, 6.8], [9.6, 8.8], [13.8, 10.6]],
+          pos: [13.8, 10.6],
+        },
+        {
+          species: "hare",
+          trackStart: [2.2, -2.6],
+          pos: [10.8, -10.4],
+          bend: 2.4,
+        },
+      ],
+      clues: [
+        {
+          id: "c26_paw",
+          pos: [5.4, 6.8],
+          title: "不露爪尖的圆雪鞋猫掌印",
+          detail: "掌垫宽圆厚实，四颗圆趾前完全没有指甲尖点——小猞猁正把爪子收在肉垫里走路呢！",
+        },
+        {
+          id: "c26_rock",
+          pos: [9.6, 8.8],
+          title: "向阳岩边的蓬松绒毛印",
+          detail: "脚印边缘毛茸茸的，像穿了天然大雪鞋，正朝东南方的背风山岩走去！",
+        },
+      ],
+      decoys: [],
+      woods: [[7.4, 4.8], [6.4, -6.6]],
+      lanterns: [[4.6, 5.4]],
+      barriers: [[8.8, 12.2, 1.25]],
+    },
+    {
+      id: 27,
+      chapter: 5,
+      chapterName: "第五章 · 雪院新访客",
+      title: "肚皮滑雪的小水獭",
+      subtitle: "五趾扇形蹼印中间还拖着一条肚皮滑道！接齐三位新访客回暖屋迎冬至",
+      radius: 26,
+      dusk: 0.78,
+      snowRate: 0.72,
+      trackFade: 0.012,
+      wind: [0.88, 0.36],
+      targets: [
+        {
+          species: "otter",
+          waypoints: [[-1.6, 4.6], [-4.8, 8.2], [-8.8, 11.4], [-13.2, 13.6]],
+          pos: [-13.2, 13.6],
+          sprintFromSeg: 1,
+        },
+        {
+          species: "owl",
+          trackStart: [-2.4, -2.8],
+          pos: [-12.2, -11.4],
+          bend: -2.8,
+        },
+        {
+          species: "lynx",
+          trackStart: [2.6, -2.6],
+          pos: [13.0, -10.8],
+          bend: 2.8,
+        },
+      ],
+      clues: [
+        {
+          id: "c27_web",
+          pos: [-4.8, 8.2],
+          title: "五趾小扇子蹼掌印",
+          detail: "五颗圆趾像小扇子一样张开，中间连着浅浅的冰蓝脚蹼印！",
+        },
+        {
+          id: "c27_slide",
+          pos: [-8.8, 11.4],
+          title: "哧溜！圆肚皮滑雪槽",
+          detail: "步距突然拉长并留下一道顺滑凹槽——小水獭正用肚皮当雪橇滑向空心倒木呢！",
+        },
+      ],
+      decoys: [],
+      woods: [[-7.4, 9.6], [-7.6, -7.4], [7.8, -7.2]],
+      lanterns: [[-5.8, 6.8], [-6.0, -6.2], [6.2, -6.0]],
+      barriers: [[-9.2, 7.0, 1.25], [8.2, -4.2, 1.25]],
+    },
   ];
 
   function nearPolyline(x, z, wps, minDist) {
@@ -848,9 +1003,18 @@
       return Object.assign({}, p);
     });
 
+    var protectedPolylines = lvl.protectedPolylines || [];
+
     function nearProtected(x, z, minDist) {
       // Keep cabin yard & front porch clear
       if (Math.hypot(x - 0.0, z - 0.6) < 4.9) return true;
+      for (var pp = 0; pp < protectedPolylines.length; pp++) {
+        var poly = protectedPolylines[pp];
+        var lastP = poly[poly.length - 1];
+        if (Math.hypot(x - poly[0][0], z - poly[0][1]) < 2.5) return true;
+        if (Math.hypot(x - lastP[0], z - lastP[1]) < 2.8) return true;
+        if (nearPolyline(x, z, poly, minDist)) return true;
+      }
       for (var i = 0; i < builtTargets.length; i++) {
         var tp = builtTargets[i].pos;
         if (Math.hypot(x - tp[0], z - tp[1]) < 2.8) return true;
@@ -868,7 +1032,7 @@
         if (Math.hypot(x - builtClues[c].pos[0], z - builtClues[c].pos[1]) < 2.2) return true;
       }
       for (var ep = 0; ep < builtExtraProps.length; ep++) {
-        if (Math.hypot(x - builtExtraProps[ep].x, z - builtExtraProps[ep].z) < 2.0) return true;
+        if (Math.hypot(x - builtExtraProps[ep].x, z - builtExtraProps[ep].z) < 2.2) return true;
       }
       for (var w = 0; w < (lvl.woods || []).length; w++) {
         if (Math.hypot(x - lvl.woods[w][0], z - lvl.woods[w][1]) < 1.9) return true;
@@ -958,18 +1122,26 @@
     var base = {
       id: 0,
       chapter: 0,
-      chapterName: "自由漫步 · 暖屋雪院",
+      chapterName: "家园建造 · 暖屋雪院",
       title: "暖屋雪院",
-      subtitle: "和救回来的小动物们一起在雪地里踩脚印、喂松子、添柴看烟圈吧！",
-      radius: 19,
-      dusk: 0.12,
-      snowRate: 0.30,
-      trackFade: 0.012,
+      subtitle: "拾柴火搭起鸟屋、干草垛、喂食滑台与储柴灯棚，引来三位神秘新访客，点亮冬至灯笼夜！",
+      radius: 23,
+      treeDensity: 2.2,
+      dusk: 0.10,
+      snowRate: 0.28,
+      trackFade: 0.010,
       wind: [0.88, -0.30],
       targets: [],
       decoys: [],
-      woods: [[-4.8, 3.8], [5.4, 3.6], [-3.2, -5.8]],
-      lanterns: [[-4.2, 2.2], [4.4, 2.2]],
+      // Keep all 4 yard building plots & 3 visitor trails completely clear of background pines!
+      protectedPolylines: [
+        [[-5.8, 1.8], [-8.8, -1.2], [-11.6, -4.2], [-14.2, -6.8]],
+        [[6.0, 2.8], [9.2, 5.0], [12.2, 7.2], [15.0, 9.2]],
+        [[-3.8, 6.2], [-6.8, 9.0], [-9.8, 11.8], [-12.6, 14.2]],
+        [[3.2, 6.0], [0.5, 4.8]],
+      ],
+      woods: [[-7.6, 5.2], [8.2, -3.4], [-3.4, -7.2], [8.6, 7.8], [-9.4, -1.8], [0.6, 10.6]],
+      lanterns: [[-4.2, 2.4], [4.5, 2.2], [-2.2, 7.6], [2.4, 7.6], [-6.8, -2.4], [6.8, -2.2]],
       barriers: [],
     };
     return generateForestLayout(base);

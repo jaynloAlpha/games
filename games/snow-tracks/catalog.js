@@ -183,6 +183,104 @@
         '<circle cx="32" cy="48" r="3.4" fill="#182028"/>' +
         "</svg>",
     },
+    owl: {
+      id: "owl",
+      order: 7,
+      modelName: "SnowyOwl",
+      trackName: "TrackOwl",
+      name: "北极白雪鸮",
+      pinyin: "běi jí bái xuě xiāo",
+      enName: "Snowy Owl",
+      trackTitle: "X 字对生猛禽爪印",
+      clueShort: "前后对称的 X 字鸟爪印",
+      hideType: "stump",
+      hideHint: "视野开阔的老树桩或高栖架旁",
+      actionLabel: "轻声问好",
+      stride: 0.54,
+      gait: "alternating",
+      lateral: 0.07,
+      scale: 1.16,
+      soundType: "owl",
+      accentColor: "#d89643",
+      yardStructure: "birdhouse",
+      fact: "白雪鸮有一双金琥珀色的大眼睛，洁白羽毛上点缀着水墨月牙斑。它的外侧脚趾能灵活向后转，在雪地上踩出前后各两趾对称张开的 X 字爪印！",
+      gaitTip: "两趾朝前、两趾朝后呈对称 X 字十字交叉，和雪松鸡的三趾向前完全不同。在雪院建造「松木高栖鸟屋」即可引来它！",
+      svgTrack:
+        '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+        '<circle cx="33" cy="33" r="19" fill="#7a93ad" opacity="0.42"/>' +
+        '<circle cx="32" cy="32" r="5.5" fill="#182028"/>' +
+        '<rect x="29.5" y="11" width="5" height="20" rx="2.5" transform="rotate(-34 32 32)" fill="#182028"/>' +
+        '<rect x="29.5" y="11" width="5" height="20" rx="2.5" transform="rotate(34 32 32)" fill="#182028"/>' +
+        '<rect x="29.5" y="33" width="5" height="19" rx="2.5" transform="rotate(-36 32 32)" fill="#182028"/>' +
+        '<rect x="29.5" y="33" width="5" height="19" rx="2.5" transform="rotate(36 32 32)" fill="#182028"/>' +
+        "</svg>",
+    },
+    lynx: {
+      id: "lynx",
+      order: 8,
+      modelName: "BabyLynx",
+      trackName: "TrackLynx",
+      name: "耳簇小猞猁",
+      pinyin: "ěr cù xiǎo shē lì",
+      enName: "Eurasian Lynx Kit",
+      trackTitle: "无爪圆雪鞋猫掌印",
+      clueShort: "不露爪尖的大圆梅花掌",
+      hideType: "rock",
+      hideHint: "向阳山岩与暖暖干草垛边",
+      actionLabel: "招手呼唤",
+      stride: 0.68,
+      gait: "alternating",
+      lateral: 0.05,
+      scale: 1.12,
+      soundType: "lynx",
+      accentColor: "#c88d48",
+      yardStructure: "haystack",
+      fact: "小猞猁耳朵尖立着两撮黑墨毛笔尖一样的耳簇毛，短尾巴尖也像蘸了墨汁！它是猫科动物，走路时会把指甲收进厚肉垫里，留下的圆大雪鞋掌印完全没有爪尖小点。",
+      gaitTip: "掌垫宽阔圆润，四颗圆趾呈微不对称弧线排列且不露爪尖。在雪院搭起「暖暖干草垛」就能引它来晒太阳！",
+      svgTrack:
+        '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+        '<circle cx="33" cy="35" r="21" fill="#7a93ad" opacity="0.45"/>' +
+        '<path d="M20 44 C19 36 26 33 32 33 C38 33 45 36 44 44 C43 50 21 50 20 44 Z" fill="#182028"/>' +
+        '<circle cx="15" cy="31" r="5.3" fill="#182028"/>' +
+        '<circle cx="25" cy="20" r="5.6" fill="#182028"/>' +
+        '<circle cx="38" cy="21" r="5.6" fill="#182028"/>' +
+        '<circle cx="48" cy="32" r="5.3" fill="#182028"/>' +
+        "</svg>",
+    },
+    otter: {
+      id: "otter",
+      order: 9,
+      modelName: "RiverOtter",
+      trackName: "TrackOtter",
+      name: "溪谷小水獭",
+      pinyin: "xī gǔ xiǎo shuǐ tǎ",
+      enName: "Eurasian River Otter",
+      trackTitle: "五趾扇蹼滑雪印",
+      clueShort: "五颗扇形趾印带肚皮滑槽",
+      hideType: "log",
+      hideHint: "覆雪空心木或雪坡滑道旁",
+      actionLabel: "邀请滑雪",
+      stride: 0.66,
+      gait: "bound",
+      lateral: 0.03,
+      scale: 1.14,
+      soundType: "otter",
+      accentColor: "#6d4831",
+      yardStructure: "feedtable",
+      fact: "小水獭最爱冬天啦！它脚上有五根带蹼的小圆趾，在雪地上跑两步就会收起小短腿，用圆滚滚的肚皮『哧溜』滑出老远，在脚印中间留下一道长长的滑雪槽！",
+      gaitTip: "五颗小圆趾像小扇子一样张开，身后紧跟着一道圆润的肚皮与尾巴滑行槽。在雪院搭起「原木喂食滑台」即可引来它！",
+      svgTrack:
+        '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+        '<ellipse cx="33" cy="34" rx="19" ry="22" fill="#7a93ad" opacity="0.42"/>' +
+        '<ellipse cx="32" cy="29" rx="11" ry="7.5" fill="#182028"/>' +
+        '<circle cx="16" cy="23" r="3.5" fill="#182028"/>' +
+        '<circle cx="23" cy="15" r="3.7" fill="#182028"/>' +
+        '<circle cx="32" cy="13" r="3.8" fill="#182028"/>' +
+        '<circle cx="41" cy="15" r="3.7" fill="#182028"/>' +
+        '<circle cx="48" cy="23" r="3.5" fill="#182028"/>' +
+        '<rect x="28.5" y="38" width="7" height="17" rx="3.5" fill="#182028"/>' +
+        "</svg>",
+    },
   };
 
   var SPECIES_LIST = [
@@ -192,13 +290,87 @@
     SPECIES.squirrel,
     SPECIES.boar,
     SPECIES.bird,
+    SPECIES.owl,
+    SPECIES.lynx,
+    SPECIES.otter,
+  ];
+
+  // Stage 2: Buildable Homestead Structures in the Warm Cabin Yard
+  var YARD_BUILDINGS = [
+    {
+      id: "birdhouse",
+      order: 1,
+      name: "松木高栖鸟屋",
+      icon: "🏠",
+      cost: 2,
+      modelName: "YardBirdhouse",
+      pos: [-5.8, 1.8],
+      rot: 0.42,
+      radius: 0.72,
+      visitor: "owl",
+      visitorHidePos: [-14.2, -6.8],
+      visitorWaypoints: [[-5.8, 1.8], [-8.8, -1.2], [-11.6, -4.2], [-14.2, -6.8]],
+      desc: "搭起高高的避风木鸟屋，引来北极白雪鸮留下 X 字爪印！",
+    },
+    {
+      id: "haystack",
+      order: 2,
+      name: "暖暖干草垛",
+      icon: "🌾",
+      cost: 2,
+      modelName: "YardHaystack",
+      pos: [6.0, 2.8],
+      rot: -0.35,
+      radius: 1.05,
+      visitor: "lynx",
+      visitorHidePos: [15.0, 9.2],
+      visitorWaypoints: [[6.0, 2.8], [9.2, 5.0], [12.2, 7.2], [15.0, 9.2]],
+      desc: "堆起金黄松软的避风草垛，引来耳簇小猞猁留下圆雪鞋猫掌印！",
+    },
+    {
+      id: "feedtable",
+      order: 3,
+      name: "原木喂食滑台",
+      icon: "🐟",
+      cost: 3,
+      modelName: "YardFeedTable",
+      pos: [-3.8, 6.2],
+      rot: 0.25,
+      radius: 1.05,
+      visitor: "otter",
+      visitorHidePos: [-12.6, 14.2],
+      visitorWaypoints: [[-3.8, 6.2], [-6.8, 9.0], [-9.8, 11.8], [-12.6, 14.2]],
+      desc: "搭好点心桌与迷你冰滑道，引来爱肚皮滑雪的溪谷小水獭！",
+    },
+    {
+      id: "woodshed",
+      order: 4,
+      name: "储柴棚与冬至灯架",
+      icon: "🏮",
+      cost: 3,
+      modelName: "YardWoodShed",
+      pos: [3.2, 6.0],
+      rot: -0.32,
+      radius: 1.15,
+      visitor: null,
+      smokeBoost: true,
+      unlocksSolstice: true,
+      desc: "让壁炉炊烟升得更高更旺，并解锁『冬至灯笼夜』全员烤火庆典！",
+    },
   ];
 
   root.SnowTracksCatalog = {
     SPECIES: SPECIES,
     LIST: SPECIES_LIST,
+    YARD_BUILDINGS: YARD_BUILDINGS,
     byId: function (id) {
       return SPECIES[id] || SPECIES.fawn;
+    },
+    buildingById: function (id) {
+      for (var i = 0; i < YARD_BUILDINGS.length; i++) {
+        if (YARD_BUILDINGS[i].id === id) return YARD_BUILDINGS[i];
+      }
+      return null;
     },
   };
 })(window);

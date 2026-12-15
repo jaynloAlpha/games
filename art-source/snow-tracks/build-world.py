@@ -61,6 +61,7 @@ MATS = {
     "pine_cone": make_mat("MatPineCone", (0.50, 0.31, 0.16), roughness=0.90),
     "track_ink": make_mat("MatTrackInk", (0.16, 0.20, 0.26), roughness=0.98),
     "track_rim": make_mat("MatTrackRim", (0.50, 0.62, 0.76), roughness=0.96),
+    "hay_gold": make_mat("MatHayGold", (0.87, 0.70, 0.35), roughness=0.92),
 }
 
 
@@ -534,7 +535,118 @@ def build_clue_gnawed_twig(layout_offset):
 
 
 # ==============================================================================
-# 4. EIGHT AUTHENTIC 3D SNOW FOOTPRINT & WING STAMPS (oriented facing -Y / +Z forward)
+# 3B. CABIN YARD HOMESTEAD BUILDINGS & WINTER SOLSTICE STRUCTURES (Stage 2)
+# ==============================================================================
+def build_yard_stake(layout_offset):
+    """Unbuilt homestead plot marker: 4 pegged timber corner stakes + small wooden placard."""
+    acc = MeshAccumulator("YardBuildStake")
+    for sx in (-0.65, 0.65):
+        for sy in (-0.55, 0.55):
+            acc.cyl("wood_warm", 0.055, 0.048, 0.34, segs=7, loc=(sx, sy, 0))
+            acc.cyl("snow", 0.072, 0.062, 0.05, segs=7, loc=(sx, sy, 0.33))
+    # Rope/slat outline bars + small sign post
+    acc.box("wood_ochre", 1.24, 0.045, 0.035, loc=(0, -0.55, 0.20), bevel=0.008)
+    acc.box("wood_ochre", 1.24, 0.045, 0.035, loc=(0, 0.55, 0.20), bevel=0.008)
+    acc.cyl("wood_dark", 0.045, 0.04, 0.72, segs=7, loc=(0, -0.58, 0))
+    acc.box("wood_end", 0.46, 0.06, 0.28, loc=(0, -0.60, 0.46), rot=(0.12, 0, 0), bevel=0.015)
+    acc.box("snow", 0.48, 0.08, 0.055, loc=(0, -0.60, 0.73), bevel=0.015)
+    return acc.build_object(loc=layout_offset, smooth=False)
+
+
+def build_yard_birdhouse(layout_offset):
+    """Tall Pine Owl Roost & Birdhouse (attracts SnowyOwl to the Cabin Yard!)."""
+    acc = MeshAccumulator("YardBirdhouse")
+    acc.cyl("snow", 0.46, 0.30, 0.14, segs=12, loc=(0, 0, 0))
+    acc.cyl("wood_dark", 0.095, 0.078, 1.88, segs=9, loc=(0, 0, 0))
+    # Crossbar roosting perch with snow dust + diagonal braces
+    acc.cyl("wood_warm", 0.045, 0.045, 1.22, segs=8, loc=(0, -0.06, 1.56), rot=(0, math.radians(90), 0), z_bottom=False)
+    acc.box("wood_dark", 0.36, 0.07, 0.07, loc=(-0.18, 0, 1.68), rot=(0, math.radians(38), 0), bevel=0.01)
+    acc.box("wood_dark", 0.36, 0.07, 0.07, loc=(0.18, 0, 1.68), rot=(0, math.radians(-38), 0), bevel=0.01)
+    # Cozy elevated wooden owl house + dark round doorway + glowing mini lantern
+    acc.box("wood_warm", 0.76, 0.64, 0.08, loc=(0, 0, 1.82), bevel=0.015)
+    acc.box("wood_ochre", 0.64, 0.52, 0.56, loc=(0, 0, 1.88), bevel=0.02)
+    acc.cyl("ink", 0.13, 0.13, 0.06, segs=12, loc=(0, -0.26, 2.16), rot=(math.radians(90), 0, 0), z_bottom=False)
+    acc.cyl("wood_dark", 0.032, 0.032, 0.22, segs=7, loc=(0, -0.33, 1.98), rot=(math.radians(90), 0, 0), z_bottom=False)
+    # Pitched gable roof + thick snow cap
+    acc.box("wood_dark", 0.54, 0.68, 0.06, loc=(-0.21, 0, 2.48), rot=(0, math.radians(-32), 0), bevel=0.012)
+    acc.box("wood_dark", 0.54, 0.68, 0.06, loc=(0.21, 0, 2.48), rot=(0, math.radians(32), 0), bevel=0.012)
+    acc.box("snow", 0.54, 0.72, 0.10, loc=(-0.20, 0, 2.55), rot=(0, math.radians(-32), 0), bevel=0.03)
+    acc.box("snow", 0.54, 0.72, 0.10, loc=(0.20, 0, 2.55), rot=(0, math.radians(32), 0), bevel=0.03)
+    # Warm mini lantern hanging from right eave
+    acc.box("window_warm", 0.12, 0.12, 0.16, loc=(0.44, -0.10, 1.66), bevel=0.01)
+    acc.box("iron", 0.15, 0.15, 0.04, loc=(0.44, -0.10, 1.82), bevel=0.008)
+    return acc.build_object(loc=layout_offset, smooth=False)
+
+
+def build_yard_haystack(layout_offset):
+    """Warm Golden Winter Haystack & Sun-Nest (attracts BabyLynx to the Cabin Yard!)."""
+    acc = MeshAccumulator("YardHaystack")
+    acc.cyl("snow", 1.10, 0.96, 0.10, segs=14, loc=(0, 0, 0))
+    # Plump tiered golden straw dome + wooden center pole
+    acc.cyl("hay_gold", 0.92, 0.86, 0.54, segs=14, loc=(0, 0, 0.06))
+    acc.cyl("hay_gold", 0.84, 0.64, 0.50, segs=14, loc=(0, 0, 0.54))
+    acc.cyl("hay_gold", 0.62, 0.28, 0.38, segs=12, loc=(0, 0, 0.98))
+    acc.cyl("wood_dark", 0.065, 0.055, 1.72, segs=8, loc=(0, 0, 0))
+    # Thick winter snow cap resting atop haystack + rust tie rope + cozy front lynx cushion
+    acc.cyl("snow", 0.68, 0.18, 0.34, segs=12, loc=(-0.04, 0.04, 1.12))
+    acc.cyl("rust_cloth", 0.88, 0.88, 0.07, segs=14, loc=(0, 0, 0.48))
+    acc.cyl("rust_cloth", 0.44, 0.40, 0.09, segs=12, loc=(0.46, -0.68, 0.05))
+    acc.cyl("hay_gold", 0.35, 0.32, 0.08, segs=12, loc=(0.46, -0.68, 0.10))
+    return acc.build_object(loc=layout_offset, smooth=True)
+
+
+def build_yard_feed_table(layout_offset):
+    """Timber Treats Trestle & Snow Belly-Slide Ramp (attracts RiverOtter to the Cabin Yard!)."""
+    acc = MeshAccumulator("YardFeedTable")
+    # Low covered log feeding table on left
+    for lx in (-0.52, 0.12):
+        for ly in (-0.30, 0.30):
+            acc.cyl("wood_dark", 0.055, 0.05, 0.62, segs=7, loc=(lx, ly, 0))
+    acc.box("wood_ochre", 0.86, 0.78, 0.08, loc=(-0.20, 0, 0.58), bevel=0.02)
+    # Treats & pinecones on tray
+    for tx, ty in [(-0.36, -0.12), (-0.12, 0.10), (-0.24, -0.18), (-0.04, -0.08)]:
+        acc.cyl("pine_cone", 0.065, 0.045, 0.10, segs=7, loc=(tx, ty, 0.66))
+    # Shelter canopy over feed table
+    for lx in (-0.52, 0.12):
+        acc.box("wood_warm", 0.06, 0.06, 0.56, loc=(lx, 0.28, 0.64), bevel=0.01)
+    acc.box("wood_warm", 0.96, 0.86, 0.06, loc=(-0.20, 0.02, 1.16), rot=(0.22, 0, 0), bevel=0.015)
+    acc.box("snow", 0.98, 0.88, 0.10, loc=(-0.20, 0.02, 1.23), rot=(0.22, 0, 0), bevel=0.03)
+    # Playful sculpted snow belly-slide ramp on right with ice-blue chute!
+    acc.box("snow", 0.72, 1.38, 0.42, loc=(0.66, 0.06, 0.0), rot=(0.28, 0, 0), bevel=0.10)
+    acc.box("track_rim", 0.38, 1.28, 0.06, loc=(0.66, 0.02, 0.42), rot=(0.28, 0, 0), bevel=0.025)
+    return acc.build_object(loc=layout_offset, smooth=False)
+
+
+def build_yard_woodshed(layout_offset):
+    """Hearth Firewood Lean-to Shed & Festive Solstice Lantern Rack (boosts smoke & unlocks Solstice Night!)."""
+    acc = MeshAccumulator("YardWoodShed")
+    # Timber lean-to shed frame
+    acc.box("wood_dark", 1.56, 0.92, 0.09, loc=(0, 0, 0), bevel=0.02)
+    for px in (-0.68, 0.68):
+        acc.box("wood_dark", 0.09, 0.09, 1.38, loc=(px, -0.36, 0.08), bevel=0.01)
+        acc.box("wood_dark", 0.09, 0.09, 1.12, loc=(px, 0.36, 0.08), bevel=0.01)
+    # Stacked rows of split seasoned firewood logs inside shed!
+    for row in range(4):
+        for col in range(6):
+            lx = -0.50 + col * 0.20 + (row % 2) * 0.03
+            lz = 0.18 + row * 0.17
+            acc.cyl("wood_warm", 0.082, 0.082, 0.72, segs=8, loc=(lx, 0, lz), rot=(math.radians(90), 0, 0), z_bottom=False)
+            acc.cyl("wood_end", 0.062, 0.062, 0.74, segs=8, loc=(lx, 0, lz), rot=(math.radians(90), 0, 0), z_bottom=False)
+    # Slanted timber roof + thick snow blanket
+    acc.box("wood_ochre", 1.76, 1.14, 0.07, loc=(0, 0.02, 1.28), rot=(-0.22, 0, 0), bevel=0.018)
+    acc.box("snow", 1.78, 1.16, 0.12, loc=(0, 0.02, 1.35), rot=(-0.22, 0, 0), bevel=0.04)
+    # Attached Solstice Lantern Crossbar with 3 warm glowing lanterns & rust bunting!
+    acc.cyl("wood_dark", 0.05, 0.042, 1.98, segs=8, loc=(0.98, -0.25, 0))
+    acc.box("wood_warm", 1.24, 0.07, 0.07, loc=(0.44, -0.25, 1.88), bevel=0.01)
+    for lx in (0.02, 0.48, 0.94):
+        acc.box("iron", 0.16, 0.16, 0.04, loc=(lx, -0.25, 1.80), bevel=0.008)
+        acc.box("window_warm", 0.13, 0.13, 0.18, loc=(lx, -0.25, 1.62), bevel=0.01)
+        acc.box("rust_cloth", 0.10, 0.04, 0.09, loc=(lx + 0.20, -0.25, 1.81), bevel=0.008)
+    return acc.build_object(loc=layout_offset, smooth=False)
+
+
+# ==============================================================================
+# 4. ELEVEN AUTHENTIC 3D SNOW FOOTPRINT & WING STAMPS (oriented facing -Y / +Z forward)
 # ==============================================================================
 def build_track_stamp(name, blobs, layout_offset):
     """Each blob is (x, y, sx, sy, rot_z). Builds recessed blue snow rim + dark ink center."""
@@ -563,7 +675,12 @@ assets = [
     build_clue_feather((-6.5, -9.5, 0)),
     build_clue_shell_heap((-9.0, -9.5, 0)),
     build_clue_gnawed_twig((-11.5, -9.5, 0)),
-    # 8 Distinct Footprint & Swoop Stamps:
+    build_yard_stake((-6.5, -12.5, 0)),
+    build_yard_birdhouse((-9.5, -12.5, 0)),
+    build_yard_haystack((-12.5, -12.5, 0)),
+    build_yard_feed_table((-15.8, -12.5, 0)),
+    build_yard_woodshed((-19.5, -12.5, 0)),
+    # 11 Distinct Footprint & Swoop Stamps:
     # 1. Ranger Boot: sole + heel
     build_track_stamp("TrackBoot", [
         (0.0, 0.07, 0.13, 0.17, 0.0),
@@ -622,6 +739,32 @@ assets = [
         (0.46, 0.27, 0.50, 0.052, -0.52),
         (0.50, 0.41, 0.46, 0.046, -0.66),
     ], (9.0, -8.0, 0)),
+    # 9. Snowy Owl Zygodactyl X-Talon Track: 2 toes forward + 2 toes backward in crisp X cross!
+    build_track_stamp("TrackOwl", [
+        (0.0, 0.0, 0.075, 0.075, 0.0),
+        (-0.072, 0.095, 0.048, 0.165, 0.52),
+        (0.072, 0.095, 0.048, 0.165, -0.52),
+        (-0.068, -0.092, 0.046, 0.155, -0.55),
+        (0.068, -0.092, 0.046, 0.155, 0.55),
+    ], (10.8, -8.0, 0)),
+    # 10. Baby Lynx Retracted-Claw Round Snowshoe Cat Paw: wide trilobed heel + 4 round asymmetrical toes (no claw tips!)
+    build_track_stamp("TrackLynx", [
+        (0.0, -0.065, 0.145, 0.112, 0.0),
+        (-0.042, 0.096, 0.064, 0.078, 0.06),
+        (0.046, 0.086, 0.064, 0.078, -0.06),
+        (-0.116, 0.026, 0.060, 0.074, 0.22),
+        (0.116, 0.016, 0.060, 0.074, -0.22),
+    ], (12.0, -8.0, 0)),
+    # 11. River Otter 5-Toed Webbed Fan + Belly-Slide Groove Trail!
+    build_track_stamp("TrackOtter", [
+        (0.0, 0.02, 0.135, 0.098, 0.0),
+        (-0.105, 0.06, 0.044, 0.062, 0.45),
+        (-0.055, 0.105, 0.044, 0.066, 0.20),
+        (0.0, 0.120, 0.044, 0.068, 0.0),
+        (0.055, 0.105, 0.044, 0.066, -0.20),
+        (0.105, 0.06, 0.044, 0.062, -0.45),
+        (0.0, -0.165, 0.068, 0.175, 0.0),
+    ], (13.2, -8.0, 0)),
 ]
 
 # Save editable .blend with props laid out side by side

@@ -459,22 +459,23 @@ button:focus-visible {
 
 .guide-tabs {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
   margin-bottom: 14px;
 }
 
 .guide-tab {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 3px;
-  padding: 6px 4px;
-  min-height: 54px;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 8px;
+  min-height: 40px;
   border: 2px solid var(--ink);
-  border-radius: 13px;
+  border-radius: 12px;
   background: var(--paper-warm);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 800;
 }
 
@@ -924,6 +925,75 @@ button:focus-visible {
   background: radial-gradient(circle at 50% 35%, #f7f9fc 0%, #dce6f1 100%);
 }
 
+/* Stage 2: Cabin Yard Homestead Builder & Winter Solstice Toolbar */
+.yard-toolbar {
+  max-width: min(96vw, 840px);
+  gap: 8px;
+}
+
+.yard-wood-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #f5e6cc;
+  border: 2px solid var(--ink);
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #3a2310;
+  white-space: nowrap;
+}
+
+.yard-build-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.yard-build-btn {
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  background: var(--paper-warm);
+}
+
+.yard-build-btn.can-build {
+  background: linear-gradient(180deg, #fce2ad, #eab05b);
+}
+
+.yard-build-btn.need-wood {
+  opacity: 0.78;
+}
+
+.yard-build-btn.visitor-waiting {
+  background: #fdf0c4;
+  border-color: var(--ochre-deep);
+}
+
+.yard-build-btn.built-done {
+  background: #e3f1e8;
+  border-color: var(--pine-ok);
+  color: #19442b;
+}
+
+.yard-build-btn.solstice-btn {
+  background: linear-gradient(180deg, #ffd88a, #e2953b);
+  color: #211306;
+}
+
+.yard-build-btn.solstice-btn.active {
+  background: #354768;
+  color: #fff6e0;
+}
+
+.app.yard-active .hint-banner {
+  bottom: max(86px, calc(env(safe-area-inset-bottom) + 74px));
+}
+
 /* Mobile & Portrait iPad Responsive Rules */
 @media (max-width: 720px) {
   .hud {
@@ -959,8 +1029,9 @@ button:focus-visible {
   .guide-stage-wrap {
     min-height: 195px;
   }
-  .app.hider-active .hint-banner {
-    bottom: max(126px, calc(env(safe-area-inset-bottom) + 114px));
+  .app.hider-active .hint-banner,
+  .app.yard-active .hint-banner {
+    bottom: max(132px, calc(env(safe-area-inset-bottom) + 120px));
   }
 }
 
