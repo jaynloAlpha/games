@@ -18,6 +18,7 @@
  var phase = 'loading';
  var best = read('best', 0);
  var audible = read('sound', true);
+ var gentle = read('gentle', true);
  var target = null;
  var gesture = null;
  var keyLeft = false;
@@ -556,9 +557,9 @@
  var basketY=18;
  function hull() {
   var position = projection(run.x, 0);
-  var stun = run.stun > 0 && !reduced ? Math.sin(run.stun * 21) * run.stun * .44 : 0;
-  var heading = run.velocity * .30 + stun + (reduced?0:run.drift*.17);
-  var bob = reduced ? 0 : Math.sin(wakeBeat * 3) * 3;
+  var stun = run.stun > 0 && !reduced ? Math.sin((.94-run.stun)*12) * run.stun * .17 : 0;
+  var heading = run.velocity * .21 + stun + (reduced?0:run.drift*.10);
+  var bob = reduced ? 0 : Math.sin(wakeBeat * 2) * 1.8;
   var boat = pictures['captain-row'];
   if (phase==='playing' && (run.lift<.34 || landTime)) {
    ctx.save();
@@ -626,13 +627,13 @@
   }
  }
 
- function render() {
+ function render(frameDuration) {
   if (!world3d && !canvasReady) return;
   if (world3d) {
    world3d.render(run, {
     playing: phase === 'playing', intro: phase === 'intro',
     time: wakeBeat, waterTime: waterTime, oar: oarPhase, hit: hitTime, fruit: animations,
-    land:landTime,basket:basketTime,reduced:reduced
+    land:landTime,basket:basketTime,reduced:reduced,frameDuration:frameDuration
    });
    return;
   }
@@ -653,9 +654,8 @@
   var elapsed = tickTime ? (now-tickTime)/1000 : 0;
   var dt = Math.min(.080,elapsed);
   tickTime = now;
-  if (!document.hidden && (phase==='playing' || phase==='intro')) {
-   waterTime += Math.min(elapsed,.20);
-  }
+  if (phase==='playing' && gentle) dt *= V.pace(run.speed);
+  if (!document.hidden && (phase==='playing' || phase==='intro')) waterTime += dt;
   if (phase === 'playing') {
    if (!run.ended) {
     var steps = Math.max(1, Math.ceil(dt / .030));
@@ -673,7 +673,7 @@
     oarSound = stroke;
     if (!world3d && !run.ended && run.stun <= 0) Sound.play('paddle');
    }
-   render();
+   render(elapsed);
   } else if (phase==='intro' && !document.hidden && now-lastIntroFrame>=42) {
    lastIntroFrame = now;
    render();
@@ -740,6 +740,11 @@
  $('resume').addEventListener('click', resume);
  $('again').addEventListener('click', start);
  $('restart').addEventListener('click',start);
+ $('gentle').addEventListener('click',function () {
+  gentle=!gentle;
+  save('gentle',gentle);
+  $('gentle').setAttribute('aria-pressed',gentle);
+ });
  $('sound').addEventListener('click', function () {
   audible = !audible;
   save('sound', audible);
@@ -815,6 +820,7 @@
  size();
  setupHearts();
  soundSetting();
+ $('gentle').setAttribute('aria-pressed',gentle);
  if (best > 0) {
   $('record').textContent = '最多摘了 ' + best + ' 个';
   $('record').hidden = false;

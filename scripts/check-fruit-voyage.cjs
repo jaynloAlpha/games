@@ -63,3 +63,32 @@ for (const x of [.258,.04,.72]) {
 }
 assert.ok(Math.abs(voyage.descent(612)-voyage.descent(611.999))<.001);
 console.log('PASS near miss, hit, chain reset and seamless elevation');
+
+// Measure motion per metre so the limits also hold through the fastest
+// rapids. World height is relative to the current river surface.
+const track={}, sample={x:0,course:true};
+let previous;
+for (let i=0; i<=voyage.lap*2*20; i++) {
+  sample.distance=i/20;
+  voyage.cameraTrack(sample,river.orchard.finish,track);
+  const yaw=Math.atan(track.slope)*180/Math.PI;
+  const altitude=track.rise-voyage.descent(sample.distance);
+  if (previous) {
+    assert.ok(Math.abs(yaw-previous.yaw)*20<1,'abrupt change of heading');
+    assert.ok(Math.abs(altitude-previous.altitude)*20<.09,'abrupt drop');
+    assert.ok(Math.abs(track.shift-previous.shift)*20<.12,'abrupt dock framing');
+  }
+  previous={yaw,altitude,shift:track.shift};
+  sample.x=.87;
+  voyage.cameraTrack(sample,river.orchard.finish,track);
+  assert.equal(Math.atan(track.slope)*180/Math.PI,yaw,'steering changed heading');
+  sample.x=0;
+}
+let speed=0;
+for(let i=1;i<=210;i++) {
+  const pace=voyage.pace(i/10);
+  assert.ok(pace>=.7 && pace<=.9);
+  assert.ok(i/10*pace>speed,'boost must still accelerate the boat');
+  speed=i/10*pace;
+}
+console.log('PASS gentle pace, steady heading, dock and waterfall across two laps');

@@ -12,7 +12,7 @@
  var bankRows = 30;
  var bankStart = -span*.5;
  var bankStep = span/bankRows;
- var eyeDepth = 7.62;
+ var eyeDepth = 9.2;
  var obstacleFootprints = {ice:[1.04,.72,1],rock:[.94,.62,1],log:[1.50,.34,2],crate:[.75,.58,3]};
 
  function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
@@ -479,6 +479,7 @@
   var basketPoint = new T.Vector3();
   var shoreHits = Array.from({length:4},function () { return {rank:Infinity}; });
   var look = new T.Vector3();
+  var track = {};
   var sideLanes = function (x) { return x*laneWidth; };
 
   function warmGameplay() {
@@ -688,7 +689,7 @@
   }
 
   function render(run, view) {
-   var elapsed = view.time-lastTime;
+   var elapsed = view.frameDuration || view.time-lastTime;
    lastTime = view.time;
    if (view.playing && run.distance>10 && elapsed>0) {
     slowFrames = Math.max(0,slowFrames + (elapsed>.043 ? 1 : -2));
@@ -736,12 +737,12 @@
    var bow = river.heightAt(x,-1.25), stern = river.heightAt(x,1.25);
    var heave = (bow+stern+river.heightAt(x,0)*2)*.25*afloat;
    var roll = (river.heightAt(x+.6,0)-river.heightAt(x-.6,0))*.55*afloat;
-   var knock = run.stun && !view.reduced ? Math.sin(run.stun*20)*run.stun : 0;
+   var knock = run.stun && !view.reduced ? Math.sin((.94-run.stun)*12)*run.stun*.55 : 0;
    craft.group.position.set(x,heave+run.lift,0);
-   var bank=view.reduced || portrait ? 0 : run.drift;
+   var bank=view.reduced || portrait ? 0 : run.drift*.68;
    var heading=portrait ? 0 : Math.atan(V.slope(run.distance));
-   craft.group.rotation.set((bow-stern)*.4*afloat+run.pitch,-heading-run.velocity*.26+knock*.31+bank*.17,
-    roll-run.velocity*.13+knock*.24-bank*.12,'YXZ');
+   craft.group.rotation.set((bow-stern)*.4*afloat+run.pitch,-heading-run.velocity*.21+knock*.31+bank*.17,
+    roll-run.velocity*.082+knock*.24-bank*.12,'YXZ');
    if (portrait) craft.group.rotation.y=-2.89;
    var gaze=0;
    if (!view.reduced && !view.intro && !run.stun) {
@@ -811,29 +812,24 @@
    showDrops(run,view);
    ride.update(run,view,basketPoint);
    effects.update(run,view,bend,craft);
-   var cameraX = x*.38;
-   var turn = bend(run.distance+14)-current;
-   var follow=V.slope(run.distance)*eyeDepth;
-   var jump=view.reduced ? 0 : run.lift;
-   var landing=view.reduced ? 0 : Math.sin((.64-view.land)*16)*view.land;
-   var fov = 49+(view.reduced ? 0 : run.boost*5.1+jump*1.5);
-   if (portrait) fov=Math.max(41,2*Math.atan(.54/camera.aspect)*180/Math.PI);
+   var fov = portrait ? Math.max(41,2*Math.atan(.54/camera.aspect)*180/Math.PI) : 49;
    if (Math.abs(camera.fov-fov)>.04) {
     camera.fov=fov;
     camera.updateProjectionMatrix();
    }
-   // Widen the landing shot gradually so the basket stays in frame through the handoff.
-   var dock = run.distance%V.lap-River.orchard.finish;
-   var delivery = !run.course || view.reduced ? 0 :
-    blend(clamp((dock+22)/20,0,1))*blend(clamp((27-dock)/21,0,1));
-   camera.position.set(cameraX-follow*.79+delivery*.63,5.25+delivery*1.37+jump*.60-.26*landing,eyeDepth+delivery*2.15+jump*.18);
-   look.set(cameraX*.65+turn*.67+delivery*1.66, .53-2.83*delivery+jump*.82,-8.36+4.36*delivery);
    if (portrait) {
     camera.position.set(-.14,2.85,5.2);
     look.set(-.14,.93,0);
+   } else {
+    V.cameraTrack(run,River.orchard.finish,track);
+    // Keep the horizon level and at a fixed height. A turn changes yaw only.
+    var eyeY=6.35+track.rise;
+    var ahead=8.36;
+    var reach=(eyeDepth+ahead)*Math.sqrt(1+track.slope*track.slope);
+    camera.position.set(track.shift-track.slope*eyeDepth,eyeY,eyeDepth);
+    look.set(track.shift+track.slope*ahead,eyeY-reach*.375,-ahead);
    }
    camera.lookAt(look);
-   if (!portrait) camera.rotateZ(-bank*.043);
    atmosphere.mesh.position.copy(camera.position);
    orchard.update(run,view,current,camera,basketPoint);
    habitat(run,view,camera,climate,frameIndex);

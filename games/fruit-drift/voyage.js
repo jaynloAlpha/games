@@ -16,6 +16,24 @@
   var i=Math.floor(d/lap);
   return 1.38*(i+smooth(229,233,d-lap*i));
  }
+
+ // Use a long chord through the bend rather than steering the view with the
+ // hull. Its direction only depends on distance, even on a slow device.
+ function cameraTrack(run,dock,out) {
+  var d=run.distance, s=d%lap;
+  out.slope=(center(d+24)-center(d-24))/48;
+  // The scene is rebased at water level every frame. Spread the 4 m ledge
+  // over 24 m for the observer while the boat still follows its own arc.
+  out.rise=descent(d)-1.38*(Math.floor(d/lap)+smooth(219,243,s));
+  // Slide towards the receiving basket without pitching down or zooming.
+  out.shift=run.x*1.12+(run.course ? 2.25*span(s,dock-2,dock+6,31) : 0);
+ }
+
+ // Slow the whole simulation together so ramp landings, harvests and
+ // moving obstacles retain their timing relative to the boat.
+ function pace(speed) {
+  return .9-.20*smooth(7,21,speed);
+ }
  function island(d) { return span(d%lap,133,154,8); }
  function firefly(d) { return .53*Math.sin((d-417)*.102); }
  function init(run) {
@@ -135,5 +153,6 @@
  }
 
  return {lap:lap,descent:descent,center:center,slope:slope,island:island,firefly:firefly,init:init,
+  cameraTrack:cameraTrack,pace:pace,
   steer:steer,skim:skim,reward:reward,breakChain:breakChain,kick:kick};
 }));
