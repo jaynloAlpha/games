@@ -11,7 +11,7 @@ const names=['初代奥特曼','赛文奥特曼','泰罗奥特曼','迪迦奥特
 const holes=[];let state='ready',score=0,lives=MAX_LIVES,combo=0,hits=0,mistakes=0,left=DURATION,last=0,spawnIn=0,clock=null,soundOn=true,audio=null;
 // Keep one music player for the lifetime of the game; resume from the same point.
 const music=new Audio('assets/toy-town-adventure.mp3');
-music.loop=true;music.preload='auto';music.volume=.28;
+music.loop=true;music.preload='none';music.volume=.28;
 const wrongSound=new Audio('assets/wrong-ultraman.wav');
 wrongSound.preload='auto';wrongSound.volume=.62;
 let wrongFx=null;
@@ -83,7 +83,18 @@ $('sound').onclick=()=>{soundOn=!soundOn;if(!soundOn){wrongSound.pause();if(wron
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(state==='playing')pause();else pauseWrongFeedback();}else if(state==='ended'&&wrongFx)resumeWrongFeedback();syncMusic();});
 window.addEventListener('pagehide',()=>{music.pause();clearWrongFeedback();});
 document.addEventListener('keydown',e=>{if(e.repeat)return;if(e.key>='1'&&e.key<='9'&&state==='playing'){e.preventDefault();hit(Number(e.key)-1);}if(e.code==='Space'&&e.target===document.body){e.preventDefault();if(state==='playing')pause();else if(state==='paused'){if(selectedProfile===profileIndex)resume();else start();}}});
-Promise.all(['assets/heroes.png','assets/monsters.png','assets/props.png','assets/town.png','assets/forest.png','assets/harbor.png','assets/ui-atlas.png','assets/screen-glass.png','assets/front-blast.png'].map(src=>new Promise((resolve,reject)=>{const im=new Image();im.onload=resolve;im.onerror=reject;im.src=src;}))).then(()=>start()).catch(()=>{$('title').textContent='再试一下';$('message').textContent='美术加载遇到问题，点击重新打开。';$('overlay').hidden=false;$('start').querySelector('span').textContent='重新打开';$('start').onclick=()=>location.reload();});
+function picture(name){
+ return new Promise((resolve,reject)=>{
+  const im=new Image();
+  im.onload=()=>resolve(im);
+  im.onerror=reject;
+  im.src='assets/'+name+'.png';
+ });
+}
+(window.ClayLoad || Promise).all(['heroes','monsters','props','town','screen-glass','front-blast','ui-pause','ui-heart','ui-sound'].map(picture),'正在下载角色和小镇').then(()=>{
+ start();
+ if(window.ClayLoad)window.ClayLoad.ready();
+}).catch(()=>{if(window.ClayLoad)window.ClayLoad.fail();$('title').textContent='再试一下';$('message').textContent='美术加载遇到问题，点击重新打开。';$('overlay').hidden=false;$('start').querySelector('span').textContent='重新打开';$('start').onclick=()=>location.reload();});
 function setActor(h){const n=h.type%10;h.el.firstChild.classList.toggle('monster',h.type>=10);h.el.firstChild.style.setProperty('--col',n%5);h.el.firstChild.style.setProperty('--row',Math.floor(n/5));}
 const scenes=[
  {name:'光之小镇',image:'town',spots:[[17,35,0],[47,29,1],[80,34,1],[29,56,2],[65,52,0],[87,68,2],[13,81,1],[46,82,2],[72,85,1]]},
@@ -91,9 +102,23 @@ const scenes=[
  {name:'海边港湾',image:'harbor',spots:[[16,34,5],[49,31,4],[82,36,5],[29,57,4],[65,56,3],[88,73,4],[13,83,3],[47,84,5],[73,86,4]]}
 ];
 let sceneIndex=0;
-function chooseScene(index){clearWrongFeedback();sceneIndex=index;const scene=scenes[index];$('arena').style.backgroundImage=`url('assets/${scene.image}.png')`;document.querySelector('.city-label').textContent=scene.name;document.querySelectorAll('[data-scene]').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));holes.forEach((h,i)=>{clearHole(h);const [x,y,prop]=scene.spots[i];h.el.style.left=x+'%';h.el.style.top=Math.max(40,y)+'%';h.el.querySelector('.prop').style.setProperty('--pc',prop%3);h.el.querySelector('.prop').style.setProperty('--pr',Math.floor(prop/3));});spawnIn=200;}
+async function chooseScene(index){
+ if(index===sceneIndex)return;
+ const playing=state==='playing';
+ if(playing) pause();
+ try {
+  await (window.ClayLoad || Promise).all([picture(scenes[index].image)],'正在下载新场景');
+  applyScene(index);
+  if(window.ClayLoad)window.ClayLoad.ready();
+  if(playing && !document.hidden)resume();
+ } catch(error) {
+  if(window.ClayLoad)window.ClayLoad.fail();
+  else location.reload();
+ }
+}
+function applyScene(index){clearWrongFeedback();sceneIndex=index;const scene=scenes[index];$('arena').style.backgroundImage=`url('assets/${scene.image}.png')`;document.querySelector('.city-label').textContent=scene.name;document.querySelectorAll('[data-scene]').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));holes.forEach((h,i)=>{clearHole(h);const [x,y,prop]=scene.spots[i];h.el.style.left=x+'%';h.el.style.top=Math.max(40,y)+'%';h.el.querySelector('.prop').style.setProperty('--pc',prop%3);h.el.querySelector('.prop').style.setProperty('--pr',Math.floor(prop/3));});spawnIn=200;}
 document.querySelectorAll('[data-scene]').forEach(b=>b.onclick=()=>chooseScene(Number(b.dataset.scene)));
-chooseScene(0);
+applyScene(0);
 function chooseDifficulty(index){
  selectedProfile=index;const p=profiles[index];
  document.querySelectorAll('[data-level]').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));

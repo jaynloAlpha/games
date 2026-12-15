@@ -217,10 +217,11 @@
   start.disabled = true;
   start.firstChild.nodeValue = '开始躲藏 ';
   loadFailed = false;
-  Promise.all(route.map(loadRoom)).then(function () {
+  (window.ClayLoad || Promise).all(route.map(loadRoom),"正在下载藏身场景").then(function () {
    if (roundRooms !== route) return;
    showRoom(0);
    start.disabled = false;
+   if(window.ClayLoad) window.ClayLoad.ready();
   }).catch(function () {
    if (roundRooms === route) showLoadError();
   });
@@ -687,7 +688,7 @@
     var art = new Image();
     art.onload = function () {
      backgrounds[room.id] = art;
-     resolve();
+     resolve(art);
     };
     art.onerror = reject;
     art.src = 'art/' + room.id + '.jpg';
@@ -697,6 +698,7 @@
  }
 
  function showLoadError() {
+  if(window.ClayLoad) window.ClayLoad.fail();
   loadFailed = true;
   start.firstChild.nodeValue = '图片加载失败，点这里重试 ';
   start.disabled = false;
@@ -733,12 +735,12 @@
   return new Promise(function (resolve, reject) {
    var art = new Image();
    images[id] = art;
-   art.onload = resolve;
+   art.onload = function () { resolve(art); };
    art.onerror = reject;
    art.src = 'art/' + id + '.png';
   });
  });
- Promise.all(loading).then(function () {
+ (window.ClayLoad || Promise).all(loading,"正在下载小动物").then(function () {
   ready = true;
   prepareRound();
  }).catch(showLoadError);

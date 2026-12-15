@@ -1260,8 +1260,10 @@
         world.render();
       }
       requestAnimationFrame(frame);
+      if(window.ClayLoad) window.ClayLoad.ready();
     })
     .catch(function (err) {
+      if(window.ClayLoad) window.ClayLoad.fail();
       console.error("Failed to load 3D snow-tracks assets:", err);
       elBtnStartText.textContent = "加载失败，请刷新重试";
     });

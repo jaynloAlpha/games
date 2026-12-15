@@ -1,10 +1,13 @@
 use axum::{
-    body::Body,
+    body::{Body, Bytes},
     extract::Path,
     http::{header, HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
+use flate2::{write::GzEncoder, Compression};
+use std::io::Write;
 use std::path::{Path as FsPath, PathBuf};
+use std::time::UNIX_EPOCH;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
 use crate::error::{AppError, AppResult};
@@ -51,52 +54,150 @@ pub async fn robots() -> Response {
         .into_response()
 }
 
+// Only select formats explicitly accepted by the client, including q=0 opt-outs.
+fn accepts(value: Option<&axum::http::HeaderValue>, format: &str) -> bool {
+    value
+        .and_then(|h| h.to_str().ok())
+        .unwrap_or("")
+        .split(',')
+        .any(|item| {
+            let mut params = item.split(';');
+            params
+                .next()
+                .unwrap_or("")
+                .trim()
+                .eq_ignore_ascii_case(format)
+                && params
+                    .filter_map(|p| p.trim().split_once('='))
+                    .all(|(k, v)| {
+                        !k.trim().eq_ignore_ascii_case("q")
+                            || v.trim().parse::<f32>().unwrap_or(0.0) > 0.0
+                    })
+        })
+}
+
+// A small bounded in-memory cache keeps the game directory read-only. Serialize
+// cold compression work so simultaneous players don't encode the same GLB twice.
+async fn gzip(path: &FsPath, tag: &str) -> AppResult<Bytes> {
+    use std::collections::VecDeque;
+    use tokio::sync::Mutex;
+    const LIMIT: usize = 24 * 1024 * 1024;
+    static CACHE: Mutex<VecDeque<(PathBuf, String, Bytes)>> = Mutex::const_new(VecDeque::new());
+    let mut cache = CACHE.lock().await;
+    if let Some((_, _, data)) = cache.iter().find(|(p, t, _)| p == path && t == tag) {
+        return Ok(data.clone());
+    }
+    let contents = tokio::fs::read(path).await?;
+    let compressed = tokio::task::spawn_blocking(move || {
+        let mut encoder = GzEncoder::new(Vec::new(), Compression::fast());
+        encoder.write_all(&contents)?;
+        encoder.finish()
+    })
+    .await
+    .map_err(|err| AppError::Internal(err.to_string()))??;
+    let data = Bytes::from(compressed);
+    let mut used: usize = cache.iter().map(|entry| entry.2.len()).sum();
+    while used + data.len() > LIMIT {
+        let Some(entry) = cache.pop_front() else {
+            break;
+        };
+        used -= entry.2.len();
+    }
+    cache.push_back((path.to_owned(), tag.to_owned(), data.clone()));
+    Ok(data)
+}
+
 /// 带 Range 支持的静态文件响应（游戏资源用）。
 pub async fn serve_game_file(
     path: PathBuf,
     headers: &HeaderMap,
     cache_control: &str,
 ) -> AppResult<Response> {
-    let metadata = tokio::fs::metadata(&path).await?;
+    let mut path = path;
+    let mut metadata = tokio::fs::metadata(&path).await?;
     if !metadata.is_file() {
         return Err(AppError::NotFound("文件不存在".into()));
     }
+    let png = path.extension().is_some_and(|e| e == "png");
+    if png && accepts(headers.get(header::ACCEPT), "image/webp") {
+        let compact = path.with_extension("png.webp");
+        if let Ok(info) = tokio::fs::symlink_metadata(&compact).await {
+            if info.is_file()
+                && info.len() > 0
+                && info.len() < metadata.len()
+                && info.modified()? >= metadata.modified()?
+            {
+                path = compact;
+                metadata = info;
+            }
+        }
+    }
     let total = metadata.len();
+    let modified = metadata
+        .modified()?
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
     let mime = mime_for(&path);
-    let range = headers
-        .get(header::RANGE)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| parse_range(value, total));
-
-    if let Some((start, end)) = range {
-        let length = end.saturating_sub(start) + 1;
-        let mut file = tokio::fs::File::open(&path).await?;
-        file.seek(std::io::SeekFrom::Start(start)).await?;
-        let stream = tokio_util::io::ReaderStream::new(file.take(length));
-        return Response::builder()
-            .status(StatusCode::PARTIAL_CONTENT)
-            .header(header::CONTENT_TYPE, mime)
-            .header(header::CONTENT_LENGTH, length)
-            .header(
-                header::CONTENT_RANGE,
-                format!("bytes {start}-{end}/{total}"),
-            )
-            .header(header::ACCEPT_RANGES, "bytes")
-            .header(header::CACHE_CONTROL, cache_control)
-            .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
-            .body(Body::from_stream(stream))
+    let compressible = (1024..=8 * 1024 * 1024).contains(&total)
+        && matches!(
+            path.extension().and_then(|ext| ext.to_str()),
+            Some("html" | "js" | "mjs" | "css" | "svg" | "json" | "glb")
+        );
+    let tag = format!("W/\"{modified:x}-{total:x}\"");
+    let mut response = Response::builder()
+        .header(header::CACHE_CONTROL, cache_control)
+        .header(header::ETAG, &tag)
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff");
+    if compressible {
+        response = response.header(header::VARY, "Accept-Encoding");
+    }
+    if png {
+        response = response.header(header::VARY, "Accept");
+    }
+    if headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|h| h.to_str().ok())
+        .is_some_and(|values| {
+            values
+                .split(',')
+                .map(str::trim)
+                .any(|v| v == "*" || v.trim_start_matches("W/") == &tag[2..])
+        })
+    {
+        return response
+            .status(StatusCode::NOT_MODIFIED)
+            .body(Body::empty())
             .map_err(|err| AppError::Internal(err.to_string()));
     }
-
-    let file = tokio::fs::File::open(&path).await?;
-    let stream = tokio_util::io::ReaderStream::new(file);
-    Response::builder()
-        .status(StatusCode::OK)
-        .header(header::CONTENT_TYPE, mime)
-        .header(header::CONTENT_LENGTH, total)
-        .header(header::ACCEPT_RANGES, "bytes")
-        .header(header::CACHE_CONTROL, cache_control)
-        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+    response = response.header(header::CONTENT_TYPE, mime);
+    let range = headers
+        .get(header::RANGE)
+        .and_then(|h| h.to_str().ok())
+        .and_then(|r| parse_range(r, total));
+    if compressible && range.is_none() && accepts(headers.get(header::ACCEPT_ENCODING), "gzip") {
+        let data = gzip(&path, &tag).await?;
+        return response
+            .header(header::CONTENT_ENCODING, "gzip")
+            .header(header::CONTENT_LENGTH, data.len())
+            .body(Body::from(data))
+            .map_err(|err| AppError::Internal(err.to_string()));
+    }
+    response = response.header(header::ACCEPT_RANGES, "bytes");
+    let mut file = tokio::fs::File::open(&path).await?;
+    let length = if let Some((start, end)) = range {
+        file.seek(std::io::SeekFrom::Start(start)).await?;
+        response = response.status(StatusCode::PARTIAL_CONTENT).header(
+            header::CONTENT_RANGE,
+            format!("bytes {start}-{end}/{total}"),
+        );
+        end - start + 1
+    } else {
+        total
+    };
+    let stream = tokio_util::io::ReaderStream::new(file.take(length));
+    response
+        .header(header::CONTENT_LENGTH, length)
         .body(Body::from_stream(stream))
         .map_err(|err| AppError::Internal(err.to_string()))
 }
@@ -159,6 +260,7 @@ fn mime_for(path: &FsPath) -> &'static str {
         "woff2" => "font/woff2",
         "ttf" => "font/ttf",
         "otf" => "font/otf",
+        "glb" => "model/gltf-binary",
         "wasm" => "application/wasm",
         "txt" => "text/plain; charset=utf-8",
         _ => "application/octet-stream",
@@ -183,6 +285,75 @@ mod tests {
 #[cfg(test)]
 mod handler_tests {
     use super::*;
+    use http_body_util::BodyExt;
+    use std::io::Read;
+
+    #[tokio::test]
+    async fn compressed_models_revalidate_and_ranges_stay_uncompressed() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("toy.glb");
+        let original = b"repeated data".repeat(800);
+        std::fs::write(&path, &original).unwrap();
+        let mut headers = HeaderMap::new();
+        headers.insert(header::ACCEPT_ENCODING, "br, gzip".parse().unwrap());
+        let get = |headers: HeaderMap| {
+            let path = path.clone();
+            async move { serve_game_file(path, &headers, "no-cache").await.unwrap() }
+        };
+        let response = get(headers.clone()).await;
+        assert_eq!(response.headers()[header::CONTENT_ENCODING], "gzip");
+        assert_eq!(response.headers()[header::VARY], "Accept-Encoding");
+        let tag = response.headers()[header::ETAG].clone();
+        let compressed = response.into_body().collect().await.unwrap().to_bytes();
+        assert!(compressed.len() < original.len());
+        let mut raw = vec![];
+        flate2::read::GzDecoder::new(compressed.as_ref())
+            .read_to_end(&mut raw)
+            .unwrap();
+        assert_eq!(raw, original);
+        headers.insert(header::IF_NONE_MATCH, tag);
+        assert_eq!(
+            get(headers.clone()).await.status(),
+            StatusCode::NOT_MODIFIED
+        );
+        std::fs::write(&path, b"new data".repeat(200)).unwrap();
+        assert_eq!(get(headers.clone()).await.status(), StatusCode::OK);
+        headers.insert(header::RANGE, "bytes=1-3".parse().unwrap());
+        let partial = get(headers.clone()).await;
+        assert_eq!(partial.status(), StatusCode::PARTIAL_CONTENT);
+        assert!(!partial.headers().contains_key(header::CONTENT_ENCODING));
+        assert_eq!(
+            &partial.into_body().collect().await.unwrap().to_bytes()[..],
+            b"ew "
+        );
+        headers.remove(header::RANGE);
+        headers.insert(header::ACCEPT_ENCODING, "gzip;q=0".parse().unwrap());
+        assert!(!get(headers)
+            .await
+            .headers()
+            .contains_key(header::CONTENT_ENCODING));
+    }
+
+    #[tokio::test]
+    async fn image_variants_respect_accept() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("picture.png");
+        std::fs::write(&path, b"original").unwrap();
+        std::fs::write(path.with_extension("png.webp"), b"webp").unwrap();
+        for (accept, expected) in [
+            ("image/webp,image/*", "image/webp"),
+            ("image/webp;q=0,*/*", "image/png"),
+            ("*/*", "image/png"),
+        ] {
+            let mut headers = HeaderMap::new();
+            headers.insert(header::ACCEPT, accept.parse().unwrap());
+            let response = serve_game_file(path.clone(), &headers, "no-cache")
+                .await
+                .unwrap();
+            assert_eq!(response.headers()[header::CONTENT_TYPE], expected);
+            assert_eq!(response.headers()[header::VARY], "Accept");
+        }
+    }
 
     #[tokio::test]
     async fn serves_embedded_css() {

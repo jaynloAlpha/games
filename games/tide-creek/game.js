@@ -1186,17 +1186,19 @@
     return loadImage(k, ASSET_PATHS[k]);
   });
 
-  Promise.all(assetEntries)
+  (window.ClayLoad || Promise).all(assetEntries)
     .then(function () {
       waterPattern = waterRenderCtx.createPattern(images.waterTex, "repeat");
       resizeStage();
       startLevel(currentLevelIdx);
+      if(window.ClayLoad) window.ClayLoad.ready();
       requestAnimationFrame(function (t) {
         lastTime = t;
         requestAnimationFrame(frameLoop);
       });
     })
     .catch(function (err) {
+      if(window.ClayLoad) window.ClayLoad.fail();
       console.error(err);
       hintBannerEl.textContent = "美术资源加载失败，请刷新页面重试。";
     });

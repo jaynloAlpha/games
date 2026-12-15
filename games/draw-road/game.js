@@ -621,19 +621,19 @@
  }
  function loadArt(name){
   return new Promise(function(resolve,reject){
-   var img=new Image();img.onload=function(){art[name]=img;resolve();};img.onerror=reject;
+   var img=new Image();img.onload=function(){art[name]=img;resolve(img);};img.onerror=reject;
    img.src='assets/'+name+'.png';
   });
  }
  enter(index,stored&&stored.edition===2&&Array.isArray(stored.sketches)?stored.sketches:[]);
  resize();
- Promise.all(artNames.map(loadArt)).then(function(){
+ (window.ClayLoad || Promise).all(artNames.map(loadArt)).then(function(){
   art['blue-ball']=tint(art.ball,'#2879b7');art['gold-ball']=tint(art.ball,'#dbac2a');
   art['iron-ball']=tint(art.ball,'#8999a6');
   art['red-basket']=tint(art.basket,'#c84236');art['blue-basket']=tint(art.basket,'#2879b7');
   art['gold-basket']=tint(art.basket,'#dbac2a');art['iron-basket']=tint(art.basket,'#8999a6');
-  ready=true;sync();draw();
- }).catch(function(){status('图片加载失败，请刷新页面重试。');});
+  ready=true;sync();draw();if(window.ClayLoad) window.ClayLoad.ready();
+ }).catch(function(){if(window.ClayLoad) window.ClayLoad.fail();status('图片加载失败，请刷新页面重试。');});
  window.DrawRoad={getState:function(){
   return {ready:ready,phase:phase,paused:paused,level:level().id,
    draft:drafts.map(function(d){return {closed:d.closed,pinned:!!d.pin,points:d.points.length};}),

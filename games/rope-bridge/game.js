@@ -525,15 +525,15 @@
  if(window.ResizeObserver)new ResizeObserver(resize).observe(canvas);
  document.addEventListener('visibilitychange',function(){last=0;gesture=null;});
  enter(index);resize();
- Promise.all(names.map(function(name){
+ (window.ClayLoad || Promise).all(names.map(function(name){
   return new Promise(function(resolve,reject){
    var img=new Image();
-   img.onload=function(){art[name]=img;resolve();};img.onerror=reject;
+   img.onload=function(){art[name]=img;resolve(img);};img.onerror=reject;
    img.src='assets/'+name+(['brook','mill','lantern'].indexOf(name)!==-1?'.jpg':'.png');
   });
  })).then(function(){
-  ready=true;sync();draw();if(!frame)frame=requestAnimationFrame(tick);
- }).catch(function(){status('图片加载失败，请刷新再试。');});
+  ready=true;sync();draw();if(window.ClayLoad) window.ClayLoad.ready();if(!frame)frame=requestAnimationFrame(tick);
+ }).catch(function(){if(window.ClayLoad) window.ClayLoad.fail();status('图片加载失败，请刷新再试。');});
  window.RopeBridge={getState:function(){
   return {ready:ready,level:level().id,state:world.state,elapsed:world.elapsed,paused:paused,slow:slow,
    ropes:world.ropes.map(function(r){return {id:r.spec.id,cut:r.cut,path:P.ropePath(r)};}),

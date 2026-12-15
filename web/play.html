@@ -22,7 +22,7 @@
     </a>
     <div class="play-title">
       <h1>{{GAME_TITLE}}</h1>
-      <p id="playSub">{{SITE_TITLE}}</p>
+      <p id="playSub">{{GAME_CATEGORY}} {{GAME_AGE}}</p>
     </div>
     <div class="play-actions">
       <button class="btn btn-ghost" id="restartBtn" type="button">
@@ -41,9 +41,10 @@
       <div class="stage accent-{{GAME_ACCENT}}" id="stage">
         <div class="stage-loading" id="loading">
           <div class="loader" aria-hidden="true"><span></span><span></span><span></span></div>
-          <p>正在打开「{{GAME_TITLE}}」…</p>
+          <p id="opening" role="status">正在下载「{{GAME_TITLE}}」…</p>
+          <button id="retryBtn" type="button" class="btn btn-primary" hidden>重新加载</button>
         </div>
-        <iframe id="frame" title="{{GAME_TITLE}}" allow="autoplay; fullscreen; gamepad; accelerometer; gyroscope" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"></iframe>
+        <iframe id="frame" data-entry="{{GAME_ENTRY}}" title="{{GAME_TITLE}}" allow="autoplay; fullscreen; gamepad; accelerometer; gyroscope" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"></iframe>
       </div>
     </div>
   </main>

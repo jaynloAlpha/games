@@ -3,7 +3,7 @@
 
  function load(manager) {
   return new Promise(function (resolve,reject) {
-   new root.FruitDriftGLTFLoader(manager).load('art/canoe-captain.glb?v=3',resolve,undefined,reject);
+   new root.FruitDriftGLTFLoader(manager).load('art/canoe-captain.glb?v=3',resolve,root.ClayLoad && root.ClayLoad.stream(),reject);
   }).then(function (model) {
    var T = root.THREE;
    var group = new T.Group();

@@ -2,7 +2,7 @@
 FROM rust:1-slim-bookworm AS builder
 WORKDIR /src
 
-COPY Cargo.toml Cargo.lock ./
+COPY Cargo.toml Cargo.lock build.rs ./
 COPY src ./src
 COPY web ./web
 COPY games ./games

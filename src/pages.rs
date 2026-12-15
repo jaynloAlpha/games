@@ -39,6 +39,12 @@ pub async fn play(State(state): State<AppState>, Path(slug): Path<String>) -> Re
     pairs.push(("{{GAME_ICON}}".into(), util::escape_html(&game.icon)));
     pairs.push(("{{GAME_ACCENT}}".into(), util::escape_html(&game.accent)));
     pairs.push(("{{GAME_SLUG}}".into(), util::escape_html(&game.slug)));
+    pairs.push(("{{GAME_ENTRY}}".into(), util::escape_html(&game.entry)));
+    pairs.push((
+        "{{GAME_CATEGORY}}".into(),
+        util::escape_html(&game.category),
+    ));
+    pairs.push(("{{GAME_AGE}}".into(), util::escape_html(&game.age)));
     pairs.push((
         "{{PAGE_TITLE}}".into(),
         format!(

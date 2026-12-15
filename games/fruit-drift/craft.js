@@ -39,7 +39,7 @@
   var gorge = ground(0x8a7c94,'gorge-shale-paint');
 
   return new Promise(function (resolve,reject) {
-   new root.FruitDriftGLTFLoader(manager).load('art/riverbank.glb?v=15',resolve,undefined,reject);
+   new root.FruitDriftGLTFLoader(manager).load('art/riverbank.glb?v=15',resolve,root.ClayLoad && root.ClayLoad.stream(),reject);
   }).then(function (library) {
    var assets = {};
    var distant = {};

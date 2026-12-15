@@ -30,7 +30,7 @@
 
  function load(manager) {
   return new Promise(function (resolve,reject) {
-   new root.FruitDriftGLTFLoader(manager).load('art/landmarks.glb?v=4',resolve,undefined,reject);
+   new root.FruitDriftGLTFLoader(manager).load('art/landmarks.glb?v=4',resolve,root.ClayLoad && root.ClayLoad.stream(),reject);
   });
  }
 

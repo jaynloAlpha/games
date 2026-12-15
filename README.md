@@ -94,6 +94,16 @@ cp -r games/_template games/my-game
 
 游戏运行在 `<iframe sandbox="allow-scripts allow-same-origin ...">` 里，可以直接用 Canvas、WebAudio、localStorage、Pointer Events；资源请用**相对路径**引用，便于平台托管在子路径下。
 
+## 游戏加载和带宽
+
+游戏入口在 `<body>` 开头引入 `/assets/js/game-load.js?v=1`。把首场景需要的 Promise 数组交给 `(window.ClayLoad || Promise).all(jobs, "正在下载场景")`，完成初始化后调用 `window.ClayLoad?.ready()`，无法恢复的加载错误调用 `window.ClayLoad?.fail()`。切换关卡也可以复用这套流程。每个 GLB 请求可以把 `window.ClayLoad?.stream()` 传给 Three.js 的进度回调。
+
+进度条按当前阶段的任务数计算。已读取的大小来自浏览器资源记录和模型加载回调，可能包括缓存命中和解压后的内容。连续 12 秒没有进展会出现重试按钮，原请求继续等待。修改公共加载脚本后，记得更新游戏入口里的版本号并重新编译服务端。
+
+服务端为脚本、样式和 GLB 等文件协商 gzip，内存中的压缩缓存上限为 24 MiB。图片可在原 PNG 旁放置更小的 `.png.webp` 副本。支持 WebP 的浏览器会使用副本，原图更新后优先使用较新的文件。更新打怪兽或滚球实验室的图集后，可在装有 sharp 的 Node 环境运行 `node scripts/pack-game-images.cjs` 重新打包。
+
+服务启动后，在装有 Playwright 的环境运行 `node scripts/check-game-loading.cjs` 和 `node scripts/check-game-loading.cjs --webkit`，检查启动进度、慢网、失败与重试。可用 `CLAY_URL` 指定服务器地址，默认是 `http://127.0.0.1:8787`。
+
 ## 站点配置
 
 `site.json` 控制站点标题、副标题、简介和分类：

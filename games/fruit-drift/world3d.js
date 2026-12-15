@@ -437,7 +437,8 @@
   var viewWidth = 1;
   var viewHeight = 1;
   var tiles = [];
-  var ready = Promise.all([imagesReady,heroReady,library,sceneryReady]).then(function (loaded) {
+  var ready = (root.ClayLoad || Promise).all([imagesReady,heroReady,library,sceneryReady],'正在下载河谷和小船').then(function (loaded) {
+   if(root.ClayLoad) root.ClayLoad.begin('正在搭建河谷');
    kit = loaded[2];
    landmarks=root.FruitDriftLandmarks.create(scene,loaded[3],river);
    ride=root.FruitDriftRide.create(scene,kit,loaded[3]);

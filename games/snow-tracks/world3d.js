@@ -250,13 +250,13 @@
     var loader = new Loader();
     function loadOne(url) {
       return new Promise(function (resolve, reject) {
-        loader.load(url, resolve, undefined, reject);
+        loader.load(url, resolve, root.ClayLoad && root.ClayLoad.stream(), reject);
       });
     }
-    return Promise.all([
+    return (root.ClayLoad || Promise).all([
       loadOne("art/snow-world.glb?v=2"),
       loadOne("art/characters.glb?v=1"),
-    ]).then(function (res) {
+    ],"正在下载雪地和动物模型").then(function (res) {
       var worldScene = res[0].scene;
       var charScene = res[1].scene;
       var lib = { world: {}, chars: {} };

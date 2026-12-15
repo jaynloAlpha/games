@@ -627,6 +627,7 @@
  }
 
  function render() {
+  if (!world3d && !canvasReady) return;
   if (world3d) {
    world3d.render(run, {
     playing: phase === 'playing', intro: phase === 'intro',
@@ -807,6 +808,7 @@
     pictures[id]=tile;
    });
    delete pictures['orchard-'+kind];
+   return atlas;
   });
  }
 
@@ -817,24 +819,44 @@
   $('record').textContent = '最多摘了 ' + best + ' 个';
   $('record').hidden = false;
  }
- var assets = ['captain-row', 'foam', 'apple', 'pear', 'orange', 'rock', 'log', 'crate', 'branch', 'reeds', 'orchard-dock','rapid-ramp',
-  'woodland','visitor-otter','visitor-duck','visitor-minnow','garden-plants','garden-market','lesson-raccoon','apple-red','apple-green','pear-green','pear-yellow','orange-cut','gold-fern','market-pier']
+ var assets = ['apple','orange','garden-plants','garden-market','apple-red','apple-green','pear-green','pear-yellow','orange-cut']
   .map(function (id) { return load(id, 'png'); });
- assets.push(load('garden','jpg'),load('river', 'jpg'), load('gorge', 'jpg'),load('material-alder-paint','jpg'));
+ assets.push(load('garden','jpg'),load('material-alder-paint','jpg'));
  assets=assets.concat(Object.keys(Catalog.atlases).map(loadAtlas));
- Promise.all(assets).then(function () {
-  if (window.FruitDrift3D) {
-   world3d = window.FruitDrift3D.create($('river-3d'), function () {
-    world3d = null;
-    $('river-3d').hidden = true;
-    game.dataset.renderer = '2d';
-    render();
-   }, function () { Sound.play('paddle'); },pictures);
+ var fallbackAssets;
+ var canvasReady=false;
+ function loadCanvas() {
+  if (!fallbackAssets) {
+   var jobs=['captain-row','foam','pear','rock','log','crate','branch','reeds','orchard-dock','rapid-ramp',
+    'woodland','visitor-otter','visitor-duck','visitor-minnow','lesson-raccoon','gold-fern','market-pier']
+    .map(function (id) {return load(id,'png');});
+   jobs.push(load('river','jpg'),load('gorge','jpg'));
+   fallbackAssets=(window.ClayLoad || Promise).all(jobs,'正在下载二维场景').then(function () {canvasReady=true;});
   }
-  return world3d ? world3d.ready.catch(function (error) {
-   console.warn('果果漂流记切换到二维模式',error);
-   world3d = null;
-  }) : null;
+  return fallbackAssets;
+ }
+ function switchToCanvas() {
+  world3d=null;
+  if (phase==='loading') return;
+  pause();
+  $('river-3d').hidden=true;
+  game.dataset.renderer='2d';
+  loadCanvas().then(function () {
+   render();
+   if (window.ClayLoad) window.ClayLoad.ready();
+  }).catch(function () {if (window.ClayLoad) window.ClayLoad.fail();});
+ }
+ (window.ClayLoad || Promise).all(assets,'正在下载水果和图鉴').then(function () {
+  if (window.FruitDrift3D) {
+   world3d=window.FruitDrift3D.create($('river-3d'),switchToCanvas,function () { Sound.play('paddle'); },pictures);
+  }
+  return world3d && world3d.ready;
+ }).catch(function (error) {
+  if (!world3d) throw error;
+  console.warn('果果漂流记切换到二维模式',error);
+  world3d=null;
+ }).then(function () {
+  if (!world3d) return loadCanvas();
  }).then(function () {
   game.dataset.renderer = world3d ? '3d' : '2d';
   if (world3d) {
@@ -843,10 +865,12 @@
   }
   state('intro');
   render();
+  if (window.ClayLoad) window.ClayLoad.ready();
   $('start').disabled = false;
   $('start').addEventListener('click', start);
   window.requestAnimationFrame(frame);
  }).catch(function () {
+  if (window.ClayLoad) window.ClayLoad.fail();
   $('start').textContent = '加载出错，点这里重试';
   $('start').disabled = false;
   $('start').addEventListener('click', function () { window.location.reload(); });

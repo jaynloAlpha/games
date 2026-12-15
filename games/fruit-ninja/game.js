@@ -2714,14 +2714,16 @@
       }
     }
 
-    Promise.all(jobs)
+    (window.ClayLoad || Promise).all(jobs,"正在下载水果贴图")
       .then(function () {
         warmupGpuShaders();
         enterHomeState();
+        if(window.ClayLoad) window.ClayLoad.ready();
         lastTime = performance.now();
         requestAnimationFrame(animate);
       })
       .catch(function (err) {
+        if(window.ClayLoad) window.ClayLoad.fail();
         console.error(err);
       });
   }
