@@ -77,7 +77,7 @@
   }
   if (run.fork) force+=clamp((.56*run.fork-x)*1.3,-.34,.34);
   if (run.course && !run.course.departed) {
-   force+=smooth(303,315,d)*clamp((.68-x)*1.07,-.22,.28)*(1-Math.abs(aim));
+   force+=smooth(303,315,s)*clamp((.68-x)*1.07,-.22,.28)*(1-Math.abs(aim));
   }
   var wheel=run.stun ? aim*.17+run.hitSide*.27 : aim*1.12+force;
   run.velocity+=(wheel-run.velocity)*Math.min(1,dt*(8.4-4.3*snow));

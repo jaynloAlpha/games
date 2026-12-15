@@ -4,7 +4,7 @@
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
  <title>果果漂流记</title>
- <link rel="stylesheet" href="game.css?v=4">
+ <link rel="stylesheet" href="game.css?v=5">
 </head>
 <body>
  <main id="game" class="game" aria-label="果园漂流">
@@ -49,12 +49,20 @@
     </div>
    </div>
   </section>
+  <button id="garden-open" type="button" hidden><i class="plant art-1"></i>小果园</button>
+  <section id="garden" aria-label="我的小果园" hidden>
+   <div class="garden-count"><i class="market art-4"></i><b id="drinks">0</b><i class="plant art-8"></i><b id="picked">0</b></div>
+   <button id="garden-close" class="action" type="button">‹ 返回</button>
+   <div id="plots"></div>
+   <output id="garden-tip"></output>
+  </section>
   <span id="status" class="sr-only" aria-live="polite"></span>
  </main>
  <script src="fruit-catalog.js" defer></script>
- <script src="voyage.js?v=2" defer></script>
- <script src="river.js?v=8" defer></script>
- <script src="sound.js?v=6" defer></script>
+ <script src="voyage.js?v=3" defer></script>
+ <script src="fair.js?v=1" defer></script>
+ <script src="river.js?v=9" defer></script>
+ <script src="sound.js?v=7" defer></script>
  <script src="../fruit-ninja/vendor/three-0.149.0.min.js" defer></script>
  <script src="vendor/gltf-loader-r149.js" defer></script>
  <script src="journey.js?v=1" defer></script>
@@ -64,11 +72,13 @@
  <script src="wave-field.js?v=1" defer></script>
  <script src="water.js?v=26" defer></script>
  <script src="water-effects.js?v=6" defer></script>
- <script src="habitat.js?v=2" defer></script>
- <script src="orchard3d.js?v=12" defer></script>
- <script src="landmarks.js?v=3" defer></script>
- <script src="ride3d.js?v=2" defer></script>
- <script src="world3d.js?v=33" defer></script>
- <script src="game.js?v=21" defer></script>
+ <script src="habitat.js?v=3" defer></script>
+ <script src="orchard3d.js?v=13" defer></script>
+ <script src="landmarks.js?v=4" defer></script>
+ <script src="ride3d.js?v=3" defer></script>
+ <script src="visitors.js?v=1" defer></script>
+ <script src="garden.js?v=1" defer></script>
+ <script src="world3d.js?v=34" defer></script>
+ <script src="game.js?v=22" defer></script>
 </body>
 </html>

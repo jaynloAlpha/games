@@ -37,6 +37,10 @@
  var heartFills = [];
  var displayed = {};
  var fruitNames = Catalog.names;
+ var Fair=window.FruitDriftFair;
+ var farm=Fair.restore(read('farm-v1',{}));
+ var garden=window.FruitDriftGarden.create(pictures,farm,function () { save('farm-v1',farm); });
+ var returnTo;
  var guide=read('fruit-guide',{}) || {};
  if (!Array.isArray(guide.recent)) guide.recent=[];
  guide.answered=Number.isFinite(guide.answered)?Math.max(0,Math.floor(guide.answered)):0;
@@ -118,35 +122,8 @@
   updateOrder();
  }
 
- function fruitIcon(type) {
-  var icon = document.createElement('img');
-  icon.src = 'art/'+type+'.png';
-  icon.alt = '';
-  return icon;
- }
-
  function updateOrder() {
-  var order = $('order');
-  var course = run.course;
-  order.hidden = !course || course.departed || run.distance>=River.orchard.finish-8 || Boolean(River.lessonAt(run));
-  if (order.hidden) return;
-  var fruit = course.lane<0 ? 'pear' : 'orange';
-  var apple = Math.min(1,course.basket.apple);
-  var pair = Math.min(2,course.basket[fruit]);
-  var signature = [course.lane,apple,pair].join('/');
-  if (signature===displayed.order) return;
-  displayed.order=signature;
-  order.textContent = '';
-  var goal = [['apple',apple]];
-  if (course.lane) goal.push([fruit,pair>0],[fruit,pair>1]);
-  goal.forEach(function (slot) {
-   var cell = document.createElement('span');
-   cell.className = 'order-slot'+(slot[1]?' filled':'');
-   cell.appendChild(fruitIcon(slot[0]));
-   order.appendChild(cell);
-  });
-  order.setAttribute('aria-label','送一颗苹果'+(course.lane?'和两颗'+fruitNames[fruit]:'')+
-   '，已摘 '+(apple+(course.lane?pair:0))+' 颗');
+  garden.ticket(run,Boolean(River.lessonAt(run)));
  }
 
  function status(message) {
@@ -162,12 +139,16 @@
   $('hud').hidden = name !== 'playing';
   $('controls').hidden = name !== 'playing';
   $('hint').hidden = name !== 'playing';
-  Sound.activity(name==='playing' && !document.hidden);
+  $('garden').hidden=name!=='garden';
+  $('garden-open').hidden=name!=='intro' && name!=='paused' && name!=='ended';
+  $('garden-open').classList.toggle('ready',farm.plots.some(function (p) {return p.water || p.stage===4;}));
+  Sound.activity((name==='playing' || name==='garden') && !document.hidden,name==='garden');
  }
 
  function start() {
   Sound.unlock();
-  run = River.createOrchard(Math.random,guide);
+  run = River.createOrchard(Math.random,Object.assign({},guide,{orderIndex:farm.next++}));
+  save('farm-v1',farm);
   resetInput();
   animations = [];
   oarPhase = 0;
@@ -279,8 +260,15 @@
     celebrate('连摘加速！');
    } else if (event.type==='route') {
     status(event.lane<0 ? '慢水道，摘两颗梨' : '快水道，摘两颗橙子');
+   } else if (event.type==='order') {
+    farm.next=run.course.index+1;
+    save('farm-v1',farm);
+   } else if (event.type==='overtake' && !reduced) {
+    celebrate('追上小水獭啦！');
    } else if (event.type==='dock') {
-    if (run.fruit) celebrate(event.bonus ? '满篮送到！' : '水果送到啦');
+    Fair.deliver(farm,run.course);
+    save('farm-v1',farm);
+    if (run.course.reward && !event.bonus) celebrate('水果送到啦');
    } else if (event.type==='rapids') {
     celebrate('顺流加速！');
    } else if (event.type==='jump') {
@@ -381,7 +369,7 @@
    }
   }
   drawCourse(loop);
-  var dockDepth = layout.finish-run.distance;
+  var dockDepth = loop+layout.finish-run.distance;
   if (dockDepth<-9 || dockDepth>58) return;
   var dock = projection(1.14,dockDepth);
   var art = pictures['orchard-dock'];
@@ -474,7 +462,7 @@
  }
 
  function fruitPosition(thing, p) {
-  if (thing.loose) return {x:p.x,y:p.y-31*p.scale};
+  if (thing.loose) return {x:p.x,y:p.y-(31+(thing.falling ? 43*(1-River.falling(run,thing)) : 0))*p.scale};
   if (thing.market) return {x:p.x+thing.bank*32*p.scale,y:p.y-57*p.scale};
   var swing = reduced || thing.spent ? 0 : Math.sin(wakeBeat * 2.2 + thing.at) * 7 * p.scale;
   return { x:p.x+swing, y:p.y-(thing.air?135:86)*p.scale+(thing.falling?River.falling(run,thing):River.harvestPose(run,thing))*62*p.scale };
@@ -652,6 +640,7 @@
   movingWater();
   orchardScene();
   rapidScene();
+  if (phase!=='intro' && !reduced) window.FruitDriftVisitors.canvas(run,ctx,pictures,projection,sprite);
   if (phase !== 'intro') drawThings(true);
   drawLesson();
   hull();
@@ -760,10 +749,22 @@
   $('sound').textContent = audible ? '声音开' : '声音关';
   $('sound').setAttribute('aria-pressed', audible);
  }
+ $('garden-open').addEventListener('click',function () {
+  Sound.unlock();
+  returnTo=phase;
+  state('garden');
+  garden.show();
+  $('garden-close').focus();
+ });
+ $('garden-close').addEventListener('click',function () {
+  state(returnTo);
+  $('garden-open').focus();
+ });
  window.addEventListener('keydown', function (event) {
   if (event.key === 'Escape') {
    if (phase === 'playing') pause();
    else if (phase === 'paused') resume();
+   else if (phase === 'garden') $('garden-close').click();
    return;
   }
   if (phase !== 'playing') return;
@@ -780,7 +781,10 @@
  });
  window.addEventListener('blur', resetInput);
  window.addEventListener('resize', size);
- document.addEventListener('visibilitychange', function () { if (document.hidden) pause(); });
+ document.addEventListener('visibilitychange', function () {
+  if (document.hidden) pause();
+  if (phase==='garden') Sound.activity(!document.hidden,true);
+ });
 
  function load(id, format) {
   return new Promise(function (resolve, reject) {
@@ -814,9 +818,9 @@
   $('record').hidden = false;
  }
  var assets = ['captain-row', 'foam', 'apple', 'pear', 'orange', 'rock', 'log', 'crate', 'branch', 'reeds', 'orchard-dock','rapid-ramp',
-  'lesson-raccoon','apple-red','apple-green','pear-green','pear-yellow','orange-cut','gold-fern','market-pier']
+  'woodland','visitor-otter','visitor-duck','visitor-minnow','garden-plants','garden-market','lesson-raccoon','apple-red','apple-green','pear-green','pear-yellow','orange-cut','gold-fern','market-pier']
   .map(function (id) { return load(id, 'png'); });
- assets.push(load('river', 'jpg'), load('gorge', 'jpg'),load('material-alder-paint','jpg'));
+ assets.push(load('garden','jpg'),load('river', 'jpg'), load('gorge', 'jpg'),load('material-alder-paint','jpg'));
  assets=assets.concat(Object.keys(Catalog.atlases).map(loadAtlas));
  Promise.all(assets).then(function () {
   if (window.FruitDrift3D) {

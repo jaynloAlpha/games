@@ -2,6 +2,14 @@
 
 [桶桶队长的漂流设定](bucket-captain-skiff.md)沿用[桶桶队长原图](../../games/bucket-captain/assets/hero.png)中的桶帽、刘海和星星衫。船壳和桨沿用[早期船型](canoe-beaver-design.jpg)。入水、躯干转动和出水回桨参考了 [Paddle Canada 的前划说明](https://manuals.paddlecanada.com/en/canoe/canoe-strokes-resource-document/)。角色尺寸、动作幅度和相位按游戏镜头调整。
 
+## 河面访客与小果园
+
+[build-landmarks.py](build-landmarks.py) 生成小鸭和水獭，和地标共用材质。颈部、肩部和尾根是独立旋转轴。鱼沿用 [riverbank.blend](riverbank.blend) 中的 Minnow。修改后先更新两个场景对应的 GLB，再运行 Blender 4.5 的后台脚本 [render-visitors.py](render-visitors.py)，从两个场景输出二维模式的三张透明素材。
+
+运行时由 [fair.js](../../games/fruit-drift/fair.js) 控制出场距离、水獭领先量和跟随轨迹。[visitors.js](../../games/fruit-drift/visitors.js) 根据游戏时间更新姿态，暂停时保持相位。小鸭起伏约 1.37 Hz，水獭前爪划动约 1.75 Hz，尾巴每两次划动摆一个周期。这些是按跟船视角调出的卡通节奏。可用 `node scripts/check-fruit-fair.cjs` 测试连续两圈的订单、比赛和生长逻辑。
+
+果园背景用 1536 × 1024 的水粉河谷插画。透明植物图集 `garden-plants.png` 为三列三行，每格 320 像素，依次为土堆、幼苗、小树、成树、草莓、葡萄架、花、水壶、篮子。订单图集 `garden-market.png` 为三列两行，每格 168 像素，依次为兔、熊、猴、浣熊、果汁和搅拌机。两张图集都从生成的独立透明插画按格打包，挂果和配方复用认水果的图片。
+
 ## 在 Blender 中修改
 
 打开 [canoe-captain.blend](canoe-captain.blend)。`Playable asset` 包含船壳、船舷、甲板、篮筐、桶桶队长和双桨。模型与动作以可编辑的对象、网格、曲线和关键帧保存，材质贴图已打包。切换到 `Model review` 中的相机可以预览游戏常见角度。

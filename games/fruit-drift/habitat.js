@@ -111,9 +111,11 @@
    scene.add(mesh);
    return mesh;
   }
-  var butterflies=sprites(true,high ? 8 : 4),leaves=sprites(false,high ? 37 : 19);
+  var butterflies=sprites(true,high ? 21 : 12),leaves=sprites(false,high ? 37 : 19);
   var temp=new T.Object3D();
-  return function (d,t,climate) {
+  return function (d,t,climate,visit) {
+   var flocking=visit && visit.kind==='butterflies' ? Math.sin(Math.PI*visit.p) : 0;
+   butterflies.count=flocking ? (high ? 21 : 12) : (high ? 8 : 4);
    var channel=bend(d);
    var flight=repeat(d*.39+22,42);
    var open=Math.max(0,1-climate.x-climate.w-climate.z);
@@ -132,6 +134,10 @@
     var z=repeat(d-7.3*i+1.41*Math.sin(a*.7)+2,31)-27;
     var side=i%2 ? 1 : -1;
     var x=side*(5.67+1.23*Math.cos(a))+bend(d-z)-channel;
+    if (flocking) {
+     z=-4-1.43*(i%6)+Math.sin(a);
+     x=side*(6.4-5.7*flocking+Math.cos(a)*1.3)+bend(d-z)-channel;
+    }
     temp.position.set(x,1.54+.51*Math.cos(a*1.6)+.22*Math.sin(a*3),z);
     temp.rotation.set(-.64+.22*Math.sin(a),.4*Math.cos(a),.98*Math.sin(a+.6));
     temp.scale.set(.46,.34,.39).multiplyScalar((1-climate.w)*(1-climate.z));
@@ -270,7 +276,7 @@
   var streams=cascades(scene,kit,river);
   return function (run,view,camera,climate,frame) {
    var d=run.distance, t=view.reduced ? 0 : (view.waterTime || view.time);
-   wildlife(d,t,climate);
+   wildlife(d,t,climate,view.reduced ? null : run.visit);
    glow(d,t,climate);
    streams(d,t);
    bed(camera,d,t,frame);

@@ -3,6 +3,7 @@
  var ctx, master, waterGain, water;
  var enabled = true;
  var active = false;
+ var ashore=false;
  var voiceNames = ['apple','pear','orange'];
  var voiceTracks = {};
  var guideVoice,guideCues;
@@ -68,7 +69,7 @@
   if (!master || !waterGain) return;
   waterGain.gain.cancelScheduledValues(ctx.currentTime);
   master.gain.setTargetAtTime(enabled && active ? 1 : 0, ctx.currentTime, .05);
-  waterGain.gain.setTargetAtTime(enabled && active ? .075 : 0, ctx.currentTime, .13);
+  waterGain.gain.setTargetAtTime(enabled && active && !ashore ? .075 : 0, ctx.currentTime, .13);
  }
 
  function say(name) {
@@ -176,6 +177,19 @@
   } else if (event === 'route') {
    chime(438, 465, .09, .18);
    chime(588, 617, .065, .19, .07);
+  } else if (event==='ducks') {
+   chime(712,399,.036,.14,0,'triangle');
+   chime(815,442,.026,.12,.18,'triangle');
+  } else if (event==='fish' || event==='water') {
+   splash(.42,.31);
+   chime(520,908,.042,.15,.17);
+  } else if (event==='pick' || event==='overtake' || event==='rainbow') {
+   [523,659,784,1046].forEach(function (hz,i) {chime(hz,hz*1.02,.073,.21,i*.068);});
+  } else if (event==='rain' || event==='otter') {
+   splash(.38,.54);
+  } else if (event==='blend') {
+   chime(148,283,.07,.47,0,'triangle');
+   chime(355,1024,.062,.2,.51);
   } else if (event === 'dock' || event === 'full-basket') {
    chime(440, 463, .12, .31);
    chime(554, 588, .10, .32, .10);
@@ -188,7 +202,7 @@
 
  window.FruitDriftSound = {
   unlock: unlock, play: play, say:say,
-  activity: function (value) { active = value; mix(); },
+  activity: function (value,garden) { active = value; ashore=!!garden; mix(); },
   enable: function (value) { enabled = value; mix(); }
  };
 }());

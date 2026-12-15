@@ -17,7 +17,7 @@
   });
   function pickup(t) {
    if(t.type==='ice') return {group:props.Floe.clone(false)};
-   var site=!t.lesson && plant[t.model];
+   var site=!t.loose && !t.lesson && plant[t.model];
    if(!site && !t.loose) return null;
    var group=new T.Group(), pick=kit.object(t.model);
    if(site) {

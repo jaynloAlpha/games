@@ -1,8 +1,8 @@
 (function (root, factory) {
  'use strict';
- if (typeof module === 'object' && module.exports) module.exports = factory(require('./fruit-catalog.js'),require('./voyage.js'));
- else root.FruitDriftRiver = factory(root.FruitDriftCatalog,root.FruitDriftVoyage);
-}(typeof window === 'undefined' ? this : window, function (Catalog,V) {
+ if (typeof module === 'object' && module.exports) module.exports = factory(require('./fruit-catalog.js'),require('./voyage.js'),require('./fair.js'));
+ else root.FruitDriftRiver = factory(root.FruitDriftCatalog,root.FruitDriftVoyage,root.FruitDriftFair);
+}(typeof window === 'undefined' ? this : window, function (Catalog,V,Fair) {
  'use strict';
 
  var maxHealth = 3;
@@ -46,11 +46,10 @@
   var run = create(random);
   run.things.length = 0;
   run.next = orchard.finish+32;
-  run.course = {lane:0,basket:{apple:0,pear:0,orange:0},gifts:[],delivered:false,bonus:false,departed:false};
+  run.course=Fair.course(progress && progress.orderIndex || 0,0,run.random);
   put(run,'apple',-.40,22,-1);
   put(run,'apple',.40,46,1);
-  loose(run,'apple',.46,36);
-  loose(run,'orange',.35,59);
+  ingredients(run,run.course);
   fork(run,0);
   gorge(run,0);
   maple(run,0);
@@ -84,6 +83,23 @@
   var item=put(run,type,x,at,0);
   item.loose=kind || 'float';
   return item;
+ }
+
+ function ingredients(run,c,millFruit) {
+  var items=c.recipe.items;
+  // The right-hand drift offers a second chance after the two listening games.
+  loose(run,items[0],.46,c.base+(millFruit===34 ? 46 : 36));
+  loose(run,items[1] || 'orange',.35,c.base+59);
+  items.forEach(function (id,i) {
+   loose(run,id,.34,c.base+294+16*i);
+  });
+  if (c.visits[2].kind==='apples') {
+   [304,319,334].forEach(function (at,i) {
+    // In the apple shower each bough bears a second apple half way to shore.
+    var s=i===1 ? -1 : 1;
+    loose(run,'apple',s*.79,c.base+at,'shower').falling=true;
+   });
+  }
  }
 
  function fork(run,base) {
@@ -124,9 +140,10 @@
   var shuffle=run.random;
   if (at===0) {
    put(run,'apple',-.40,base+22,-1);
+   run.upcoming=Fair.course(run.course.index+1,base,run.random);
    var millFruit=run.random()<.5 ? 34 : 46;
    put(run,'apple',.40,base+millFruit,1);
-   loose(run,'apple',.46,base+(millFruit===34 ? 46 : 36));
+   ingredients(run,run.upcoming,millFruit);
    put(run,shuffle()<.5?'rock':'crate',-.38,base+54);
    put(run,'log',dir*.56,base+78);
    put(run,fruits[Math.floor(run.random()*fruits.length)],-dir*.57,base+83,-dir);
@@ -268,6 +285,7 @@
     var course=run.course;
     course.basket[thing.type]=(course.basket[thing.type] || 0)+1;
     course.gifts.push(thing.model);
+    Fair.collect(course,thing.model);
    }
    var surf=V.reward(run,thing);
    if (surf) harvestTrail(run);
@@ -370,6 +388,11 @@
   run.immunity = Math.max(0, run.immunity - dt);
   run.unharmed += dt;
   var aim = clamp(steering, -1, 1);
+  if (run.upcoming && run.distance>=run.upcoming.base) {
+   run.course=run.upcoming;
+   run.upcoming=null;
+   run.events.push({type:'order'});
+  }
   var course = run.course && !run.course.departed ? run.course : null;
   var speedFactor=V.steer(run,aim,dt);
   while (run.rapids.length && run.distance>run.rapids[0].at+23) run.rapids.shift();
@@ -392,6 +415,7 @@
   run.speed += (nextSpeed - run.speed) * Math.min(1, dt * 4);
   var before = run.distance;
   run.distance += run.speed * dt;
+  if (run.course) Fair.step(run);
   flight(run,rapid,before,dt);
   landHarvests(run);
 
@@ -415,7 +439,7 @@
    var gap = Math.abs(run.x - x);
    if (thing.bonus && !run.surf) { thing.spent=true; return; }
    if (thing.bank || thing.loose) {
-    if (thing.falling && thing.fellAt===undefined && thing.at-run.distance<run.speed*.74) thing.fellAt=run.time;
+    if (thing.falling && thing.fellAt===undefined && thing.at-run.distance<run.speed*(thing.loose==='shower'?.94:.74)) thing.fellAt=run.time;
     if (thing.expires && thing.expires<=run.time) { thing.spent=true; return; }
     if (thing.loose==='secret' && run.x<.62) return;
     if (thing.at>=before-1.85 && thing.at<=run.distance+1.6 && gap<(thing.bonus ? .34 : picking.reach) &&
@@ -456,11 +480,10 @@
    run.health = Math.min(maxHealth, previous + dt * .29);
    if (Math.floor(previous) < Math.floor(run.health)) run.events.push({ type: 'heal' });
   }
-  if (course && !run.ended && run.distance>=orchard.finish) {
+  if (course && !run.ended && run.distance>=course.base+orchard.finish) {
    course.departed = true;
    if (run.x>=.14) {
-    var requested = course.lane<0 ? 'pear' : 'orange';
-    course.bonus = course.basket.apple>0 && course.basket[requested]>=2;
+    course.bonus=course.slots.every(Boolean);
     course.delivered = true;
     course.deliveredAt = run.time;
     course.handoffX = run.x;

@@ -46,22 +46,26 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .distance { color: #d8e0c7; font-size: 12px; }
 .distance b { font-size: 16px; color: #fff1cc; }
 .order-ticket {
- position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%);
- display: flex; gap: 8px; align-items: center; padding: 4px 8px;
- border-radius: 9px; color: #4d3321;
+ position: absolute; left: 3%; top: calc(100% - 1vw); font-size: clamp(25px,3.6vw,43px);
+ display: flex; gap: 8px; align-items: center; padding: 5px 10px 5px 4px;
+ border-radius: 32px 17px 17px 32px; color: #4d3321;
  background: linear-gradient(130deg,#f3d597eb,#d9a365eb), url('art/material-alder-paint.jpg') center/cover;
  box-shadow: inset 0 0 0 1px #fff0c4b8, 0 3px 0 #824c2c, 0 5px 10px #182b28b0;
 }
 .order-slot {
- display: grid; position: relative; place-items: center; height: 29px; width: 29px;
+ display: grid; position: relative; place-items: center; height: 1em; width: 1em;
  border-radius: 50%; background: #422b181c; box-shadow: inset 0 1px 2px #76542961;
 }
-.order-slot img { width: 24px; height: 24px; object-fit: contain; filter: grayscale(.78); opacity: .47; }
-.order-slot.filled img { filter: none; opacity: 1; }
+.order-slot .produce { width: 89%; height: 89%; }
+.order-slot[class*=color-]:not(.filled) .produce { width:74%; height:74%; }
+.order-slot.filled { background: #d9f4a8; }
+.color-红 { box-shadow: inset 0 0 0 3px #ed2f26; }
+.color-黄 { box-shadow: inset 0 0 0 3px #ffdf00; }
+.color-紫 { box-shadow: inset 0 0 0 3px #853eb7; }
 .order-slot.filled::after {
- content: '✓'; position: absolute; right: -4px; bottom: -2px; width: 13px; height: 13px;
+ content: '✓'; position: absolute; right: -4px; bottom: -2px; width: 1.35em; height: 1.35em;
  display: grid; place-items: center; border-radius: 50%;
- background: #416f48; color: #fff7d5; font-size: 9px; font-weight: 900;
+ background: #416f48; color: #fff7d5; font-size: .34em; font-weight: 900;
 }
 .round { width: 44px; height: 44px; pointer-events: auto; font: 700 23px Georgia, serif; }
 .controls { position: absolute; inset: auto 3% 4%; display: flex; justify-content: space-between; pointer-events: none; }
@@ -118,7 +122,78 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
  .fruit-total img { width: 22px; height: 22px; }
  .controls { bottom: 3%; }
  .hint { bottom: 6%; font-size: 12px; }
- .order-ticket { gap: 5px; top: calc(100% + 6px); }
- .order-slot { width: 24px; height: 24px; }
- .order-slot img { width: 20px; height: 20px; }
+ .order-ticket { gap: 5px; }
+}
+.plant, .market { display: block; background: url('art/garden-plants.png') no-repeat; background-size: 300% 300%; }
+.market { background-image: url('art/garden-market.png'); background-size: 300% 200%; }
+.art-1 { background-position: 50% 0; }
+.art-2 { background-position: 100% 0; }
+.art-3 { background-position: 0 50%; }
+.art-4 { background-position: 50% 50%; }
+.art-5 { background-position: 100% 50%; }
+.market.art-3, .art-6 { background-position: 0 100%; }
+.market.art-4, .art-7 { background-position: 50% 100%; }
+.market.art-5, .art-8 { background-position: 100% 100%; }
+
+.order-ticket .guest {height:1.33em;width:1.33em;margin:-.22em 0 -.14em -.15em;filter:drop-shadow(0 2px 1px #5b311971);}
+.mixer,.drink,.reward { position:relative;width:1.39em;height:1.39em; }
+.mixer .produce { position:absolute; width:59%;height:59%; left:15%;top:20%;animation:blend-fruit .85s both; }
+.mixer {animation:whir .12s .48s 6;}
+.mixer::before {
+ content:"";position:absolute;left:20%;bottom:43%;width:44%;height:29%;
+ background:linear-gradient(100deg,#ffbd47,#ffeb91 18%,#ff9228 39%,#f07c18);
+ filter:hue-rotate(var(--juice));opacity:.85;border-radius:20%;
+ transform-origin:bottom;animation:fill-mixer .58s .49s both;
+}
+@keyframes fill-mixer {from {transform:scaleY(0);}to {transform:scaleY(1);}}
+.drink, .reward, .filled::after {animation:pop .36s both;}
+[data-mode=gift]>.produce {width:.93em;height:.93em;}
+[data-mode=juice] .guest {animation:nod .42s 2;}
+@keyframes nod {50% {transform:rotate(8deg) translateY(-9%);}}
+@keyframes whir {50% {transform:translateX(3%) rotate(3deg);}}
+@keyframes blend-fruit {
+ from { transform:translateY(-118%) scale(.9);opacity:0; }
+ 36% { transform:translateY(0%);opacity:1; }
+ to { transform:translateY(19%) scale(.13) rotate(350deg);opacity:0; }
+}
+@keyframes pop {from {transform:scale(.5);} 68% {transform:scale(1.13);} to {transform:scale(1);}}
+.game:not([data-phase=playing]) .order-ticket *, .game:not([data-phase=playing]) .mixer::before {animation-play-state:paused;}
+#garden-open,.garden-count,#garden-tip {
+ position:absolute; display:flex; align-items:center; gap:.35em; background:#153f32e8;
+ box-shadow:inset 0 0 0 1px #ffe59e87,0 4px 9px #1e260d4d; border-radius:4em;
+ font-weight:800;font-size:clamp(14px,2.05vw,22px); padding:.34em .88em;
+}
+#garden-open {right:3%;bottom:5%;min-height:44px;}
+#garden-open.ready::after {content:""; position:absolute;right:1%;top:0;width:.63em;height:.63em;border-radius:50%;background:#ffd158;box-shadow:0 0 8px #fff9bc;}
+#garden-open i,.garden-count i {width:1.8em;height:1.8em;}
+#garden {position:absolute;inset:0; background:#93af51 url('art/garden.jpg') center/cover;}
+.garden-count {top:4%;left:3%;}
+.garden-count i:nth-of-type(2) {margin-left:.55em;}
+#garden-close {position:absolute;top:4%;right:3%;font-size:clamp(16px,2vw,22px);}
+#garden-tip {bottom:2.6%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:clamp(13px,1.7vw,19px);}
+#plots {position:absolute; inset:26% 10% 11%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);}
+.plot { background:transparent;position:relative; padding:0; }
+.plot>* { position:absolute;pointer-events:none; }
+.plot::before {content:"";position:absolute;left:21%;bottom:1%;width:62%;height:19%;border-radius:50%;background:radial-gradient(ellipse,#48301699,transparent 72%);}
+.soil {width:52%;height:43%;left:24%;bottom:-8%;}
+.crop {left:9%;bottom:8%;width:82%;height:104%;transform-origin:50% 93%;filter:drop-shadow(0 4px 2px #432c151f);animation:pop .42s;}
+.crop.stage-1 {left:30%;width:40%;height:51%;bottom:3%;}
+.crop.stage-2 {left:24%;width:52%;height:66%;}
+.crop.art-4 {bottom:-2%;}
+.flower,.crop .produce {width:21%;height:21%;position:absolute;transform:translate(-50%,-50%);filter:drop-shadow(0 3px 1px #23100466);}
+.crop .flower {width:14%;height:14%;}
+.can,.watering {width:33%;height:42%;bottom:7%;right:1%;filter:drop-shadow(0 2px 3px #4a271c77);}
+.can {animation:nod 1.9s infinite;}
+.watering {animation:pour .82s both;}
+.watering::before {
+ content:"";position:absolute;left:2%;top:36%;width:6%;height:8%;border-radius:70% 15% 70% 70%;background:#d1faff;
+ box-shadow:0 1px 1px #238ccc, .24em .32em #75e3fd, -.18em .56em #f7ffff;
+ animation:drops .24s .18s 2 both;
+}
+@keyframes drops {from {transform:translate(0,0);opacity:0;}30%{opacity:1;}to {transform:translate(-480%,590%);opacity:0;}}
+.plot .picked {left:37%;top:24%;width:26%;height:33%;animation:gather .72s both;}
+@keyframes pour {40% {transform:translate(-40%,-75%) rotate(-43deg);}to{opacity:0;transform:translate(-10%,-75%);}}
+@keyframes gather {40%{transform:scale(1.42) translateY(-25%);}to{opacity:0;transform:translateY(-133%);}}
+@media(prefers-reduced-motion:reduce) {
+ .plot *, .order-ticket * { animation-duration:.01s !important;animation-iteration-count:1 !important; }
 }

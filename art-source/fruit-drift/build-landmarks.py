@@ -408,6 +408,55 @@ for i in range(12):
     frond(m,(6.71,1.01,0),(6.71+1.19*cos(a),1+.44*rng.random(),sin(a)),.32,.33,"538232")
 m.finish()
 
+# River visitors. Separate neck, shoulder and tail origins for swimming.
+def oval(m, x,y,z, w,h,d, tint):
+    start=len(m.vertices)
+    m.globe(x,y,z,w,h,tint,12,7)
+    for i in range(start,len(m.vertices)):
+        a,b,c=m.vertices[i]
+        m.vertices[i]=(a,(b+z)*d/w-z,c)
+
+
+for duck in (True,False):
+    x=0 if duck else 2
+    name="Duck" if duck else "Otter"
+    base="ffbc24" if duck else "9f522b"
+    light="ffe47b" if duck else "ffce92"
+    m=Model(name+"Body",(x,0,98))
+    oval(m,0,.079,0,.303,.235,.433 if duck else .59,base)
+    oval(m,0,.063,.19,.247,.201,.286,light)
+    if duck:
+        oval(m,0,.163,-.348,.132,.144,.139,"f6ab28")
+        for s in (-1,1):
+            oval(m,.23*s,.13,-.071,.111,.142,.238,"ffde55")
+    m.finish()
+    m=Model(name+"Head",(x,.27,98.22))
+    oval(m,0,.126,0,.32,.302,.301,base)
+    for s in (-1,1):
+        oval(m,.151*s,.154,.259,.045,.058,.036,"301d29")
+        oval(m,.15*s,.179,.29,.015,.016,.011,"fffdeb")
+        if duck:
+            oval(m,.205*s,.083,.217,.05,.025,.021,"f28537")
+        else:
+            oval(m,.265*s,.289,0,.081,.079,.054,"673324")
+            oval(m,.268*s,.29,.036,.054,.055,.025,"eaa777")
+            oval(m,.093*s,.061,.268,.133,.102,.092,light)
+            for j in range(2):
+                m.cord((.17*s,.061-j*.032,.324),(.36*s,.109-j*.091,.35),.008,"ffebc2")
+    if duck:
+        oval(m,0,.061,.308,.145,.058,.134,"ff721b")
+        oval(m,-.045,.406,-.04,.061,.086,.056,light)
+    else:
+        oval(m,0,.11,.364,.072,.045,.041,"341e27")
+    m.finish()
+    if not duck:
+        m=Model("OtterPaw",(x+.24,.09,98.13))
+        oval(m,.128,0,-.075,.165,.079,.103,"73341e")
+        m.finish()
+        m=Model("OtterTail",(x,0,97.6))
+        oval(m,0,0,-.262,.108,.081,.362,"753723")
+        m.finish()
+
 bpy.ops.file.pack_all()
 bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE/"landmarks.blend"),compress=True)
 for obj in parts:

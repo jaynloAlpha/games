@@ -110,9 +110,10 @@
    });
    for (var i=visibleRamps;i<ramps.length;i++) ramps[i].visible=false;
    var event = run.course;
-   var landingZ = run.distance-courseLayout.finish;
+   var pier=(event ? event.base : 0)+courseLayout.finish;
+   var landingZ = run.distance-pier;
    dock.visible = Boolean(event && landingZ>-57 && landingZ<17);
-   dock.position.set(9.22+center(courseLayout.finish)-channel,0,landingZ);
+   dock.position.set(9.22+center(pier)-channel,0,landingZ);
    var markerZ = run.distance%root.FruitDriftVoyage.lap-courseLayout.marker;
    markers.forEach(function (marker,index) {
     var side = index ? 1 : -1;

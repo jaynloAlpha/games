@@ -265,7 +265,7 @@
    }
    if (Math.abs(x)>10.6) return false;
    if (side>0 && run.course) {
-    if (Math.abs(at-River.orchard.finish)<3.1) return true;
+    if (Math.abs(at%V.lap-River.orchard.finish)<3.1) return true;
     for (var j=0;j<run.lessons.length;j++) {
      if (Math.abs(at-run.lessons[j].at-13)<2.1) return true;
     }
@@ -313,7 +313,7 @@
      position.setY(i,rest.getY(i)+V.descent(distance)-V.descent(at));
      // Level the bank under the deck. Keep the wet edge unchanged for the foam profile.
      if (run.course && rest.getX(i)>6.8) {
-      var bankCut = blend(clamp(3.1-Math.abs(at-River.orchard.finish),0,1));
+      var bankCut = blend(clamp(3.1-Math.abs(at%V.lap-River.orchard.finish),0,1));
       var level = .30+Math.max(0,rest.getX(i)-9.25)*.34;
       position.setY(i,rest.getY(i)-bankCut*Math.max(0,rest.getY(i)-level));
      }
@@ -396,7 +396,7 @@
   var coarse = root.matchMedia('(pointer: coarse)').matches;
   var fine = !coarse && renderer.capabilities.maxTextureSize>=4096;
   var river = root.FruitDriftWater.create(manager,waterline(banks[1]),atmosphere.panorama,fine,renderer.capabilities.vertexTextures);
-  var orchard,habitat,landmarks,ride;
+  var orchard,habitat,landmarks,ride,visitors;
   var sceneryReady=root.FruitDriftLandmarks.load(manager);
   var reflection = root.FruitDriftWater.mirror(renderer,river);
   scene.add(river.mesh);
@@ -441,6 +441,7 @@
    kit = loaded[2];
    landmarks=root.FruitDriftLandmarks.create(scene,loaded[3],river);
    ride=root.FruitDriftRide.create(scene,kit,loaded[3]);
+   visitors=root.FruitDriftVisitors.create(scene,kit,loaded[3],river);
    habitat=root.FruitDriftHabitat.create(scene,renderer,kit,river,fine);
    orchard = root.FruitDriftOrchard3D.create(scene,kit,pictures);
    for (var i=0;i<tileCount;i++) {
@@ -548,7 +549,7 @@
      var age=run.time-thing.pickedAt;
      entry.pick.visible = !thing.spent || age<River.picking.detach;
      if (thing.loose) {
-      entry.pick.position.y=.26+(view.reduced ? 0 : .065*Math.sin(view.time*4+thing.at));
+      entry.pick.position.y=.26+(thing.falling ? 1.06*(1-River.falling(run,thing)) : 0)+(view.reduced ? 0 : .065*Math.sin(view.time*4+thing.at));
       entry.pick.rotation.y=thing.at+.37*view.time;
       entry.pick.scale.setScalar(.90*(thing.expires ? clamp((thing.expires-run.time)*4,0,1) : 1));
      }
@@ -753,7 +754,7 @@
    }
    var clearance=0;
    if (!view.intro && Math.abs(x)>3.04) {
-    var gapToPier=run.course && x>0 ? Math.abs(run.distance-River.orchard.finish)-1.62 : Infinity;
+    var gapToPier=run.course && x>0 ? Math.abs(run.distance%V.lap-River.orchard.finish)-1.62 : Infinity;
     for (var j=0;j<run.things.length;j++) {
      var item=run.things[j];
      if (item.market && item.bank*x>0) gapToPier=Math.min(gapToPier,Math.abs(run.distance-item.at)-.78);
@@ -821,7 +822,7 @@
     camera.updateProjectionMatrix();
    }
    // Widen the landing shot gradually so the basket stays in frame through the handoff.
-   var dock = run.distance-River.orchard.finish;
+   var dock = run.distance%V.lap-River.orchard.finish;
    var delivery = !run.course || view.reduced ? 0 :
     blend(clamp((dock+22)/20,0,1))*blend(clamp((27-dock)/21,0,1));
    camera.position.set(cameraX-follow*.79+delivery*.63,5.25+delivery*1.37+jump*.60-.26*landing,eyeDepth+delivery*2.15+jump*.18);
@@ -835,6 +836,7 @@
    atmosphere.mesh.position.copy(camera.position);
    orchard.update(run,view,current,camera,basketPoint);
    habitat(run,view,camera,climate,frameIndex);
+   visitors(run,view,x);
    if (reflection.due(frameIndex)) {
     tiles.forEach(function (tile) {
      tile.group.visible = tile.draw && tile.group.position.z>-47;
