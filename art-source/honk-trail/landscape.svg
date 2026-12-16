@@ -1,0 +1,199 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#08529d"/>
+      <stop offset="0.36" stop-color="#1368b1"/>
+      <stop offset="0.68" stop-color="#3b8cc9"/>
+      <stop offset="0.86" stop-color="#7ab3dc"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="0.22" cy="0.12" r="0.62">
+      <stop offset="0" stop-color="#ffe9b8" stop-opacity="0.20"/>
+      <stop offset="0.45" stop-color="#ffdc9e" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#ffdc9e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="snowGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f8fbfd"/>
+      <stop offset="0.42" stop-color="#edf4fa"/>
+      <stop offset="0.78" stop-color="#d5e5f2"/>
+      <stop offset="1" stop-color="#c3daed"/>
+    </linearGradient>
+    <linearGradient id="snowShade" x1="0" y1="0" x2="0.25" y2="1">
+      <stop offset="0" stop-color="#c6dbee"/>
+      <stop offset="1" stop-color="#9dc0df"/>
+    </linearGradient>
+    <linearGradient id="hillGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6aae76"/>
+      <stop offset="1" stop-color="#2f6f47"/>
+    </linearGradient>
+    <linearGradient id="haze" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9e9f5" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#d9e9f5" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#d9e9f5" stop-opacity="0"/>
+    </linearGradient>
+
+    <filter id="wobble" x="-6%" y="-6%" width="112%" height="112%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.011 0.017" numOctaves="2" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="14" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="wobbleFine" x="-4%" y="-4%" width="108%" height="108%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.021 0.03" numOctaves="2" seed="11" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="6" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="brushEdge" x="-3%" y="-3%" width="106%" height="106%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.05 0.035" numOctaves="2" seed="3" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+
+    <g id="bigCloudPuffs">
+      <ellipse cx="760" cy="334" rx="286" ry="196"/>
+      <ellipse cx="600" cy="356" rx="164" ry="116"/>
+      <ellipse cx="922" cy="350" rx="186" ry="132"/>
+      <ellipse cx="672" cy="246" rx="140" ry="122"/>
+      <ellipse cx="834" cy="214" rx="150" ry="134"/>
+      <ellipse cx="740" cy="148" rx="88" ry="76"/>
+      <ellipse cx="964" cy="212" rx="90" ry="80"/>
+      <ellipse cx="544" cy="424" rx="128" ry="74"/>
+      <ellipse cx="1032" cy="408" rx="132" ry="86"/>
+      <ellipse cx="1104" cy="312" rx="88" ry="72"/>
+      <ellipse cx="712" cy="468" rx="232" ry="76"/>
+      <ellipse cx="892" cy="476" rx="222" ry="66"/>
+      <ellipse cx="474" cy="478" rx="96" ry="46"/>
+    </g>
+    <g id="smallCloudPuffs">
+      <ellipse cx="1390" cy="288" rx="112" ry="70"/>
+      <ellipse cx="1300" cy="316" rx="76" ry="48"/>
+      <ellipse cx="1480" cy="326" rx="84" ry="52"/>
+      <ellipse cx="1388" cy="238" rx="66" ry="52"/>
+      <ellipse cx="1500" cy="280" rx="56" ry="44"/>
+      <ellipse cx="1250" cy="344" rx="64" ry="34"/>
+      <ellipse cx="1420" cy="356" rx="120" ry="34"/>
+    </g>
+  </defs>
+  <!-- far ridge -->
+  <g filter="url(#wobble)" opacity="0.95">
+    <path d="M -40 720 C 30 690 80 620 130 625 C 175 630 200 585 250 575 C 300 565 330 600 380 590 C 430 580 455 545 500 550 C 560 556 580 600 630 580 C 700 552 760 590 820 560 C 900 522 950 585 1010 570 C 1080 552 1120 590 1170 562 C 1230 530 1270 570 1320 578 C 1380 588 1410 545 1470 552 C 1530 558 1560 580 1640 556 L 1640 900 L -40 900 Z" fill="#c1daed"/>
+    <path d="M 130 625 C 170 600 205 640 250 575 L 300 640 L 250 700 L 150 690 Z" fill="#e7f2fa" opacity="0.7"/>
+    <path d="M 500 550 C 540 575 570 600 630 580 L 600 660 L 520 650 Z" fill="#eef6fc" opacity="0.65"/>
+    <path d="M 1010 570 C 1050 560 1090 580 1120 590 L 1080 670 L 1000 650 Z" fill="#eef6fc" opacity="0.55"/>
+    <path d="M 1320 578 C 1360 560 1400 560 1470 552 L 1420 650 L 1330 660 Z" fill="#e9f3fb" opacity="0.6"/>
+  </g>
+
+  <!-- main snow massif -->
+  <g filter="url(#wobble)">
+    <path d="M -40 820 L 20 760 C 50 720 80 660 110 645 C 145 628 160 596 192 592 C 225 588 238 560 262 520 C 282 486 300 498 318 516 C 334 490 342 462 360 456 C 384 448 398 486 414 520 C 434 562 458 548 480 522 C 502 496 520 486 542 496 C 566 507 578 546 600 566 C 626 590 646 540 668 490 C 686 450 702 430 720 440 C 740 452 752 492 772 516 C 792 540 812 520 830 500 C 848 480 866 486 886 508 C 906 530 926 486 944 456 C 962 428 980 436 998 466 C 1016 496 1034 536 1054 528 C 1080 518 1096 486 1118 482 C 1146 478 1160 520 1180 546 C 1202 574 1222 546 1240 508 C 1258 470 1276 458 1296 470 C 1318 482 1330 522 1352 546 C 1374 570 1396 536 1416 508 C 1434 482 1452 470 1472 482 C 1494 496 1508 520 1532 530 C 1558 540 1580 530 1604 520 L 1660 560 L 1660 930 L -40 930 Z" fill="url(#snowGrad)" stroke="#416786" stroke-width="4.2" stroke-linejoin="round"/>
+    <!-- shaded facets -->
+    <g fill="url(#snowShade)" opacity="0.88">
+      <path d="M 360 456 C 384 470 398 500 414 520 C 430 542 440 590 424 650 C 404 620 382 570 350 520 Z"/>
+      <path d="M 668 490 C 684 470 700 452 720 440 C 742 464 756 500 772 516 C 790 534 800 590 780 650 C 752 610 720 560 692 520 Z"/>
+      <path d="M 944 456 C 962 442 978 446 998 466 C 1016 492 1030 530 1054 528 C 1070 548 1064 600 1040 650 C 1014 600 982 555 950 510 Z"/>
+      <path d="M 1240 508 C 1260 478 1278 466 1296 470 C 1318 482 1330 522 1352 546 C 1368 572 1376 618 1356 652 C 1332 604 1304 566 1266 530 Z"/>
+      <path d="M 1416 508 C 1434 486 1452 472 1472 482 C 1494 496 1508 520 1532 530 C 1550 544 1558 590 1544 636 C 1518 590 1488 552 1442 530 Z"/>
+      <path d="M 192 592 C 208 580 232 592 250 606 C 264 620 270 660 254 702 C 226 668 200 630 176 620 Z"/>
+    </g>
+    <g fill="#9fc1df" opacity="0.62">
+      <path d="M 110 645 C 150 630 190 650 230 676 C 270 702 310 690 350 672 L 360 760 L 80 790 Z"/>
+      <path d="M 560 566 C 610 584 650 600 700 620 C 760 646 820 620 880 648 L 880 790 L 540 790 Z"/>
+      <path d="M 1090 548 C 1140 552 1180 590 1230 598 C 1290 608 1340 586 1400 600 L 1400 760 L 1080 770 Z"/>
+    </g>
+    <!-- green slopes -->
+    <g fill="#549b6b" opacity="0.93">
+      <path d="M -40 790 C 60 730 130 710 200 720 C 270 730 310 690 370 706 C 440 724 490 690 560 706 C 630 722 690 692 760 714 C 830 736 890 706 960 716 C 1040 728 1110 700 1180 716 C 1260 734 1330 700 1400 708 C 1470 716 1540 700 1660 720 L 1660 880 L -40 880 Z"/>
+      <path d="M 330 610 C 380 584 430 596 470 620 C 510 644 560 612 610 626 C 646 636 672 660 690 688 L 610 704 C 560 676 510 686 460 672 C 410 658 380 650 330 656 Z" fill="#6aae7c"/>
+      <path d="M 1030 620 C 1076 590 1120 610 1160 626 C 1200 642 1250 612 1300 626 C 1340 636 1370 660 1390 688 L 1310 706 C 1260 678 1200 690 1150 674 C 1100 658 1060 650 1030 656 Z" fill="#6aae7c"/>
+      <path d="M 20 706 C 60 680 100 690 130 706 C 160 722 200 710 230 722 L 230 790 L -20 810 Z" fill="#65a97b"/>
+    </g>
+    <g fill="#3c815b" opacity="0.72">
+      <path d="M 140 760 C 230 730 300 750 380 738 C 450 727 500 745 560 762 L 560 820 L 120 840 Z"/>
+      <path d="M 1020 744 C 1110 712 1180 732 1250 720 C 1320 708 1390 728 1460 744 L 1460 810 L 980 820 Z"/>
+    </g>
+    <g fill="#81bf8d" opacity="0.62">
+      <path d="M 520 650 C 560 636 600 650 630 668 C 660 686 700 672 730 688 L 700 720 L 530 700 Z"/>
+      <path d="M 1200 650 C 1240 634 1280 652 1310 668 C 1340 684 1376 672 1400 690 L 1370 722 L 1210 704 Z"/>
+    </g>
+    <!-- wet snow streaks / crevasse lines -->
+    <g fill="none" stroke="#426580" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity="0.92">
+      <path d="M 262 520 C 272 570 262 626 242 682"/>
+      <path d="M 360 456 C 372 512 358 586 336 642"/>
+      <path d="M 480 522 C 470 572 482 620 504 664"/>
+      <path d="M 542 496 C 552 540 542 588 526 624"/>
+      <path d="M 720 440 C 734 500 720 574 700 630"/>
+      <path d="M 944 456 C 956 512 944 578 924 638"/>
+      <path d="M 1118 482 C 1130 534 1118 588 1098 640"/>
+      <path d="M 1296 470 C 1310 520 1298 580 1278 630"/>
+      <path d="M 1472 482 C 1484 530 1472 582 1452 628"/>
+    </g>
+    <g fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" opacity="0.78">
+      <path d="M 300 500 C 320 486 336 474 352 466"/>
+      <path d="M 646 498 C 660 486 674 474 688 462"/>
+      <path d="M 916 492 C 930 480 946 470 962 462"/>
+      <path d="M 1222 522 C 1238 508 1256 494 1272 484"/>
+      <path d="M 1442 480 C 1456 470 1470 476 1480 486"/>
+      <path d="M 170 630 C 186 618 204 602 222 596"/>
+    </g>
+    <!-- tiny snow hatching -->
+    <g fill="none" stroke="#5f88a9" stroke-width="3.5" stroke-linecap="round" opacity="0.55">
+      <path d="M 520 600 l 16 -10"/>
+      <path d="M 538 608 l 18 -12"/>
+      <path d="M 1130 590 l 14 -8"/>
+      <path d="M 1150 598 l 16 -10"/>
+      <path d="M 1330 560 l 14 -8"/>
+      <path d="M 1420 560 l 16 -10"/>
+      <path d="M 250 690 l 18 -8"/>
+      <path d="M 690 590 l 16 -8"/>
+    </g>
+  </g>
+
+  <!-- haze -->
+  <rect x="0" y="560" width="1600" height="220" fill="url(#haze)" opacity="0.55" pointer-events="none"/>
+
+  <!-- distant bird specks -->
+  <g fill="none" stroke="#2c5173" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 1132 420 C 1140 411 1148 412 1152 420 C 1156 412 1164 411 1172 418"/>
+    <path d="M 1192 446 C 1198 439 1204 440 1207 446 C 1210 440 1216 439 1222 444"/>
+    <path d="M 1086 460 C 1092 453 1098 454 1101 460 C 1104 454 1110 453 1116 458"/>
+  </g>
+
+  <!-- pines on ridge flanks -->
+  <g filter="url(#wobbleFine)">
+    <g fill="#255b42" stroke="#1d3f35" stroke-width="3" stroke-linejoin="round">
+      <path d="M 70 724 L 86 670 L 102 724 Z"/>
+      <path d="M 104 748 L 124 682 L 144 748 Z"/>
+      <path d="M 136 738 L 154 688 L 172 738 Z"/>
+      <path d="M 62 764 L 80 722 L 98 764 Z"/>
+      <path d="M 1488 716 L 1508 654 L 1528 716 Z"/>
+      <path d="M 1522 738 L 1544 678 L 1566 738 Z"/>
+      <path d="M 1552 756 L 1570 704 L 1588 756 Z"/>
+      <path d="M 1460 752 L 1478 704 L 1496 752 Z"/>
+    </g>
+  </g>
+
+  <!-- foreground green hills -->
+  <g filter="url(#wobbleFine)">
+    <path d="M -50 1010 L -50 878 C 40 828 150 804 248 818 C 342 832 410 880 462 1010 Z" fill="url(#hillGrad)"/>
+    <path d="M 1150 1010 C 1190 898 1290 828 1410 810 C 1500 798 1590 820 1660 860 L 1660 1010 Z" fill="url(#hillGrad)"/>
+    <path d="M -50 940 C 40 896 130 878 220 886 C 290 892 352 918 392 966 L 392 1010 L -50 1010 Z" fill="#2c6742" opacity="0.7"/>
+    <path d="M 1226 1010 C 1270 926 1344 878 1434 862 C 1510 848 1584 866 1660 896 L 1660 1010 Z" fill="#2c6742" opacity="0.7"/>
+    <g fill="#82c28d" opacity="0.72">
+      <ellipse cx="86" cy="872" rx="68" ry="22"/>
+      <ellipse cx="290" cy="884" rx="56" ry="18"/>
+      <ellipse cx="1404" cy="866" rx="70" ry="22"/>
+      <ellipse cx="1548" cy="904" rx="54" ry="18"/>
+      <path d="M 40 922 C 100 900 180 902 250 922 C 180 938 100 936 40 922 Z"/>
+      <path d="M 1340 918 C 1400 896 1480 900 1550 920 C 1480 938 1400 936 1340 918 Z"/>
+    </g>
+    <g fill="#1f5136" opacity="0.5">
+      <path d="M 60 972 C 120 952 190 956 250 974 L 250 1002 L 50 1002 Z"/>
+      <path d="M 1380 970 C 1440 950 1520 954 1590 974 L 1590 1002 L 1360 1002 Z"/>
+    </g>
+    <g fill="#f4efd9">
+      <circle cx="82" cy="908" r="5"/><circle cx="142" cy="936" r="4"/><circle cx="220" cy="918" r="5"/>
+      <circle cx="296" cy="948" r="4"/><circle cx="70" cy="962" r="4"/><circle cx="342" cy="930" r="4"/>
+      <circle cx="1324" cy="926" r="5"/><circle cx="1392" cy="902" r="4"/><circle cx="1462" cy="936" r="5"/>
+      <circle cx="1532" cy="924" r="4"/><circle cx="1598" cy="952" r="4"/>
+    </g>
+    <g fill="#f0c94a">
+      <circle cx="120" cy="918" r="4"/><circle cx="250" cy="944" r="4"/><circle cx="1368" cy="946" r="4"/>
+      <circle cx="1490" cy="916" r="4"/><circle cx="1560" cy="958" r="4"/>
+    </g>
+  </g>
+</svg>

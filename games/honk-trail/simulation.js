@@ -1,0 +1,450 @@
+(function(T){
+  'use strict';
+  const {dist,pos,wet,clamp}=T;
+  const angle=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
+  const turn=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;
+  const jobs=[
+    ['hat','旅人的帽子','把橘帽丢进石泉','hat','spring'],
+    ['letter','花园秘信','把信箱里的信藏进花丛','letter','flowers'],
+    ['bread','午餐开饭','把摊上的面包送给蓝鸟','bread','birds'],
+    ['sheep','云羊蹦蹦跳','靠近广场西南草地上的羊群，嘎一声',null,'flock'],
+    ['bell','钟楼二重奏','在钟楼门前大叫，让钟声回应',null,'clock'],
+    ['hide','突然消失','被追时钻进开花的矮树丛',null,'flowers'],
+    ['apple','苹果搬家','叼起树下的苹果，放进木箱','apple','crate'],
+    ['carrot','偷菜高手','把菜畦的胡萝卜带到稻草人脚边','carrot','straw'],
+    ['water','农夫的淋浴','把水壶放回水泵，等农夫走近时开水','can','pump'],
+    ['gate','溜出菜园','打开农庄木门，穿过门口',null,'gate'],
+    ['shake','苹果雨','在农庄挂红果的树下嘎一声',null,'tree'],
+    ['crown','借顶帽子','把旅人的橘帽带过桥，扣在稻草人头上','hat','straw']
+  ];
+  const residents=[
+    ['Traveler','旅人阿山',[[6,1.9,1.1,'看地图'],[8,4.55,-2.8,'拍石泉'],[11.9,2.45,-1.62,'看风景'],[7,-.8,2.4,'看钟楼']]],
+    ['Post','邮差米娅',[[4.31,1.31,3.14,'整理信件'],[3.42,-2.18,3.1,'整理邮包'],[8,-4.76,2.46,'看时间'],[15,-2.91,3.14,'送包裹'],[14.12,2.38,-3.1,'歇脚']]],
+    ['Farmer','农夫老林',[[-14.8,1.37,-3.12,'浇水'],[-18.06,1.86,-1.49,'除草'],[-15.8,2.63,0,'查看蔬菜'],[-12.03,1.62,2.93,'整理果箱'],[-11.01,2.96,-.04,'摘苹果']]]
+  ];
+  jobs.forEach((j,i)=>j[5]=i<6?0:1);
+  jobs.push(...T.moreJobs);
+  residents.push(...T.people);
+  function newGame(send=()=>{}){
+    const map=T.world(), goose={...pos(6.7,4.93),yaw:1.18,route:[],stride:0,holding:null,peck:0,honk:0};
+    const npcs=residents.map(([key,name,routine])=>({
+      key,name,routine,x:routine[0][0],z:routine[0][1],yaw:routine[0][2],mode:'work',
+      index:0,timer:4,route:[],stride:0,alert:0,think:0,cool:0,carrying:null,focus:null,
+      missing:new Set(),last:null,incidents:0
+    }));
+    const items={};
+    function item(id,label,model,x,z,h,owner){
+      items[id]={id,label,model,x,z,h,home:{x,z,h},owner:npcs[owner],state:'home'};
+    }
+    item('hat','橘帽','PropHat',6,1.9,1.85,0);
+    item('letter','信','PropLetter',4.31,.57,1.14,1);
+    item('bread','面包','PropBread',14.32,1.22,1.04,1);
+    item('apple','苹果','Apple',-11.18,7.62,.05,2);
+    item('carrot','胡萝卜','Carrot',-14,.55,.04,2);
+    item('can','水壶','Can',-13.34,2.78,.03,2);
+    const sites={};
+    function site(id,label,x,z,h,range=1.64){sites[id]={id,label,x,z,h,range};}
+    site('spring','石泉',9,2,1.4,2.56);site('flowers','花丛',13.7,5.43,.9);
+    site('birds','蓝鸟',12.16,-.59,.65);site('flock','云羊',3.92,8.14,1.04,2.95);
+    site('clock','敲钟',9.3,-6.4,1.3,2.73);site('crate','果箱',-11.6,.25,.84);
+    site('straw','稻草人',-18.35,.16,2.25);site('pump','水泵',-16.95,1.31,.96,1.65);
+    site('gate','木门',-8.8,2,1.23,1.62);site('tree','苹果树',-10.17,5.77,1.68,2.64);
+    const done=new Set();
+    let time=0,pending=null,tracked=null,gateTime=0,spray=0,bell=0,scatter=0;
+    let noise=null,manual=null,shy=false,fast=false;
+    function complete(id){
+      if(done.has(id)||!jobs.some(j=>j[0]===id))return;
+      done.add(id);goose.proud=time+1.32;
+      if(tracked===id)tracked=null;
+      send('win',jobs.find(j=>j[0]===id));
+      if(done.size===jobs.length)send('complete');
+    }
+    const say=(n,words)=>send('say',n,words);
+    function emit(a,r){noise={x:a.x,z:a.z,r,at:time};}
+    function mode(n,key,t,target){
+      n.mode=key;n.timer=t;n.route=[];n.repath=0;n.stuck=0;
+      if(target)n.route=map.path(n,target,true);
+    }
+    function see(n,p){
+      const d=dist(n,p);
+      if(d> (n.alert>0?9.4:7.3)*(life.period==='夜晚'?.79:1)*(1-.16*life.rain)||(!map.sight(n,p)))return false;
+      if(p===goose&&life.dive>0)return false;
+      if(p===goose&&map.hidden(p)&&d>1.03)return false;
+      return d<1.38||Math.cos(angle(n,p)-n.yaw)>(n.alert>0?-.17:.23);
+    }
+    function alarm(n,it){
+      n.focus=it;n.last=pos(goose.x,goose.z);n.alert=23;n.incidents++;
+      n.missing.add(it.id);life.alarm(n,it);
+      mode(n,'surprise',n.incidents===1?2.05:1.18);
+      say(n,n.key==='Farmer'?'我的'+it.label+'！':'还给我！');
+      if(n.key==='Farmer'&&n.incidents>=2)gateTime=12;
+    }
+    function setHome(it){
+      Object.assign(it,it.home,{state:'home',target:null,returnAt:0});
+      it.owner.missing.delete(it.id);
+    }
+    function pickup(it){
+      if(!it||goose.holding||!['home','ground','placed'].includes(it.state))return;
+      const n=it.owner;
+      const witnessed=see(n,goose);
+      if(it.id==='roll'&&life.high>0&&it.state==='home'&&life.flap<=0){
+        send('tip','可颂在高处，靠近后按展翅就能叼到');return;
+      }
+      if(shy&&!witnessed)life.secret('spy');
+      if(it.id==='roll')life.high=0;
+      goose.holding=it;it.state='held';it.target=null;goose.peck=.38;
+      send('sound','pick');send('tip',it.label+'到嘴啦！点黄标送达，或点左上角「用途」');
+      if(n.carrying)return;
+      if(witnessed||it.id==='hat'&&dist(n,goose)<1.7)alarm(n,it);
+      else if(!shy)emit(goose,it.loud?5:2.7);
+    }
+    const destinations={hat:['spring','straw'],letter:['flowers'],bread:['birds'],apple:['crate'],carrot:['straw'],can:['pump']};
+    function drop(target){
+      const it=goose.holding;if(!it)return;
+      const place=target&&sites[target];
+      if(place&&(!destinations[it.id].includes(target)||dist(goose,place)>place.range+.18))return;
+      goose.peck=.34;goose.holding=null;
+      let p=pos(goose.x+.58*Math.sin(goose.yaw),goose.z+.58*Math.cos(goose.yaw));
+      if(map.blocked(p.x,p.z))p=pos(goose.x,goose.z);
+      Object.assign(it,p,{state:'ground',h:.08,target:null,returnAt:time+42});
+      if(place)life.place(it,place);
+      else life.away(it);
+      send('burst',it,place?.id==='flowers'?'pink':'gold');
+      send('sound',target==='spring'||wet(it.x,it.z)?'splash':it.loud?'clatter':'drop');emit(it,it.loud?6:3);
+    }
+    function openGate(){
+      if(!map.gate.open){map.gate.open=true;send('sound','drop');}
+      gateTime=-5;send('tip','快从木门穿过去！');
+    }
+    function pump(){
+      if(items.can.target!=='pump'){send('tip','先把水壶放到水泵旁');return;}
+      spray=8;emit(sites.pump,7);send('sound','splash');
+      const n=npcs[2];
+      if(!n.carrying)mode(n,'listen',7,sites.pump);
+    }
+    function honk(){
+      if(goose.honk>(life.display>.25?.21:.13))return;
+      life.call();goose.streak=time-(goose.lastCall??-10)<1.6?Math.min(3,goose.streak+1):0;goose.lastCall=time;
+      if(life.display>.25){
+        send('sound','hiss');
+        for(const n of npcs){
+          const ahead=(n.x-goose.x)*Math.sin(goose.yaw)+(n.z-goose.z)*Math.cos(goose.yaw);
+          if(dist(n,goose)<3.8&&ahead>0&&time>=(n.unfazedUntil||0)&&map.sight(goose,n)){
+            n.flinch=.68;n.unfazedUntil=time+5;n.yaw=angle(n,goose);
+          }
+        }
+      }
+      goose.honk=.74;say(goose,'嘎！');send('sound','honk');emit(goose,9.5);
+      send('burst',goose,'call');
+      const close=k=>dist(goose,sites[k])<sites[k].range+.18;
+      if(close('flock')){scatter=4.4;complete('sheep');send('sound','baa');}
+      if(close('clock')){complete('bell');bell=2.2;send('sound','happy');}
+      if(close('tree')){complete('shake');send('burst',sites.tree,'apple');}
+      if(close('spring')){send('burst',sites.spring,'blue');send('sound','splash');}
+      if(map.hidden(goose))send('burst',goose,'pink');
+      if(close('pump')&&items.can.target==='pump')pump();
+    }
+    function move(a,x,z,dt,speed,human=false){
+      const d=Math.hypot(x,z);if(d<.00001)return;
+      const len=Math.min(speed*dt,d),dx=x/d*len,dz=z/d*len;
+      const ox=a.x,oz=a.z;
+      if(!map.blocked(a.x+dx,a.z+dz,human)){a.x+=dx;a.z+=dz;}
+      else if(!map.blocked(a.x+dx,a.z,human))a.x+=dx;
+      else if(!map.blocked(a.x,a.z+dz,human))a.z+=dz;
+      const step=Math.hypot(a.x-ox,a.z-oz);
+      a.yaw=turn(a.yaw,Math.atan2(x,z),1-Math.exp(-dt*15));
+      a.speed=step/dt;
+      a.stride+=step*(human?4.05:6.2);
+      a.stuck=step<len*.9999?(a.stuck||0)+dt:0;
+    }
+    function follow(a,dt,speed,human){
+      while(a.route.length&&dist(a,a.route[0])<.0001)a.route.shift();
+      if(!a.route.length)return;
+      let t=a.route[0];move(a,t.x-a.x,t.z-a.z,dt,speed,human);
+      if(a.stuck>.11){
+        const goal=a.route.at(-1);a.route=map.path(a,goal,human);a.stuck=0;
+      }
+    }
+    function actions(){
+      if(life.ride)return [];
+      const list=[];
+      if(goose.holding){
+        if(!map.gate.open)list.push(sites.gate);
+        for(const id of destinations[goose.holding.id])list.push(sites[id]);
+      }else{
+        for(const it of allItems)if(it.state!=='held'&&it.state!=='carried'&&it.target!=='pump')list.push(it);
+        list.push(sites.gate,sites.pump,sites.tree,sites.clock,sites.flock,...verbs.filter(p=>p.id!=='glint'||!life.foundWatch));
+        for(const o of life.treasures)if(!life.memories.has(o.id))list.push(o);
+      }
+      return list;
+    }
+    function reach(p){return p.range||1.42;}
+    function action(p){
+      if(!p||dist(goose,p)>reach(p)+.18)return false;
+      if(p.verb&&(!goose.holding||p.verb==='keep'||p.verb==='base'))life.action(p,honk);
+      else if(p.model)pickup(p);
+      else if(p.id==='gate'){
+        openGate();
+        go(pos(sites.gate.x+(goose.x>sites.gate.x?-1.42:1.42),sites.gate.z));
+      }
+      else if(goose.holding)drop(p.id);
+      else if(p.id==='pump')pump();
+      else honk();
+      return true;
+    }
+    function nearest(list=actions(),target=guide()){ 
+      if(target&&list.includes(target)&&dist(goose,target)<reach(target))return target;
+      return list.filter(a=>dist(goose,a)<reach(a)).sort((a,b)=>dist(goose,a)-dist(goose,b))[0];
+    }
+    function use(){
+      if(life.ride){life.interrupt();send('sound','splash');return;}
+      const p=nearest();pending=null;goose.route=[];
+      if(p)action(p);
+      else if(goose.holding)drop();
+      else send('tip','再靠近一点，或点一下想叼的东西');
+    }
+    function go(p,interact=false){
+      if(!p)return;
+      life.interrupt();pending=interact?p:null;goose.stuck=0;
+      goose.route=map.path(goose,p);
+      goose.nextPlan=time+.35;goose.until=time+40;
+      send('move',p);
+    }
+    function walk(x,z,run=false,quiet=false){
+      goose.quiet=quiet;manual=x||z?{x,z}:null;fast=run;shy=quiet;
+      if(manual){life.interrupt();goose.route=[];pending=null;}
+    }
+    function player(dt){
+      if(goose.speed||goose.honk||life.flap||goose.peck)goose.snooze=0;
+      goose.speed=0;goose.honk=Math.max(0,goose.honk-dt);goose.peck=Math.max(0,goose.peck-dt);
+      const w=wet(goose.x,goose.z);
+      if(life.ride>0)return;
+      const speed=(w?3.1:shy?1.78:fast?6.35:4.12)/(1+((goose.holding?.weight||1)-1)*.21);
+      if(manual)move(goose,manual.x,manual.z,dt,speed);
+      else if(pending&&time>goose.until){pending=null;goose.route=[];}
+      else if(pending&&dist(goose,pending)<reach(pending)){
+        const t=pending;pending=null;goose.route=[];goose.yaw=angle(goose,t);action(t);
+      }else{
+        if(pending&&time>goose.nextPlan&&(!goose.route.length||pending.id==='hat')){
+          goose.route=map.path(goose,pending);goose.nextPlan=time+.42;
+        }
+        follow(goose,dt,speed,false);
+      }
+      if(w!==wet(goose.x,goose.z)){send('sound','splash');send('burst',goose,'blue');}
+      if(goose.holding)Object.assign(goose.holding,{x:goose.x,z:goose.z,h:1.34});
+      if(items.hat.state==='home')Object.assign(items.hat,{x:npcs[0].x,z:npcs[0].z});
+      if(gateTime<0&&Math.abs(goose.z-2)<1&&Math.abs(goose.x+8.8)<.33)complete('gate');
+    }
+
+
+    function resume(n){
+      n.focus=null;n.last=null;
+      mode(n,'walk',14,pos(...n.routine[n.index]));
+    }
+    function recover(n,it){
+      n.focus=it;mode(n,'fetch',16,it);say(n,'找到了！');
+    }
+    function carry(n,it){
+      if(goose.holding===it){
+        goose.holding=null;pending=null;goose.startled=time+.53;
+        send('tip',n.name+'拿回了'+it.label+'，试试冲刺或躲进花丛');
+      }
+      n.carrying=it;it.state='carried';it.target=null;
+      n.focus=null;n.cool=3;send('sound','pick');say(n,'物归原主');
+      mode(n,'return',22,it.id==='hat'?pos(...n.routine[0]):it.home);
+    }
+    function perceive(n){
+      const it=goose.holding;
+      if(it&&it.owner===n&&see(n,goose)&&n.cool<=0){
+        if(n.mode!=='chase'&&n.mode!=='surprise')alarm(n,it);
+        return;
+      }
+      if(!['work','walk','listen','search'].includes(n.mode))return;
+      for(const o of n.owned){
+        if(o.owner!==n||o.state==='home'||o.state==='carried'||o.target==='pump')continue;
+        if(['placed','ground'].includes(o.state)&&see(n,o)&&!wet(o.x,o.z)&&!map.hidden(o)){
+          recover(n,o);return;
+        }
+        if(!n.missing.has(o.id)&&see(n,o.home)&&dist(n,o.home)<4.7){
+          n.missing.add(o.id);n.alert=16;n.last=pos(o.home.x,o.home.z);
+          mode(n,'search',6,n.last);say(n,o.label+'呢？');return;
+        }
+      }
+      if(noise&&noise.at> (n.heard??-1)&&time-noise.at<.46&&dist(n,noise)<noise.r){
+        n.heard=noise.at;n.last=pos(noise.x,noise.z);
+        n.yaw=angle(n,noise);mode(n,'listen',4.2,n.last);say(n,'？');
+      }
+    }
+    function think(n,dt){
+      if(n.flinch>0){
+        n.flinch=Math.max(0,n.flinch-dt);n.speed=0;
+        const x=n.x-Math.sin(n.yaw)*dt*.86,z=n.z-Math.cos(n.yaw)*dt*.86;
+        if(!map.blocked(x,z,true)){n.x=x;n.z=z;}
+        return;
+      }
+      n.speed=0;n.timer-=dt;n.alert-=dt;n.cool-=dt;n.repath-=dt;n.think-=dt;
+      if(n.think<=0&&!n.carrying&&n.mode!=='soaked'){
+        perceive(n);n.think=dist(n,goose)>19?.38:.105;
+      }
+      const it=n.focus;
+      if(n.key==='Farmer'&&spray>0&&dist(n,sites.pump)<2.25){
+        spray=0;complete('water');send('burst',n,'blue');say(n,'好凉！');
+        if(!n.carrying)mode(n,'soaked',1.9);
+      }
+      switch(n.mode){
+        case 'work':{
+          const task=n.routine[n.index];
+          n.yaw=turn(n.yaw,task[2]+Math.sin(time*1.4)*.32,dt*4);
+          if(n.timer<=0){n.index=life.period==='夜晚'?0:(n.index+1)%n.routine.length;resume(n);}
+          break;
+        }
+        case 'walk':
+          follow(n,dt,1.32,true);
+          if(!n.route.length||n.timer<0)mode(n,'work',3.35+n.index%3);
+          break;
+        case 'surprise':
+          n.yaw=turn(n.yaw,angle(n,n.last),dt*8);
+          if(n.timer<0)mode(n,'chase',11);
+          break;
+        case 'chase':{
+          const view=goose.holding===it&&see(n,goose);
+          if(view){
+            n.last=pos(goose.x,goose.z);
+            if(dist(n,goose)<1.03&&!wet(goose.x,goose.z)){carry(n,it);break;}
+          }else if(it&&it.target!=='pump'&&['ground','placed'].includes(it.state)&&see(n,it)&&!wet(it.x,it.z)){
+            recover(n,it);break;
+          }
+          if(n.timer<0||(!view&&(dist(n,n.last)<.82||map.hidden(goose)||!n.route.length))){
+            if(map.hidden(goose)&&it===goose.holding)complete('hide');
+            mode(n,'search',5.6,n.last);say(n,'跑哪儿了？');break;
+          }
+          if(n.repath<=0){n.route=map.path(n,n.last,true);n.repath=.31;}
+          follow(n,dt,n.incidents>1?3.8:3.36,true);
+          break;
+        }
+        case 'search':
+        case 'listen':
+          if(n.mode==='listen'&&dist(n,goose)<1.85&&map.sight(n,goose)){
+            // Residents arriving from the same path fan out along the listening arc.
+            n.yaw=turn(n.yaw,angle(n,goose),Math.min(1,dt*7));
+            for(const other of npcs){
+              if(other===n)continue;
+              const d=dist(n,other);if(d>=1.29)continue;
+              const lateral=(n.x-other.x)*Math.cos(n.yaw)-(n.z-other.z)*Math.sin(n.yaw);
+              const step=(lateral<0?-1:1)*Math.min(1.29-d,dt*1.36);
+              const x=n.x+step*Math.cos(n.yaw),z=n.z-step*Math.sin(n.yaw);
+              if(!map.blocked(x,z,true)){n.x=x;n.z=z;n.stride+=Math.abs(step)*4;n.speed=Math.abs(step)/dt;}
+            }
+            if(n.timer<0)resume(n);
+            break;
+          }
+          follow(n,dt,2.13,true);
+          if(!n.route.length)n.yaw+=dt*1.84;
+          if(n.timer<0)resume(n);
+          break;
+        case 'fetch':
+          if(!it||!['ground','placed'].includes(it.state)||n.timer<=0){resume(n);break;}
+          follow(n,dt,2.39,true);
+          if(dist(n,it)<1.39||(it.target==='spring'&&dist(n,sites.spring)<2.22)){mode(n,'bend',.58);}
+          break;
+        case 'bend':
+          if(n.timer<0){
+            if(it&&['ground','placed'].includes(it.state)&&(dist(n,it)<1.48||(it.target==='spring'&&dist(n,sites.spring)<2.34)))carry(n,it);
+            else resume(n);
+          }
+          break;
+        case 'return':{
+          const obj=n.carrying;
+          follow(n,dt,2.08,true);
+          Object.assign(obj,{x:n.x,z:n.z,h:1.2});
+          const home=obj.id==='hat'?n.routine[0]:[obj.home.x,obj.home.z];
+          if(dist(n,pos(...home))<1.04||n.timer<=0){
+            setHome(obj);n.carrying=null;resume(n);
+          }
+          break;
+        }
+        case 'soaked': if(n.timer<0)resume(n);break;
+      }
+    }
+    function tick(dt){
+      time+=dt;scatter=Math.max(0,scatter-dt);bell=Math.max(0,bell-dt);spray=Math.max(0,spray-dt);
+      if(gateTime>0){
+        if(![goose,...npcs].some(a=>dist(a,sites.gate)<1.46)&&map.gate.open){
+          map.gate.open=false;send('tip','农夫关上了木门，靠近门闩可以再打开');
+        }
+        gateTime=Math.max(0,gateTime-dt);
+        if(!gateTime)map.gate.open=true;
+      }else if(gateTime<0)gateTime=Math.min(0,gateTime+dt);
+      player(dt);life.tick(dt);
+      for(const n of npcs){
+        n.elapsed=(n.elapsed||0)+dt;
+        if(dist(n,goose)<19||n.elapsed>=.1||n.focus||n.carrying){
+          think(n,n.elapsed);n.elapsed=0;
+        }
+      }
+      for(const it of allItems){
+        if(['placed','ground'].includes(it.state)&&it.returnAt<time){
+          if(it.owner.focus===it&&!it.owner.carrying)resume(it.owner);
+          setHome(it);
+        }
+      }
+    }
+    function guide(){
+      let task=jobs.find(j=>j[0]===tracked);
+      if(life.ride)return null;
+      if(tracked==='picnic'){
+        const id=goose.holding?.id;
+        task=['picnic','','',T.feast.includes(id)&&!life.food.has(id)?id:life.nextFood(),'picnic'];
+      }
+      if(tracked==='nest'&&!life.memories.size)return life.treasures.reduce((a,b)=>dist(a,goose)<dist(b,goose)?a:b);
+      if(!task||done.has(tracked))return null;
+      if(tracked==='hide'&&!goose.holding)return items.hat;
+      if(tracked==='hide')return map.hides.reduce((a,b)=>dist(goose,a)<dist(goose,b)?a:b);
+      if(goose.holding&&task[3]!==goose.holding.id)return sites[destinations[goose.holding.id][0]];
+      if(task[3]&&items[task[3]].target===task[4]&&['ducks','nuts','grazing','catch','cafeBirds'].includes(tracked))return null;
+      if(task[3]&&goose.holding!==items[task[3]]&&!(tracked==='water'&&items.can.target==='pump'))return items[task[3]];
+      return sites[task[4]];
+    }
+    const life=T.life({map,goose,npcs,items,sites,item,site,destinations,complete,send,emit,mode,go,pickup,done,home:setHome,clock:()=>time});
+    const allItems=Object.values(items), verbs=Object.values(sites).filter(p=>p.verb);
+    for(const n of npcs)n.owned=allItems.filter(o=>o.owner===n);
+    function rest(){
+      if(dist(goose,sites.nest)>2.35)return;
+      time+=90;goose.snooze=time+3;life.setSky();life.rain=life.weather==='小雨'?1:0;
+      for(const n of npcs){
+        if(n.carrying){setHome(n.carrying);n.carrying=null;}
+        n.alert=n.cool=0;resume(n);
+      }
+      for(const it of allItems)if(it!==goose.holding)setHome(it);
+      map.gate.open=true;gateTime=0;
+    }
+    function save(){
+      const l=life;
+      return {version:2,time,tracked,x:goose.x,z:goose.z,done:[...done],held:goose.holding?.id,
+        incidents:npcs.map(n=>n.incidents),opened:map.lock.open,slots:l.slots.slice(),
+        ...Object.fromEntries(['memories','stamps','food','friends','bridges','seen'].map(k=>[k,[...l[k]]]))};
+    }
+    function restore(data){
+      if(!data||data.version!==2||!Array.isArray(data.done))return false;
+      for(const id of data.done)if(jobs.some(j=>j[0]===id))done.add(id);
+      if(Number.isFinite(data.time))time=clamp(data.time,0,1e8);
+      if(Number.isFinite(data.x)&&Number.isFinite(data.z)&&!map.blocked(data.x,data.z))Object.assign(goose,pos(data.x,data.z));
+      if(jobs.some(j=>j[0]===data.tracked)&&!done.has(data.tracked))tracked=data.tracked;
+      for(const [k,allowed] of Object.entries({memories:life.treasures.map(o=>o.id),stamps:T.secrets.map(s=>s[0]),food:T.feast,
+        friends:['Bird','Squirrel','Duck','Sheep','Cat','fish','birds'],bridges:[0,1,2],seen:T.areas.map((a,i)=>i)})){
+        if(Array.isArray(data[k]))for(const id of data[k])if(allowed.includes(id))life[k].add(id);
+      }
+      if(Array.isArray(data.slots))life.slots.forEach((_,i)=>{if(life.memories.has(data.slots[i]))life.slots[i]=data.slots[i];});
+      npcs.forEach((n,i)=>{if(Number.isSafeInteger(data.incidents?.[i]))n.incidents=clamp(data.incidents[i],0,1e6);});
+      if(data.opened===true)map.lock.open=true;
+      const held=allItems.find(o=>o.id===data.held);
+      if(held){goose.holding=held;Object.assign(held,{state:'held',x:goose.x,z:goose.z});}
+      life.foundWatch=done.has('watch');life.setSky();return true;
+    }
+    return {map,goose,npcs,items,sites,done,life,save,restore,rest,releaseItem(){pending=null;goose.route=[];drop();},nearest,actions,go,walk,honk,use,tick,guide,see,reach,
+      track(id){tracked=id;},get tracked(){return tracked;},get time(){return time;},
+      get bell(){return bell;},get scatter(){return scatter;},get spray(){return spray;}};
+  }
+  Object.assign(T,{newGame,jobs,angle,turn});
+})(globalThis.Trail);
+

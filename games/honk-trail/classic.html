@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="description" content="嘎嘎山道：当一只不讲理的大鹅，把旅人的帽子叼进石泉、把信藏进花丛，把山道搅得鸡飞狗跳。">
+  <title>嘎嘎山道</title>
+  <link rel="stylesheet" href="game.css?v=5">
+</head>
+<body>
+  <main id="app" class="app" aria-label="嘎嘎山道 3D 石泉场景">
+    <div id="backdrop" class="backdrop" aria-hidden="true"></div>
+    <canvas id="scene-canvas" class="scene-canvas" aria-label="石泉山路三维场景，点击草地让大鹅行走，点击物品让它叼起"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="paper-grain" aria-hidden="true"></div>
+
+    <div id="markers" class="markers"></div>
+    <div id="bubbles" class="bubbles" aria-hidden="true"></div>
+
+    <header id="hud" class="hud" hidden>
+      <div class="hud-left">
+        <span class="station-tag"><b>第 1 站</b><span>石泉</span></span>
+      </div>
+      <div id="task-list" class="task-list" role="list" aria-label="捣蛋清单"></div>
+      <div class="hud-right">
+        <button id="btn-mute" class="round-btn" type="button" aria-label="声音开关"></button>
+        <button id="btn-reset" class="round-btn" type="button" aria-label="重新开始"></button>
+      </div>
+    </header>
+
+    <button id="btn-honk" class="honk-btn" type="button" aria-label="大叫一声" hidden>
+      <span class="honk-text">嘎!</span>
+    </button>
+    <div id="hint" class="hint" role="status" aria-live="polite" hidden></div>
+    <div id="sheep-cue" class="sheep-cue" hidden>按「嘎」吓它们！</div>
+
+    <section id="start-screen" class="overlay start-overlay">
+      <div class="paper-card start-card">
+        <p class="kicker">3D 绘本 · 石泉捣蛋</p>
+        <h1>嘎嘎山道</h1>
+        <p class="start-desc">当一只不讲理的大鹅，<br>把整条山道搅得鸡飞狗跳。</p>
+        <div class="start-actions">
+          <button id="btn-start" class="ink-btn primary-btn" type="button" disabled>正在进山…</button>
+        </div>
+        <p id="postcard-note" class="postcard-note" hidden></p>
+      </div>
+    </section>
+
+    <section id="complete-screen" class="overlay complete-overlay" hidden>
+      <div class="postcard" role="dialog" aria-modal="true" aria-labelledby="postcard-title">
+        <div class="postcard-photo">
+          <img id="postcard-img" src="classic-cover.jpg" alt="石泉站的捣蛋现场">
+        </div>
+        <div class="postcard-info">
+          <div class="postcard-stamp" aria-hidden="true">
+            <span>石泉</span>
+            <b>1</b>
+          </div>
+          <p class="postcard-kicker">山道明信片 · 第 1 站</p>
+          <h2 id="postcard-title">石泉站</h2>
+          <p class="postcard-icons" aria-hidden="true"></p>
+          <div class="postcard-actions">
+            <button id="btn-keep" class="ink-btn primary-btn" type="button">收下明信片</button>
+            <button id="btn-replay" class="ink-btn secondary-btn" type="button">再玩一遍</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div id="error-box" class="error-box" role="alert" hidden>
+      <span id="error-text">场景加载失败</span>
+      <button id="btn-reload" class="ink-btn secondary-btn" type="button">刷新</button>
+    </div>
+  </main>
+
+  <script src="vendor/three-0.149.0.min.js" defer></script>
+  <script src="vendor/gltf-loader-r149.js" defer></script>
+  <script src="icons.js?v=1" defer></script>
+  <script src="honk-style.js?v=4" defer></script>
+  <script src="sound.js?v=3" defer></script>
+  <script src="game.js?v=6" defer></script>
+</body>
+</html>

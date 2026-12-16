@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <title>嘎嘎山道 · 七区山谷游记</title>
+  <link rel="stylesheet" href="village.css?v=18">
+</head>
+<body>
+<main id="app">
+  <canvas id="valley" aria-label="山谷，点地面行走，点物品叼起"></canvas>
+  <div class="paper"></div>
+  <section id="intro">
+    <article class="card invitation">
+      <h1>嘎嘎山道</h1>
+      <p class="subtitle">山谷游记</p>
+      <button class="gold" id="start" disabled>正在进山…</button>
+    </article>
+  </section>
+  <div id="play" hidden>
+    <header>
+      <button id="atlas" aria-label="打开地图"><svg viewBox="0 0 32 32"><path d="M3 7l8-3 10 3 8-3v21l-8 3-10-3-8 3zM11 4v21M21 7v21"/></svg></button>
+      <button id="book" aria-label="捣蛋手册" title="捣蛋手册 Q"><svg viewBox="0 0 32 32"><rect x="5" y="3" width="23" height="26" rx="4"/><path d="M11 3v26m4-14 3 3 6-7"/></svg></button>
+      <div class="spacer"></div>
+      <button id="mute" aria-label="声音开关"></button>
+      <button id="settings" aria-label="帮助和重开">?</button>
+    </header>
+    <button id="cargo" hidden aria-label="物品用途" title="物品用途 C"></button>
+    <div id="uses" hidden></div>
+    <button id="pointer" hidden></button>
+    <div id="notice" role="status" hidden></div>
+
+    <div id="stick" aria-label="拖动行走，推到底奔跑"><span></span></div>
+    <div id="controls">
+      <button id="skill" aria-label="展翅" title="按住展翅，嘎叫威慑">展翅</button>
+      <button id="quiet" aria-label="切换轻步">轻步</button>
+      <button id="use">叼起</button>
+      <button class="gold" id="honk">嘎!</button>
+    </div>
+  </div>
+  <section id="overlay" hidden>
+    <article class="card panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+      <button id="close" aria-label="关闭">×</button>
+      <h2 id="panel-title"></h2>
+      <div id="content"></div>
+    </article>
+  </section>
+</main>
+<script src="vendor/three-0.149.0.min.js"></script>
+<script src="vendor/gltf-loader-r149.js"></script>
+<script src="icons.js"></script>
+<script src="honk-style.js?v=4"></script>
+<script src="sound.js?v=18"></script>
+<script src="world.js?v=18"></script>
+<script src="chapter.js?v=18"></script>
+<script src="life.js?v=18"></script>
+<script src="simulation.js?v=18"></script>
+<script src="meadow.js?v=18"></script>
+<script src="finishes.js?v=19"></script>
+<script src="brook.js?v=19"></script>
+<script src="turf.js?v=19"></script>
+<script src="landscape.js?v=19"></script>
+<script src="valley-view.js?v=19"></script>
+<script src="gander.js?v=18"></script>
+<script src="light.js?v=19"></script>
+<script src="village-view.js?v=19"></script>
+<script src="village.js?v=18"></script>
+</body>
+</html>

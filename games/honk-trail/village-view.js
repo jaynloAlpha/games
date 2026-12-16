@@ -1,0 +1,399 @@
+(function(T){
+  'use strict';
+  T.bearing=-.236;
+  const G=THREE, v=new G.Vector3();
+  async function view(canvas,game){
+    const low=matchMedia("(pointer:coarse)").matches||innerWidth<620;
+    const renderer=new G.WebGLRenderer({canvas,antialias:!low,alpha:false,powerPreference:'high-performance'});
+    renderer.outputEncoding=G.sRGBEncoding;
+    renderer.shadowMap.enabled=true;renderer.shadowMap.type=G.PCFSoftShadowMap;
+    const scene=new G.Scene(),cam=new G.PerspectiveCamera(36,1,.1,145);
+    scene.background=new G.Color(0xc6e2e4);
+    scene.fog=new G.Fog(0xc6e2e4,14,43);
+    const sun=new G.DirectionalLight(0xffefce,.83);
+    sun.castShadow=true;sun.shadow.mapSize.setScalar(low?1024:2048);
+    Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:1,far:85});
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.radius=2.8;sun.shadow.bias=-.00031;sun.shadow.normalBias=.018;
+    const sky=new G.HemisphereLight(0xcde3ff,0xffd2b4,.75);scene.add(sun,sun.target,sky);
+    const glb=await new G.GLTFLoader().loadAsync('art/village.glb?v=19');
+    const library=glb.scene;T.palette(library);
+    function spawn(name){
+      const src=library.getObjectByName(name);
+      if(!src){const m=T.accessory(name);if(!m)throw new Error('Missing model '+name);scene.add(m);return m;}
+      const o=src.clone();o.position.set(0,0,0);scene.add(o);return o;
+    }
+    const land=T.landscape(scene,game,spawn);
+    const {goose:g,npcs,items,sites}=game;
+    const l=game.life,hero=spawn('GooseRoot');
+    const part=name=>hero.getObjectByName('Goose'+name);
+    const head=part('Head');
+    const actors=npcs.map(n=>{
+      const obj=spawn(n.key);if(n.key==='Kid')obj.scale.setScalar(.79);
+      const bones=new Map();
+      obj.traverse(node=>bones.set(node.name,node));
+      const get=s=>bones.get(n.key+s);
+      return {obj,get,startle:0,suspicion:0,hands:new G.Vector3(),left:get('ArmL'),right:get('ArmR')};
+    });
+    const props=Object.fromEntries(Object.values(items).map(it=>[it.id,spawn(it.model)]));
+    props.letter.scale.multiplyScalar(1.4);props.hat.scale.setScalar(1.38);props.apple.scale.setScalar(1.25);
+    const gate=spawn('Rail');
+    const birds=[],sheep=[];
+    for(let i=0;i<3;i++){birds.push(spawn('Bird'));sheep.push(spawn('Sheep'));}
+    const flockParts=[...birds,...sheep].map((m,i)=>{
+      const get=k=>m.getObjectByName((i<3?'Bird':'Sheep')+k);
+      return {head:get('Head'),tail:get('Tail'),feet:[0,1,2,3].map(j=>get('Foot'+j))};
+    });
+    const cameraProp=spawn('Camera'),mail=spawn('PropLetter'),hoe=spawn('Hoe');
+    const tools=[cameraProp,mail,hoe,...['Croissant','Posy','Bell','Nut','Trout','Cup','Kite'].map(spawn)];
+    const bell=spawn('Bell');bell.scale.setScalar(1.43);
+    // The farmhouse pump and stone trough.
+    function box(x,y,z,w,h,d,c){
+      const m=new G.Mesh(T.roundBlock(w,h,d),new G.MeshLambertMaterial({color:new G.Color(c).convertSRGBToLinear()}));
+      m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;scene.add(m);return m;
+    }
+    const pump=sites.pump;
+    spawn('Pump').position.set(pump.x,0,pump.z);
+    const gatePost=box(-8.8,.85,1,.184,1.7,.17,0x87542c);
+    // The bouquet has a warm silhouette. Reserve it for the collectible.
+    const shade=document.createElement('canvas');
+    shade.width=shade.height=64;
+    const ctx=shade.getContext('2d'),grad=ctx.createRadialGradient(32,32,0,32,32,32);
+    grad.addColorStop(0,'#090501da');grad.addColorStop(.52,'#09050166');grad.addColorStop(1,'#09050100');
+    ctx.fillStyle=grad;ctx.fillRect(0,0,64,64);
+    const contact=new G.CircleGeometry(1,20),sm=new G.MeshBasicMaterial({map:new G.CanvasTexture(shade),transparent:true,depthWrite:false,opacity:.73});
+    const dark=[hero,...actors.map(a=>a.obj),...birds,...sheep,props.apple,props.carrot].map(obj=>{
+      const m=new G.Mesh(contact,sm);m.rotation.x=-Math.PI/2;
+      const r=birds.includes(obj)?.29:obj===props.apple||obj===props.carrot?.43:.65;m.scale.set(r,r*.72,1);scene.add(m);return {obj,m};
+    });
+    const ring=new G.Mesh(new G.RingGeometry(.276,.346,32),new G.MeshBasicMaterial({color:0xfffbce,side:G.DoubleSide}));
+    ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);let ringTime=0;
+    // The active prop gets a little enamel glint and a ring on its actual surface.
+    const cues=[0,1].map(i=>{
+      const mat=new G.MeshBasicMaterial({color:i?0xffcb3a:0xfffbdf,transparent:true,side:G.DoubleSide,depthWrite:false});
+      const ring=new G.Mesh(new G.RingGeometry(.364,.412,40),mat);
+      const glint=new G.Mesh(new G.OctahedronGeometry(.126),mat);
+      ring.rotation.x=-Math.PI/2;
+      scene.add(ring,glint);return {ring,glint};
+    });
+    let active,tracked;
+    function hint(a,b){active=a;tracked=b;}
+    function accent({ring,glint},p,t,i){
+      const visible=!!p&&T.dist(g,p)<17;
+      ring.visible=glint.visible=visible;if(!visible)return;
+      const h=T.floor(p.x,p.z),phase=sin(t*3.7);
+      ring.position.set(p.x,h+.061,p.z);
+      ring.scale.setScalar((p.range>2?1.91:1)+.071*phase);
+      ring.material.opacity=.84+.16*phase;
+      glint.position.set(p.x,h+(p.h||.56)+(p.model?.58:.67)+.09*phase,p.z);
+      glint.rotation.y=t*1.8;glint.scale.set(i?1:.68,i?1.52:.93,i?1:.68);
+    }
+    const wakes=Array.from({length:4},()=>{
+      const m=new G.Mesh(new G.RingGeometry(.92,1,38),
+        new G.MeshBasicMaterial({color:0xd4fff2,transparent:true,depthWrite:false,side:G.DoubleSide}));
+      m.rotation.x=-Math.PI/2;m.visible=false;scene.add(m);return m;
+    });
+    let lastWake=-1;
+    const particles=[],fragment=new G.IcosahedronGeometry(1);
+    const colors={leaf:0xbdda55,flour:0xfff7e0,pink:0xff6c66,gold:0xffd35a,apple:0xef3720,blue:0x7ce7ff,call:0xfff5ce};
+    const paints={};
+    function burst(p,col,n=14){
+      paints[col]??=new G.MeshBasicMaterial({color:new G.Color(colors[col]).convertSRGBToLinear()});
+      for(let i=0;i<n;i++){
+        const a=i*6.283/n+Math.random()*.32;
+        const m=new G.Mesh(fragment,paints[col]),r=col==='apple'?.15:.056+Math.random()*.042;
+        m.scale.setScalar(r);if(col==='leaf')m.scale.set(.057,.016,.159);
+        m.position.set(p.x,T.floor(p.x,p.z)+(col==='apple'?2.39:p.h||.92),p.z);
+        scene.add(m);particles.push({m,x:Math.cos(a)*(1+Math.random()),z:Math.sin(a)*1.64,y:1.4+Math.random()*2,life:.87});
+      }
+    }
+    function move(p){ring.position.set(p.x,T.floor(p.x,p.z)+.076,p.z);ring.visible=true;ringTime=.46;}
+    const sin=Math.sin,cos=Math.cos;
+    const animateValley=T.valleyView(scene,game,spawn,actors,sun,sky,burst);
+    const pose=T.gander(game,hero,part,burst);
+    let idle=0;
+    function animate(dt){
+      const t=game.time+idle,w=T.wet(g.x,g.z);
+      pose(t,dt,w);
+      accent(cues[0],active===tracked?null:active,t,0);accent(cues[1],tracked,t,1);
+      if(w&&!l.ride&&t-lastWake>(g.speed>.3?.31:1.36)){
+        const m=wakes.find(q=>!q.visible);
+        if(m){m.visible=true;m.position.set(g.x,-.241,g.z);lastWake=m.userData.start=t;}
+      }
+      for(const m of wakes)if(m.visible){
+        const age=(t-m.userData.start)/1.14;
+        m.visible=age<1&&age>=0;m.scale.setScalar(.29+age*.71);m.material.opacity=.75*(1-age);
+      }
+      if(l.dive&&Math.random()<dt*9)burst({...g,h:.05},'blue',2);
+      npcs.forEach((n,i)=>{
+        const {obj,get,hands,left,right}=actors[i],stride=sin(n.stride)*Math.min(1,n.speed||0),shocked=n.flinch>0||n.mode==='surprise'||n.mode==='soaked';
+        const tool=tools[i];
+        obj.visible=T.dist(n,g)<(low?14:23);tool.visible=false;
+        if(!obj.visible)return;
+        const work=n.mode==='work',bend=n.mode==='bend'?sin(n.timer/.58*Math.PI):0;
+        const carry=!!n.carrying, watering=work&&i===2;
+        const actor=actors[i],searching=n.mode==='search'||n.mode==='listen';
+        // A single recoil when something registers. Don't bounce throughout a long alert.
+        const enter=shocked&&!actor.wasShocked;
+        actor.wasShocked=shocked;
+        actor.startle=enter?.42:Math.max(0,actor.startle-dt);
+        const jump=sin(Math.PI*actor.startle/.42);
+        obj.position.set(n.x,T.floor(n.x,n.z)+jump*.138,n.z);obj.rotation.y=n.yaw;
+        const chest=get('Chest');
+        const watching=game.see(n,g)&&(n.alert>0||shocked||T.dist(n,g)<3.75);
+        const delta=T.angle(n,g)-n.yaw;
+        const tilt=watching?T.clamp(Math.atan2(sin(delta),cos(delta)),-.91,.91):
+          (n.mode==='search'?.68:n.mode==='listen'?.41:.16)*sin(t*2.5+i);
+        const mix=dt?1-Math.exp(-dt*12):1,face=get('Head');
+        const recoil=sin(Math.PI*T.clamp((n.flinch||0)/.68,0,1));
+        const chase=n.mode==='chase';
+        actor.suspicion+=((searching?1:0)-actor.suspicion)*mix;
+        const scan=actor.suspicion,wide=shocked?1:0;
+        const eyes=get('Eyes'),gasp=get('Gasp'),smile=get('Smile');
+        const blink=Math.min(1,.07+Math.abs((t+i*1.184)%3.973-.1)*15);
+        eyes.scale.y=shocked?1.22:blink*(1-.16*scan-(chase?.19:0));
+        eyes.position.x+=((watching?.016*sin(tilt):.017*scan*sin(t*2.5+i+.63))-eyes.position.x)*mix;
+        gasp.visible=shocked||searching;
+        gasp.scale.setScalar(shocked?.86+.36*jump:.56);
+        smile.visible=!gasp.visible;
+        smile.rotation.z=chase?Math.PI:0;
+        smile.position.y=n.key==='Farmer'?(chase?-.177:-.199):(chase?-.128:-.164);
+        smile.position.z=n.key==='Farmer'?.375:.401;
+        gasp.position.y=n.key==='Farmer'?-.193:-.142;
+        gasp.position.z=n.key==='Farmer'?.38:.398;
+        smile.scale.x=work?1:.82;
+        chest.rotation.x=.64*bend+(watering?.16+.13*sin(t*3):0)+.051*Math.abs(stride)
+          +(chase?.168:0)-.255*recoil-.16*jump;
+        chest.rotation.z=.064*stride;
+        chest.position.y=.83+.032*Math.abs(stride)+.011*sin(2*t+i);
+        face.rotation.y+=(tilt-face.rotation.y)*mix;
+        face.rotation.x+=((chase?-.185:searching?-.086:watching?.126:work?.012:-.105)-(shocked?.23:0)-face.rotation.x)*mix;
+        face.rotation.z+=((n.mode==='listen'?.17:0)-face.rotation.z)*mix;
+
+        for(const [side,tag] of [[-1,'L'],[1,'R']]){
+          const brow=get('Brow'+tag);
+          const lift=.023*wide+scan*(side===1?.032:-.012)-(chase?.022:0);
+          brow.position.y+=(.131+lift-brow.position.y)*mix;
+          brow.position.z=.379-(brow.position.y-.131)*.37;
+          brow.rotation.z+=(side*(chase?.36:shocked?-.29:scan*.24*side-.11)-brow.rotation.z)*mix;
+          get('Leg'+tag).rotation.x=side*stride*.55;
+          get('Leg'+tag).position.y=.71+.071*Math.max(0,-side*cos(n.stride))*Math.abs(stride);
+          const arm=get('Arm'+tag);
+          const reach=shocked?-1.74-.82*jump+.21*side:carry||bend?-1.24:work?
+            (i===0?-1.79+.12*sin(1.9*t):-1.15+.17*sin(3*t+i)):
+            searching&&side===1?-2.27+sin(t*2.5+i)*.12:chase?-.84-side*stride*.71:-.12-side*stride*.53;
+          arm.rotation.x+=(reach-arm.rotation.x)*mix;
+          arm.rotation.y+=(side*(work||carry?-.345:0)-arm.rotation.y)*mix;
+          arm.rotation.z+=(side*(shocked?.47+.35*jump:searching&&side===1?.39:work||carry?-.106:chase?.28:.12)-arm.rotation.z)*mix;
+        }
+        obj.updateMatrixWorld(true);
+
+        // The prop follows the midpoint between the two animated palms.
+        hands.set(-.066,-.617,.11).applyMatrix4(left.matrixWorld);
+        hands.lerp(v.set(.066,-.617,.11).applyMatrix4(right.matrixWorld),.5);
+        tool.visible=work&&(i!==1||items.letter.state==='home');
+        if(tool.visible){
+          tool.scale.setScalar(i>=3?.72:1);tool.position.copy(hands);
+          tool.position.y+=i===0?.088:i>=3?-.117:0;
+          tool.rotation.set(i===2?-.81+.33*sin(t*3):-.1,n.yaw,0,'YXZ');
+        }
+      });
+      for(const it of Object.values(items)){
+        const obj=props[it.id],angle=it.id==='letter'?.27:.07;
+        obj.visible=it.state==='held'||T.dist(g,it)<18;
+        if(!obj.visible)continue;
+        obj.rotation.set(0,angle,0);
+        if(it.state==='held'){
+          if(it.drag){
+            obj.position.set(0,-.115,.65).applyMatrix4(head.matrixWorld);
+            obj.position.y=Math.max(T.floor(obj.position.x,obj.position.z)+.06,obj.position.y-.247);
+          }
+          else obj.position.set(0,-.075,it.id==='hat'?.788:.565).applyMatrix4(head.matrixWorld);
+          obj.rotation.set(.084,g.yaw*.53,.14);
+          if(it.drag)obj.rotation.set(.51,hero.rotation.y,0,'YXZ');
+          if(it.id==='carrot')obj.rotation.z=1.31;
+        }else if(it.state==='carried'){
+          const n=it.owner;
+          const handler=actors[npcs.indexOf(n)];
+          obj.visible=handler.obj.visible;
+          obj.position.copy(handler.hands);obj.position.y-=.129;
+          obj.rotation.y=n.yaw;
+        }else if(it.id==='hat'&&it.state==='home'){
+          const skull=actors[0].get('Head');
+          obj.position.set(0,.324,.046).applyMatrix4(skull.matrixWorld);
+          skull.getWorldQuaternion(obj.quaternion);
+        }else{
+          const bob=it.target==='spring'||T.wet(it.x,it.z)?.051*sin(3.5*t):0;
+          const onGround=(it.state==='home'||it.state==='ground')&&it.h<.1&&it.h>0&&!T.wet(it.x,it.z);
+          obj.position.set(it.x,T.floor(it.x,it.z)+(onGround?.012:it.h)+bob,it.z);
+          if(it.id==='letter'&&it.state!=='home')obj.rotation.x=-1;
+        }
+      }
+      gate.rotation.y=T.turn(gate.rotation.y,game.map.gate.open?0:-Math.PI/2,Math.min(1,dt*9));
+      gate.position.set(-8.8+cos(gate.rotation.y),0,1-sin(gate.rotation.y));
+      gatePost.material.color.setHex(game.map.gate.open?0x226f52:0xdb3f22);
+      bell.position.set(9.3,2.55,-6.84);bell.rotation.z=sin(t*18)*game.bell*.22;
+      for(let i=0;i<3;i++){
+        const a=2.094*i+.61;
+        const u=birds[i],fed=items.bread.target==='birds';
+        u.position.set(sites.birds.x+cos(a)*(fed?.394:.679),Math.abs(sin(t*5+i))*.084,sites.birds.z+sin(a)*.49);
+        u.rotation.y=T.angle(u.position,sites.birds);
+        const peck=Math.max(0,sin((fed?6:3)*t+2*i))**5;
+        flockParts[i].head.rotation.set(.76*peck,.26*sin(t*3+i),0);
+        flockParts[i].tail.rotation.x=-.24*peck;
+        for(const tag of ['L','R'])u.getObjectByName('BirdWing'+tag).rotation.z=(tag==='L'?-1:1)*(-.82+.28*sin(t*11+i));
+        const sheepObj=sheep[i],q=Math.min(1,game.scatter)*Math.min(1,(4.4-game.scatter)*1.75);
+        sheepObj.position.set(sites.flock.x+(i-1)*(1.24+.66*q),q*.36*Math.abs(sin(9*t+i)),sites.flock.z+(i===1?-.61:.42)-q*(1+i*.26));
+        const lamb=flockParts[i+3],graze=(1-q)*Math.max(0,sin(t*1.14+i*1.7));
+        lamb.head.rotation.set(graze*.97-.263*q,.29*sin(t*1.42+i),.072*cos(t*2+i));
+        lamb.head.position.y=.602-.24*graze;
+        lamb.tail.rotation.y=.48*sin(t*4+i);
+        lamb.feet.forEach((foot,j)=>foot.rotation.x=q*(j<2?-.61:.53)*sin(t*13));
+        sheepObj.rotation.y=.29*sin(t+i*2)+(1-i)*.44+q*(i-1)*1.42;
+      }
+      animateValley(t,dt);
+      for(const {m,obj} of dark){const {x,y,z}=obj.position,h=T.floor(x,z);m.visible=obj.visible&&y<h+.39&&!T.wet(x,z);m.position.set(x,h+.028,z);}
+      if(game.spray>0&&Math.random()<dt*14)burst(sites.pump,'blue',4);
+      if(ring.visible){ringTime-=dt;ring.scale.setScalar(1+ringTime);ring.visible=ringTime>0;}
+      for(let i=particles.length-1;i>=0;i--){
+        const p=particles[i];p.life-=dt;p.y-=dt*10;
+        p.m.position.addScaledVector(v.set(p.x,p.y,p.z),dt);
+        if(p.m.material===paints.leaf){p.m.rotation.x+=dt*7;p.m.rotation.z+=dt*14;}
+        if(p.life<=0){scene.remove(p.m);particles.splice(i,1);}
+      }
+
+    }
+
+    let x=5,z=2,lookY=.75,half=6,zoom=1,width=1,height=1,ratio=low?1.15:1.5,slow=0,fast=0;
+    const ray=new G.Raycaster(),mouse=new G.Vector2();
+    function resize(){
+      width=canvas.clientWidth;height=canvas.clientHeight;
+      renderer.setPixelRatio(Math.min(devicePixelRatio||1,ratio));renderer.setSize(width,height,false);
+    }
+    resize();window.addEventListener('resize',resize);
+    function camera(dt,intro,cover){
+      const aspect=width/height,narrow=aspect<.92;
+      const lead=intro?0:T.smooth(1.8,6,g.speed||0)*.71;
+      const fx=cover?7.86:intro?g.x-(narrow?-.35:1.98):g.x+.247+sin(g.yaw)*lead;
+      const fz=cover?3.66:intro?g.z-(narrow?1.47:1.99):g.z-.91+cos(g.yaw)*lead;
+      const target=cover?3.06:intro?(narrow?3.67/aspect:4.29):Math.max(3.94,3.36/aspect)*zoom;
+      const k=dt===0||intro?1:1-Math.exp(-dt*8.3);
+      x+=(fx-x)*k;z+=(fz-z)*k;half+=(target-half)*k;
+      const elev=intro?.339:(narrow?.69:.567)+.14*(zoom-1);
+      const yaw=intro?-.409:T.bearing;
+      lookY+=((intro?T.floor(g.x,g.z)+1.04:T.floor(g.x,g.z)+.75)-lookY)*k;
+      const y=lookY;
+      const distance=half/Math.tan(cam.fov*Math.PI/360);
+      const r=distance*cos(elev);
+      cam.aspect=aspect;cam.updateProjectionMatrix();
+      cam.position.set(x+r*sin(yaw),y+distance*sin(elev),z+r*cos(yaw));
+      cam.lookAt(x,y,z);cam.updateMatrixWorld();
+      scene.fog.near=distance+5.2;scene.fog.far=distance+36;
+      // Snap the light in its own texel grid. Moving one metre at a time
+      // made high-contrast leaf shadows crawl each time the camera followed.
+      const pitch=28/sun.shadow.mapSize.x;
+      const u=Math.round((10*x-15*z)/(Math.sqrt(325)*pitch))*pitch;
+      const v=Math.round((15*x+10*z)*21/(Math.sqrt(325*766)*pitch))*pitch*Math.sqrt(766)/21;
+      const sx=(10*u+15*v)/Math.sqrt(325),sz=(10*v-15*u)/Math.sqrt(325);
+      sun.position.set(sx-15,21,sz-10);sun.target.position.set(sx,0,sz);
+      land({x:g.x,z:g.z,yaw,elev},game.time+idle,Math.max(22,half*aspect+10));
+    }
+    function screen(p,h=0){
+      v.set(p.x,T.floor(p.x,p.z)+h,p.z).project(cam);
+      return {x:(v.x+1)*width/2,y:(1-v.y)*height/2,behind:v.z>1};
+    }
+    function ground(u,w){
+      mouse.set(2*u/width-1,1-2*w/height);ray.setFromCamera(mouse,cam);
+      const {origin:a,direction:b}=ray.ray;
+      let y=0,p;
+      // March to the first intersection, then bisect. Fixed point iteration
+      // oscillates if a slope is steeper than the camera ray.
+      let lo=0,hi=0;
+      do{lo=hi;hi+=.25;p=ray.ray.at(hi,v);}while(hi<115&&p.y>T.floor(p.x,p.z));
+      for(let i=0;i<9;i++){
+        const m=(lo+hi)*.5;p=ray.ray.at(m,v);
+        if(p.y>T.floor(p.x,p.z))lo=m;else hi=m;
+      }
+      return T.pos(T.clamp(p.x,-38,38),T.clamp(p.z,-26,26));
+    }
+    const daylight=T.daylight(renderer,scene,cam,sun,low);
+    function draw(){daylight(half/Math.tan(cam.fov*Math.PI/360),ratio>1);}
+    function render(dt,intro,cover){
+      if(intro)idle+=dt;
+      if(!intro&&dt>0){
+        const cap=low?1.15:1.5,min=low?.83:1;
+        slow=dt>.041?slow+1:Math.max(0,slow-2);
+        fast=dt<.022?fast+1:0;
+        if(slow>=55&&ratio>min){ratio=Math.max(min,Math.min(devicePixelRatio||1,ratio)-.2);resize();slow=0;}
+        if(fast>=240&&ratio<cap){ratio=Math.min(cap,ratio+.1);resize();fast=0;}
+      }
+      HonkStyle.uniforms.uTime.value=game.time+idle;
+      animate(dt);T.artTime(game.time+idle,sun.intensity);camera(dt,intro,cover);draw();
+    }
+    function postcard(){
+      const old=cam.clone();
+      cam.aspect=1.6;cam.fov=39;cam.updateProjectionMatrix();
+      draw();
+      const out=document.createElement('canvas');out.width=960;out.height=600;
+      out.getContext('2d').drawImage(canvas,0,0,960,600);
+      cam.copy(old);return out.toDataURL('image/jpeg',.91);
+    }
+    // A single offscreen contact sheet, rendered only on first opening the diary.
+    // Use the same artwork as the objects the player needs to find.
+    let stamps;
+    function stamp(id){
+      if(!stamps){
+        stamps=new Map();
+        const names={tree:'Apple',clock:'Bell',flowers:'Hedge',pump:'Pump',gate:'Rail',flock:'Sheep',
+          birds:'Bird',spring:'FountainRoot',plates:'Plate',sail:'Mill',fold:'Sheep',nest:'Nest',
+          picnic:'Basket',tunnel:'TreeFir',pot:'Mushroom'};
+        const catalog=new Map();
+        for(const it of Object.values(items))catalog.set(it.id,it.model);
+        for(const j of T.jobs){
+          const k=j[3]||j[4];
+          if(!catalog.has(k))catalog.set(k,names[k]||sites[k]?.shape||'Posy');
+        }
+        for(const [,shape] of T.treasures)catalog.set(shape,shape);
+        const catalogScene=new G.Scene(),tile=72,cols=Math.ceil(Math.sqrt(catalog.size)),size=cols*tile;
+        const light=new G.DirectionalLight(0xfff1ce,.84);light.position.set(-7,10,6);
+        catalogScene.add(light,new G.HemisphereLight(0xfff8ff,0xffe3bb,.88));
+        const sheet=new G.WebGLRenderTarget(size,size),eye=new G.OrthographicCamera(0,cols,cols,0,.01,45);
+        eye.position.z=20;
+        let i=0;
+        for(const model of catalog.values()){
+          const obj=spawn(model);catalogScene.add(obj);
+          obj.rotation.set(.39,-.43,-.11,'XYZ');
+          const bounds=new G.Box3().setFromObject(obj),s=bounds.getSize(new G.Vector3());
+          const f=.84/Math.max(s.x,s.y,.01);
+          obj.scale.multiplyScalar(f);
+          obj.position.copy(bounds.getCenter(new G.Vector3())).multiplyScalar(-f);
+          obj.position.x+=i%cols+.5;obj.position.y+=Math.floor(i/cols)+.5;i++;
+        }
+        const alpha=renderer.getClearAlpha();
+        renderer.setRenderTarget(sheet);renderer.setClearAlpha(0);
+        renderer.render(catalogScene,eye);
+        const pixels=new Uint8Array(size*size*4);
+        renderer.readRenderTargetPixels(sheet,0,0,size,size,pixels);
+        renderer.setRenderTarget(null);renderer.setClearAlpha(alpha);sheet.dispose();
+        const out=document.createElement('canvas');out.width=out.height=tile;
+        const c=out.getContext('2d'),data=c.createImageData(tile,tile);
+        i=0;
+        for(const key of catalog.keys()){
+          for(let row=0;row<tile;row++){
+            const a=4*((Math.floor(i/cols)*tile+row)*size+(i%cols)*tile);
+            data.data.set(pixels.subarray(a,a+4*tile),4*(tile-1-row)*tile);
+          }
+          for(let p=0;p<data.data.length;p+=4)if(data.data[p+3]){
+            for(let n=0;n<3;n++)data.data[p+n]=255*Math.pow(data.data[p+n]/255,.4545);
+          }
+          c.putImageData(data,0,0);stamps.set(key,out.toDataURL());i++;
+        }
+      }
+      return stamps.get(id);
+    }
+    function scale(f){zoom=T.clamp(zoom*f,.71,1.83);}
+    return {render,screen,ground,burst,move,scale,postcard,hint,stamp};
+  }
+  T.view=view;
+})(globalThis.Trail);
+

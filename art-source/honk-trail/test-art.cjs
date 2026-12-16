@@ -1,0 +1,158 @@
+'use strict';
+// Check Blender exports, terrain triangles, navigation and gameplay-driven poses.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const folder=path.join(__dirname,'../../games/honk-trail');
+for(const f of ['world','chapter','life','simulation','gander'])require(path.join(folder,f+'.js'));
+const T=globalThis.Trail,G=require(path.join(folder,'vendor/three-0.149.0.min.js'));
+const data=fs.readFileSync(path.join(folder,'art/village.glb'));
+const gltf=JSON.parse(data.toString('utf8',20,20+data.readUInt32LE(12)));
+const names=new Map(gltf.nodes.map(o=>[o.name,o]));
+const game=T.newGame(),map=game.map;
+for(const {key} of game.npcs){
+  for(const part of ['Eyes','BrowL','BrowR','Smile','Gasp','Head','Chest','ArmL','ArmR'])assert.ok(names.has(key+part),key+part);
+}
+for(const obj of ['SheepHead','SheepTail','BirdHead','BirdWingR','DogHead','RabbitHead','Hedge','Verge','Posy'])
+  assert.ok(names.has(obj),obj);
+// Each tint and UV must have a value for every vertex before palette batching.
+for(const id of ['Tree0Root','Tree1Root','Hedge','Apple','Verge','Posy','Stall','Rail','Bench','Barn','Clock']){
+  const o=names.get(id);
+  assert.ok(o&&o.mesh!=null,'missing prefab '+id);
+  for(const {attributes:a} of gltf.meshes[o.mesh].primitives){
+    const count=gltf.accessors[a.POSITION].count;
+    assert.equal(gltf.accessors[a.TEXCOORD_0]?.count,count,id+' uv');
+    if(['Tree0Root','Tree1Root','Hedge','Apple','Verge','Posy'].includes(id))
+      assert.equal(gltf.accessors[a.COLOR_0]?.count,count,id+' vertex color');
+  }
+}
+for(const id of ['FountainWater','SpringJets','SpringGoose','GooseScarf'])assert.ok(names.has(id),id);
+assert.ok(names.get('GooseNeck').children.includes(gltf.nodes.indexOf(names.get('GooseScarf'))));
+assert.equal(map.blocked(game.items.apple.x,game.items.apple.z),false);
+console.log('OK orchard tint, fibre UVs, fountain parts, scarf attachment and fallen apple');
+assert.equal(T.pads.length,7);
+let samples=0;
+for(const pad of T.pads){
+  const {model,x,z,w,d,c,s,porch,size,y}=pad;
+  const node=names.get(model);
+  const coords=gltf.meshes[node.mesh].primitives.map(m=>gltf.accessors[m.attributes.POSITION]);
+  assert.ok(coords.some(a=>a.min[1]<=0&&a.max[1]>0),model+' apron');
+  // All mesh triangles meeting the rotated plinth have to be level.
+  for(let i=-16;i<=16;i++)for(let j=-16;j<=16;j++){
+    const u=w*i/16,v=-d+(2*d+porch)*(j+16)/32;
+    const xx=x+u*c+v*s,zz=z-u*s+v*c;
+    for(const a of [Math.floor(xx*4),Math.ceil(xx*4)])for(const b of [Math.floor(zz*4),Math.ceil(zz*4)]){
+      assert.ok(Math.abs(T.land(a/4,b/4)-y)<.0001,model+' grid '+xx+','+zz);samples++;
+    }
+    if(v<d-.01)assert.ok(map.blocked(xx,zz));
+  }
+  for(const o of map.decor)if(o.x!==x||o.z!==z){
+    assert.ok(!T.inside(pad,o.x,o.z,.31),model+' overlaps '+o.model);
+  }
+  const door=({Cafe:1.48,Cottage:-.81})[model]||0;
+  const dx=x+c*door*size+(d+porch+.43)*s,dz=z-s*door*size+(d+porch+.43)*c;
+  assert.ok(!map.blocked(dx,dz),model+' door at '+dx+','+dz);
+  const route=map.path(game.goose,T.pos(dx,dz));
+  assert.ok(route.length&&T.dist(route.at(-1),T.pos(dx,dz))<.6,model+' no approach');
+}
+console.log('OK',T.pads.length,'plinths and doors,',samples,'terrain samples');
+const dt=1/60;
+function hierarchy(n){
+  const obj=new G.Object3D();
+  obj.name=n.name;
+  // Use the same vertex coordinates the renderer receives, including each material.
+  if(/^GooseWing/.test(n.name)){
+    const binary=28+data.readUInt32LE(12);
+    function attr(i,size){
+      const a=gltf.accessors[i],v=gltf.bufferViews[a.bufferView];
+      const Type={5123:Uint16Array,5125:Uint32Array,5126:Float32Array}[a.componentType];
+      const raw=new Type(data.buffer,data.byteOffset+binary+(v.byteOffset||0)+(a.byteOffset||0),a.count*size);
+      return new G.BufferAttribute(raw,size);
+    }
+    for(const p of gltf.meshes[n.mesh].primitives){
+      const geo=new G.BufferGeometry();
+      geo.setAttribute('position',attr(p.attributes.POSITION,3));
+      geo.setIndex(attr(p.indices,1));obj.add(new G.Mesh(geo));
+    }
+  }
+  if(n.translation)obj.position.fromArray(n.translation);
+  if(n.rotation)obj.quaternion.fromArray(n.rotation);
+  for(const i of n.children||[])obj.add(hierarchy(gltf.nodes[i]));
+  return obj;
+}
+const hero=hierarchy(names.get('GooseRoot')),part=k=>hero.getObjectByName('Goose'+k);
+const pose=T.gander(game,hero,part,()=>{}),g=game.goose;
+const trace=['time_s,span_m,body_y_m,tip_y_m,display,flap_s'];
+let tipMesh,tip=0,maxX=-1;
+for(const m of part('WingR').children){
+  const p=m.geometry.attributes.position;
+  for(let i=0;i<p.count;i++)if(p.getX(i)>maxX){tip=i;tipMesh=m;maxX=p.getX(i);}
+}
+const positions=tipMesh.geometry.attributes.position;
+function frame(){
+  game.tick(dt);pose(game.time,dt,T.wet(g.x,g.z));
+  const tipY=tipMesh.localToWorld(new G.Vector3().fromBufferAttribute(positions,tip)).y;
+  const sample=[game.time,span(),pt('Body').y,tipY,game.life.display,game.life.flap];
+  assert.ok(sample.every(Number.isFinite));
+  trace.push(sample.map(x=>x.toFixed(5)).join(','));
+  hero.traverse(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite),o.name));
+}
+const pt=(name,x=0,y=0,z=0)=>part(name).localToWorld(new G.Vector3(x,y,z));
+function span(){
+  let total=0;
+  for(const side of ['L','R']){
+    let width=0;
+    part('Wing'+side).traverse(m=>{
+      if(!m.isMesh)return;
+      const p=m.geometry.attributes.position;
+      for(let i=0;i<p.count;i++)width=Math.max(width,Math.abs(p.getX(i)));
+    });
+    total+=width;
+  }
+  assert.ok(total>.7&&total<3.6,'wing span '+total);
+  return total;
+}
+function advance(count){for(let i=0;i<count;i++)frame();}
+advance(5);
+const closed=span(),head=pt('Head').y;
+game.life.brace(true);advance(35);
+assert.ok(span()>closed*1.68,'spread silhouette');
+assert.ok(pt('Head').y<head-.18,'threat posture');
+const wide=span();
+assert.ok(wide>3.25&&closed<1.15);
+g.yaw=T.angle(g,game.npcs[0]);game.honk();
+assert.ok(game.npcs[0].flinch>0);
+advance(8);game.life.brace(false);advance(85);
+assert.ok(Math.abs(span()-closed)<.05);
+assert.ok(!game.npcs[0].flinch);
+console.log('OK threat, flinch, release. Wing span',closed.toFixed(2),'=>',wide.toFixed(2));
+Object.assign(g,{x:4.9,z:6,yaw:Math.PI/2,stride:0});
+game.walk(1,0);
+let planted,slip=0,contact=0;
+for(let i=0;i<78;i++){
+  frame();
+  const p=pt('FootL',0,-.063,0);
+  if(i>18&&(g.stride/Math.PI)%2<1){
+    contact++;
+    assert.ok(Math.abs(p.y)<.005,'sole height '+p.y);
+    if(planted)slip=Math.max(slip,p.distanceTo(planted));
+    planted=p;
+  }else planted=null;
+}
+assert.ok(contact>16&&slip<.01,'support slip '+slip);
+game.walk(0,0);advance(40);
+Object.assign(g,{x:-4,z:22});
+game.life.brace(true);advance(27);
+assert.ok(game.life.dive>0&&!game.life.braced);
+assert.ok(pt('Head').y<-.26);
+Object.assign(g,{x:8,z:4});advance(70);
+assert.equal(game.life.dive,0);
+game.life.brace(true);advance(222);
+const series=trace.slice(-180).map(line=>+line.split(',')[3]);
+const mid=(Math.max(...series)+Math.min(...series))/2;
+const peaks=series.filter((y,i)=>i&&y>mid&&series[i-1]<=mid);
+assert.ok(peaks.length>=2&&peaks.length<=4&&Math.min(...series)>.4,'steady display');
+console.log('OK wingtip height',Math.min(...series),Math.max(...series),'upstrokes in 3s',peaks.length);
+game.life.brace(false);advance(85);
+assert.ok(Math.abs(span()-closed)<.05);
+if(process.argv[2])fs.writeFileSync(process.argv[2],trace.join('\n')+'\n');
+console.log('OK support samples',contact,'max slide per frame (m)',slip.toFixed(5),'dive and surface');
+
