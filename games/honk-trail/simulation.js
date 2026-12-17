@@ -178,7 +178,7 @@
       }
     }
     function actions(){
-      if(life.ride||trip.tow)return [];
+      if(life.ride)return [];
       const list=[];
       if(goose.holding){
         if(!map.gate.open)list.push(sites.gate);
@@ -194,7 +194,8 @@
     function reach(p){return p.range||1.42;}
     function action(p){
       if(!p||dist(goose,p)>reach(p)+.18)return false;
-      if(p.local)trip.towns.interact(p);
+      if(p.road)trip.road.use(p);
+      else if(p.local)trip.towns.interact(p);
       else if(p.field)trip.act(p);
       else if(p.verb&&(!goose.holding||p.verb==='keep'||p.verb==='base'))life.action(p,honk);
       else if(p.model)pickup(p);
@@ -213,11 +214,11 @@
     }
     function use(){
       if(trip.detour&&trip.divert(trip.detour))return;
-      if(trip.tow){trip.release();return;}
       if(life.ride){life.interrupt();send('sound','splash');return;}
       const p=nearest();pending=null;goose.route=[];
       if(p)action(p);
       else if(goose.holding)drop();
+      else if(trip.road.current)trip.road.hint(trip.road.current);
       else if(trip.towns.assist())return;
       else if(trip.inside&&trip.guide)trip.aim(trip.guide);
       else send('tip','再靠近一点，或点一下想叼的东西');
@@ -230,7 +231,7 @@
       send('move',p);
     }
     function walk(x,z,run=false,quiet=false){
-      goose.quiet=quiet;manual=x||z?{x,z}:null;fast=run;shy=quiet;
+      goose.rush=!!(run&&(x||z));goose.quiet=quiet;manual=x||z?{x,z}:null;fast=run;shy=quiet;
       if(manual){life.interrupt();goose.route=[];pending=null;}
     }
     function player(dt){
@@ -481,7 +482,7 @@
       return sites[task[4]];
     }
     const life=T.life({map,goose,npcs,items,sites,item,site,destinations,complete,send,emit,mode,go,pickup,done,home:setHome,clock:()=>time});
-    const trip=life.trip=T.expedition(goose,life,map,send,go,emit);
+    const trip=life.trip=T.expedition(goose,life,map,send,go,sites.oven);
     const allItems=Object.values(items), verbs=Object.values(sites).filter(p=>p.verb);
     for(const n of npcs)n.owned=allItems.filter(o=>o.owner===n);
     function rest(){

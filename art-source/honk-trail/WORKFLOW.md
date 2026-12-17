@@ -1,5 +1,21 @@
 # 嘎嘎山道 · 美术工作流
 
+## 第十四版 · 山野奇遇
+
+- [wild.js](../../games/honk-trail/wild.js) 负责地面起伏、树种分布和草层密度。植被和躲藏判定共用 `cover`，正值是草，负值是湿地芦苇。调整坡地时保留聚落地基、主路和泉眼的游泳深度。树冠覆雪分五档，撞树掉雪按同一气候权重判断。
+- [roads.js](../../games/honk-trail/roads.js) 的 `create` 设置物件和动作，[road-view.js](../../games/honk-trail/road-view.js) 的 `surroundings` 把它们放进可读的环境。邮所台面、泉潭、羊圈、冷却渠和林间铜钟各自保留一条开阔的进场路线。静态布景合批，活物、手持物和水流单独更新。移动摊台、风车或炉膛时要同步修改碰撞范围和接触点。
+- [valley-view.js](../../games/honk-trail/valley-view.js) 按屏幕坐标绘制远处雨雪。起飞、降落和雨势变化只改变显示数量与亮度，每个粒子的起点保持稳定。[light.js](../../games/honk-trail/light.js) 用高精度深度采样并避开屏幕以外的遮蔽样本。竖屏截图来自浏览器模拟，仍需在出现横纹的手机上确认。
+- [test-wild.cjs](test-wild.cjs) 按实际路线和动作走通十二处谜题。[test-townships.cjs](test-townships.cjs) 将横屏、竖屏和超宽屏各划为十六格，检查步行、飞行和雨雪混合的覆盖及粒子位置稳定性。[test-reactions.cjs](test-reactions.cjs) 检查火、水、雪树、密草、另一种消声解法，并在每秒 30、40、60 帧下分别追踪 16 名聚落居民 32.5 秒。居民离目标超过 0.53 米才起步，进入 0.075 米停下，防止目标轻微移动造成连续启停。这些距离是游戏手感参数。
+
+[查看试玩路线与画面](../../games/honk-trail/README.md#第十四版--山野奇遇)
+
+## 第十三版 · 山居百景
+
+- [regional.py](regional.py) 在 [build-world.py](build-world.py) 里先于纹理步骤执行。Blender 中 Z 轴朝上，正门朝负 Y。每区的 Hall 是主体，Crown 管烟囱、塔帽或旗杆，Shop、Goods、Crest 分别是店面、货架陈列和招牌。矿坊把炉子做入了店面。地区名和 [townships.js](../../games/honk-trail/townships.js) 的 styles 顺序对应，木漆使用 WoodPaint 前缀，避免覆盖已有木料。
+- 先看 [蜂园](preview-v13-shopA.jpg) 与 [牧场](preview-v13-shopD.jpg) 的屋顶转折，再从 [街面](preview-v13-homeC.jpg) 和 [空中](preview-v13-flightB.jpg) 检查侧窗、木梁、门前平台和树冠净空。街巷按模板交替放置花窗、遮阳棚和木廊，钟楼和风车之间预留视距。主作坊的展示柜在左，门中心向右偏 1.59 米，再按模型比例换算。
+- [highlands.js](../../games/honk-trail/highlands.js) 拼合街屋和作坊，房屋复用同一份几何。主作坊在 [district-view.js](../../games/honk-trail/district-view.js) 里增加门前摆设和炊烟。修改烟囱位置时同步改 hearth 的起点。夜间玻璃使用 [finishes.js](../../games/honk-trail/finishes.js) 的 Pane、PaneHigh 和 PaneLow 三档，效果见 [冰湖暖屋](preview-v13-nightG.jpg)。
+- 主作坊和沿街屋共用建筑占地、地基和通行检查。footing 单独算门阶高度，镜头仍跟随原地面。运行下方导出命令后用 `node art-source/honk-trail/test-art.cjs` 验证模型，再用 `node art-source/honk-trail/test-townships.cjs` 验证 152 个门口、31,920 次铺地采样和 24 个沿街地点。移动主作坊还要用 `node art-source/honk-trail/test-districts.cjs` 走完 16 段事件。
+
 ## 第十二版 · 聚落、溪岸和天气
 
 - [townships.js](../../games/honk-trail/townships.js) 给出八张路网。节点坐标相对原工坊，连线按十六进制节点编号读取。街巷、支路、门前位置和居民巡逻使用同一套坐标。建筑物周围留出平坦地基和坡度过渡，附近的原有野外活动、入口和水塘需留空。

@@ -107,6 +107,12 @@
       }
       return {b,neighbours,fauna};
     });
+    function blendPose(n,dt){
+      const k=1-Math.exp(-dt*13);
+      n.walkMix=(n.walkMix||0)+(min(1,n.speed)-(n.walkMix||0))*k;
+      n.workMix=(n.workMix||0)+(+n.work-(n.workMix||0))*k;
+      n.waveMix=(n.waveMix||0)+(+n.wave-(n.waveMix||0))*k;
+    }
     function streetsTick(dt){
       const b=W.inTown(g.x,g.z,37);
       const hub=d.street=b?streets[b.i]:null;
@@ -130,6 +136,7 @@
           }
         }
       }
+      for(const n of hub.neighbours)if(dist(g,n)<=43)blendPose(n,dt);
       for(const a of hub.fauna){
         const r=dist(g,a);
         if(r>36)continue;
@@ -207,12 +214,16 @@
         if(call&&near<6.6)n.react=1.2;
         n.react=max(0,n.react-dt);
         const watching=near<2.43||n.react>0||s.cheer>0;
-        if(!watching&&dist(n,goal)>.26)steer(n,goal,1.26,dt);
+        // The work spot drifts slowly. One stop radius used to restart a
+        // whole stride every other tick. Finish an approach before resting.
+        const gap=dist(n,goal);
+        n.approach=!watching&&gap>(n.approach?.075:.53);
+        if(n.approach)steer(n,goal,min(1.26,.38+gap*2.6),dt);
         else{
           n.speed=0;
           n.yaw=T.turn(n.yaw,T.angle(n,watching?g:s.focus||s.props[0]),1-Math.exp(-7*dt));
         }
-        n.work=!watching&&n.speed<.1;
+        n.work=!watching&&!n.approach;
         n.wave=s.cheer>0||n.react>.34||lead&&near<5.9&&offset<2.74;
         n.lead=lead;
       }
@@ -481,7 +492,7 @@
     function tick(dt){
       streetsTick(dt);
       const s=d.view=all.find(s=>abs(s.p.x-g.x)<38&&abs(s.p.z-g.z)<40)||null;
-      const active=s&&dist(s.point(0,-3.6),g)<12.54&&!e.flight&&!e.tow&&!l.ride&&!g.holding?s:null;
+      const active=s&&dist(s.point(0,-3.6),g)<12.54&&!e.flight&&!l.ride&&!g.holding?s:null;
       const occupied=s&&g.holding&&!e.flight&&dist(s.p,g)<8;
       if(occupied&&!d.occupied)send('field','按 E 放下嘴里的东西，就能帮忙了',3);
       d.occupied=occupied;
@@ -503,6 +514,7 @@
           }
         }
         villagers(s,dt,!!s.call);s.call=false;
+        for(const n of s.people)blendPose(n,dt);
       }
       if(d.buddy>=0&&!e.flight&&!active&&e.inside){
         if(!d.friend||dist(d.friend,g)>12)d.friend={...pos(g.x-1.21,g.z+.48),yaw:g.yaw,stride:0};

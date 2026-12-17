@@ -63,7 +63,7 @@
     return {draw,shake};
   }
 
-  function landscape(scene,game,spawn){
+  function landscape(scene,game,spawn,part){
     let seed=123;
     const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
     const map=game.map;
@@ -163,7 +163,7 @@
       if(tall)m.traverse(q=>q.layers.set(2));
       fixed.push({o,m,orchard,tall,base:m.scale.y,bend:0,speed:0});
     }
-    const loose=litter(scene,mobile),hills=T.highlands(scene,game,spawn,mobile,surface);
+    const loose=litter(scene,mobile),hills=T.highlands(scene,game,spawn,mobile,surface,part);
     let prev=0,wasCalling=false;
     return function update(p,time,range){
       const dt=T.clamp(time-prev,0,.05);prev=time;

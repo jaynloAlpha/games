@@ -4,6 +4,7 @@ require('../../games/honk-trail/world.js');
 require('../../games/honk-trail/wild.js');
 require('../../games/honk-trail/townships.js');
 require('../../games/honk-trail/districts.js');
+require('../../games/honk-trail/roads.js');
 require('../../games/honk-trail/expedition.js');
 require('../../games/honk-trail/chapter.js');
 require('../../games/honk-trail/life.js');

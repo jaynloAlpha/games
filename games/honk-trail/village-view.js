@@ -32,7 +32,7 @@
     const renderer=new G.WebGLRenderer({canvas,antialias:!low,alpha:false,powerPreference:'high-performance'});
     renderer.outputEncoding=G.sRGBEncoding;
     renderer.shadowMap.enabled=true;renderer.shadowMap.type=G.PCFSoftShadowMap;
-    const scene=new G.Scene(),cam=new G.PerspectiveCamera(36,1,.1,230);
+    const scene=new G.Scene(),cam=new G.PerspectiveCamera(36,1,low?.42:.1,230);
     cam.layers.enable(2);
     scene.background=new G.Color(0xc6e2e4);
     scene.fog=new G.Fog(0xc6e2e4,14,43);
@@ -42,17 +42,17 @@
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.radius=2.8;sun.shadow.bias=-.00031;sun.shadow.normalBias=.018;
     const sky=new G.HemisphereLight(0xcde3ff,0xffd2b4,.75);scene.add(sun,sun.target,sky);
-    const glb=await new G.GLTFLoader().loadAsync('art/village.glb?v=21',progress);
+    const glb=await new G.GLTFLoader().loadAsync('art/village.glb?v=22',progress);
     const library=glb.scene;T.palette(library);
     function spawn(name){
       const src=library.getObjectByName(name);
       if(!src){const m=T.accessory(name);if(!m)throw new Error('Missing model '+name);scene.add(m);return m;}
       const o=src.clone();o.position.set(0,0,0);scene.add(o);return o;
     }
-    const land=T.landscape(scene,game,spawn);
     const {goose:g,npcs,items,sites}=game;
     const l=game.life,hero=spawn('GooseRoot');
     const part=name=>hero.getObjectByName('Goose'+name);
+    const land=T.landscape(scene,game,spawn,part);
     const head=part('Head');
     const actors=npcs.map(n=>{
       const obj=spawn(n.key);if(n.key==='Kid')obj.scale.setScalar(.79);
@@ -309,17 +309,24 @@
       const open=T.smooth(-6,18,T.wild.edge(g.x,g.z));
       altitude+=((game.trip.flight?1:0)-altitude)*(dt?1-Math.exp(-dt*4.3):1);
       const summit=T.wild.summits[T.wild.sector(g.x,g.z)];
-      const vista=(1-T.smooth(8,28,T.dist(g,summit)))*(1-altitude);
+      const clearing=game.trip.near.find(q=>q.kind==='riddle'&&T.dist(g,q)<10);
+      const survey=clearing&&!intro?(1-T.smooth(3.3,10,T.dist(g,clearing)))*(1-altitude):0;
+      if(survey){
+        x+=(clearing.x-x)*survey*(narrow?.82:.56);
+        z+=(clearing.z-z)*survey*.56;
+      }
+      const vista=(1-T.smooth(8,28,T.dist(g,summit)))*(1-altitude)*(1-survey);
       const village=game.trip.towns.view?.p;
       const plaza=village?(1-T.smooth(6,15,Math.hypot(g.x-village.x,g.z-village.z+3.6)))*(1-altitude):0;
       if(plaza&&!intro){
         x+=(village.x-x)*(narrow?.61:.41)*plaza;
         z+=(village.z-4.42-z)*.49*plaza;
       }
-      const target=cover?3.06:intro?(narrow?3.67/aspect:4.29):Math.min(21,Math.max(3.94,(3.74+.22*aim.run)/aspect)*zoom+open*1.78+plaza*(narrow?3.75:.62)+altitude*6.21+vista*(summit.i===6?4.36:3.12));
+      const normal=cover?3.06:intro?(narrow?3.67/aspect:4.29):Math.min(21,Math.max(3.94,(3.74+.22*aim.run)/aspect)*zoom+open*1.78+plaza*(narrow?3.75:.62)+altitude*6.21+vista*(summit.i===6?4.36:3.12));
+      const target=normal+(Math.max(narrow?4.65/aspect:4.17,normal*.79)-normal)*survey;
       const k=dt===0||intro?1:1-Math.exp(-dt*7);
       half+=(target-half)*k;
-      const elev=intro?.339:(narrow?.69:.567)+.14*(zoom-1)+.087*altitude+.111*plaza;
+      const elev=intro?.339:(narrow?.69:.567)+.14*(zoom-1)+.087*altitude+.111*plaza+.298*survey;
       const yaw=intro?-.409:T.bearing;
       lookY+=((intro?T.floor(g.x,g.z)+1.04:T.floor(g.x,g.z)+.75+altitude*3.72+vista*(summit.i===6?3.71:2.92))-lookY)*k;
       const y=lookY;

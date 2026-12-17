@@ -202,6 +202,7 @@
     }
     function hidden(p){
       if(W.edge(p.x,p.z)<8)return hides.some(h=>dist(h,p)<.95);
+      if(p.quiet&&!p.honk&&Math.abs(W.cover(p.x,p.z))>.68)return true;
       return W.cell(W.ix(p.x),W.iz(p.z)).props.some(o=>o.model==='Hedge'&&dist(o,p)<.89*o.size);
     }
     function blocked(x,z,human=false,margin=.31){

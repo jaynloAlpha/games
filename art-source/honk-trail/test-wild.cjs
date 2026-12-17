@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-for(const name of ['world','wild','townships','chapter','life','districts','expedition','simulation'])require('../../games/honk-trail/'+name+'.js');
+for(const name of ['world','wild','townships','chapter','life','districts','roads','expedition','simulation'])require('../../games/honk-trail/'+name+'.js');
 const T=globalThis.Trail,W=T.wild,dt=1/40;
 function until(s,end,label,secs=24){
   for(let i=0;i<secs/dt&&!end();i++)s.tick(dt);
@@ -77,28 +77,7 @@ for(const p of W.summits){
   e.aim(p);
   until(s,()=>!e.flight&&T.dist(g,trial)<1.78,'trip to '+trial.label,370);
   assert.ok(!e.lit.has(trial.id)&&!e.lit.has(p.id),trial.label);
-  if(['fan','spring'].includes(trial.kind))s.life.ability();
-  else if(['chime','echo'].includes(trial.kind))s.honk();
-  else s.use();
-  if(trial.kind==='ball')until(s,()=>e.lit.has(trial.id),'fruit');
-  if(trial.kind==='nest')until(s,()=>e.brood(trial).some(q=>q.found),'first egg');
-  if(trial.kind==='stars'){
-    for(let i=0;i<3;i++){
-      until(s,()=>e.aligned&&!g.honk,'clock star');
-      s.honk();run(s,.08);
-    }
-  }
-  if(trial.kind==='nest'){
-    for(const q of e.brood(trial)){
-      if(q.found)continue;
-      e.aim(q);until(s,()=>q.found,'egg');
-    }
-  }
-  if(e.tow){
-    const cart=e.tow,t=cart.target,yaw=T.angle(cart,t);
-    s.go(T.pos(t.x+1.86*Math.sin(yaw),t.z+1.86*Math.cos(yaw)));
-    until(s,()=>!e.tow,'tow');
-  }
+  solve(s,trial);
   assert.ok(e.lit.has(trial.id)&&!e.lit.has(p.id),trial.label);
   e.aim(p);
   until(s,()=>e.lit.has(p.id),'summit '+p.label);
@@ -116,6 +95,76 @@ for(const x of [-W.X,W.X])for(const z of [-W.Z,W.Z]){
   assert.ok(s.map.blocked(x*1.001,z)&&s.map.blocked(x,z*1.001));
 }
 const pond=W.sites.find(p=>p.kind==='pond');
-e.aim(pond);until(s,()=>e.lit.has(pond.id),'pond',230);
-assert.ok(T.wet(g.x,g.z)&&s.life.dive>0);
-console.log('OK all corners, pond, map bounds and JSON round trip');
+e.aim(pond);until(s,()=>T.dist(pond,g)<.33,'pond',250);
+run(s,1);s.life.ability();
+assert.ok(T.wet(g.x,g.z)&&s.life.dive>0&&!e.lit.has(pond.id));
+console.log('OK all corners, unmarked swimming, map bounds and JSON round trip');
+for(const p of W.riddles.slice(8)){
+  const walk=T.newGame();walk.trip.aim(p);
+  until(walk,()=>walk.trip.road.current&&!walk.goose.route.length,p.label,45);
+  assert.ok(!walk.trip.lit.has(p.id));solve(walk,p);
+  const copy=T.newGame();copy.restore(walk.save());copy.tick(dt);
+  assert.ok(copy.trip.road.state(p).done);copy.trip.road.replay(p);copy.tick(dt);
+  assert.ok(!copy.trip.road.state(p).done&&copy.trip.lit.has(p.id));
+  console.log('OK',p.label,'and replay');
+}
+// Drive real controls. Move via the path planner, never set puzzle bits.
+function solve(s,p){
+  const {goose:g,trip:e}=s,road=e.road,st=road.current;
+  assert.ok(st&&!st.done&&st.p===p);
+  const [a,b,c,d,f,hat]=st.parts;
+  const wait=n=>run(s,n);
+  function move(x,z,relative=p){
+    const q=T.pos(relative.x+x,relative.z+z);s.go(q);
+    until(s,()=>T.dist(g,q)<.045,'walk '+p.label+' '+x+' '+z,6);
+    wait(.12);
+  }
+  const fan=()=>{s.life.ability();wait(.65);assert.equal(e.flight,false);};
+  const call=()=>{s.honk();wait(.92);};
+  switch(p.riddle){
+    case 0:
+      move(.73,2,a);move(.73,0,a);assert.ok(a.on&&!st.done);
+      move(-.73,2,b);move(-.73,0,b);assert.ok(b.on&&a.on&&!st.done);
+      move(0,1.25,c);fan();break;
+    case 1:
+      for(const [x,z] of [[-1.2,0],[0,1.2],[-1.2,0],[0,-1.2]]){
+        move(x,z,a);fan();wait(.56);
+      }
+      break;
+    case 2:
+      move(0,0,c);fan();assert.ok(st.water>0);
+      move(0,.86);fan();break;
+    case 3:
+      move(-.38,1.25,b);call();wait(.28);assert.ok(b.on&&!c.on);
+      move(0,0,c);s.walk(0,0,false,true);move(1.35,-.2,a);wait(.92);
+      s.walk(0,0);break;
+    case 4:
+      move(0,0,a);assert.ok(road.heat);
+      move(0,1.82);assert.equal(road.heat,0);assert.ok(!st.done);
+      move(0,0,a);move(0,0,b);wait(.96);move(0,0,c);break;
+    case 5:
+      move(0,-1.5);call();assert.ok(!st.done);
+      move(0,.96);call();break;
+    case 6:
+      move(0,2,a);s.walk(0,-1,true);wait(.43);s.walk(0,0);wait(.7);
+      assert.ok(st.progress&&road.snow);
+      move(-.46,1,b);move(-.88,-.2,b);fan();wait(.64);
+      move(-.93,-.21,b);fan();wait(.57);break;
+    case 7:
+      for(const q of [a,b,c,d]){move(0,0,q);s.use();wait(.26);}
+      assert.ok(!st.done);move(0,0,a);call();break;
+    case 8:
+      move(0,0);fan();assert.ok(!a.on&&b.on);move(-1,0,a);fan();break;
+    case 9:
+      for(const q of [c,a,d,b]){move(0,0,q);s.use();wait(.19);}
+      break;
+    case 10:
+      wait(4.3);move(0,0,a);call();assert.ok(!st.done&&!st.progress);wait(4.2);
+      for(const q of [b,a,c,a]){wait(2.23);move(0,0,q);call();}break;
+    case 11:
+      move(0,0,a);call();move(0,0,b);assert.ok(!st.follow);
+      wait(1.7);move(0,0,a);call();s.walk(0,0,false,true);move(0,0,c);
+      wait(.95);s.walk(0,0);break;
+  }
+  assert.ok(st.done&&e.lit.has(p.id),p.label+' '+JSON.stringify(st.parts.map(q=>[q.type,q.x-p.x,q.z-p.z,q.on])));
+}

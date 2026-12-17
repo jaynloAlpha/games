@@ -34,8 +34,9 @@
     mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);
     for(const o of fixed)o.removeFromParent();
   }
+  T.bakeScenery=bake;
   T.districtView=function(scene,game,kit,mobile){
-    const {ball,box,node,prop,pole,hoop,cord,mesh,ring,taper,stone}=kit;
+    const {ball,box,node,prop,pole,hoop,cord,mesh,taper,stone}=kit;
     const e=game.trip,d=e.towns,g=game.goose;
     const lodges=new Map(),encounters=new Map(),friends=new Map();
     const crystal=new G.OctahedronGeometry(1),disk=new G.CylinderGeometry(1,1,1,48);
@@ -98,7 +99,7 @@
       return (a,t,lift=0)=>{
         const walk=min(1,(a.speed||0)*1.47),beat=sin(a.stride||0)*walk;
         const fly=key==='Bee'||key==='Butterfly'||key==='Bird'&&lift>.12;
-        m.position.set(a.x,T.floor(a.x,a.z)+lift+(fly?.073*sin(t*4.46):key==='Duck'&&T.wet(a.x,a.z)?-.142+.017*sin(3*t):abs(beat)*(key==='Rabbit'?.168:.043)),a.z);
+        m.position.set(a.x,W.footing(a.x,a.z)+lift+(fly?.073*sin(t*4.46):key==='Duck'&&T.wet(a.x,a.z)?-.142+.017*sin(3*t):abs(beat)*(key==='Rabbit'?.168:.043)),a.z);
         m.rotation.set(.026*beat,a.yaw||0,fly?.09*sin(2.6*t):.022*beat,'YXZ');
         const graze=key==='Sheep'?(1-walk)*max(0,sin(t*1.67)):0;
         if(head){head.rotation.x=graze*.83+.091*sin(t*2.54);head.rotation.y=.26*sin(t*1.83);if(key==='Sheep')head.position.y=.602-.246*graze;}
@@ -139,83 +140,64 @@
       tool.rotation.x=1;
       const smile=bone('Smile');
       return t=>{
-        const step=sin(n.stride)*min(1,n.speed||0);
-        m.position.set(n.x,T.floor(n.x,n.z)+.046*abs(step)+s.cheer*.079*abs(sin(t*8)),n.z);m.rotation.y=n.yaw;
-        chest.rotation.x=n.work?.14+.071*sin(3.43*t):.042*abs(step);
+        const step=sin(n.stride)*(n.walkMix||0);
+        m.position.set(n.x,W.footing(n.x,n.z)+.046*abs(step)+s.cheer*.079*abs(sin(t*8)),n.z);m.rotation.y=n.yaw;
+        chest.rotation.x=(n.workMix||0)*(.14+.071*sin(3.43*t))+.042*abs(step);
         chest.rotation.z=.049*step;
         face.rotation.x=.08+.076*sin(t*2.16);face.rotation.y=.167*sin(t*1.41+n.shift);
         eyes.scale.y=min(1,.11+abs((t+n.shift)%4.1-.2)*13);
         smile.visible=n.react<.87;bone('Gasp').visible=!smile.visible;
         for(let j=0;j<2;j++){
           legs[j].rotation.x=(j?1:-1)*step*.55;
-          arms[j].rotation.x=j?(n.wave?-2.59+.24*sin(t*10):-.22-.59*step):-.98+.17*sin(t*2.7);
-          arms[j].rotation.z=j?(n.wave?.64+.26*sin(t*10):.143):-.26;
+          arms[j].rotation.x=j?-.22-.59*step+(n.waveMix||0)*(-2.37+.24*sin(t*10)+.59*step):-.98+.17*sin(t*2.7);
+          arms[j].rotation.z=j?.143+(n.waveMix||0)*(.497+.26*sin(t*10)):-.26;
         }
       };
     }
-    function roof(o,x,z,c,h=2.18){
-      for(const k of [-1,1]){
-        box(o,c,x,h+.33,z+k*.681,3.93,.18,1.69).rotation.x=k*.51;
-        box(o,bark,x,h-.082,z+k*1.395,4.03,.164,.176);
-        for(let j=-6;j<=6;j++)box(o,c,x+j*.306,h+.431,z+k*.694,.092,.099,1.688).rotation.x=k*.51;
+    // Each active flue has its own socket in the scaled workshop mesh.
+    // Share the bakery's gradient texture, with no extra lights or shadows.
+    function hearth(main,i){
+      if(![0,4,5,6].includes(i))return ()=>{};
+      const map=T.hearthGradient(),forge=i===4;
+      const x=forge?1.85:-1.944,y=forge?6.864:i===0?6.154:6.392,z=forge?-.848:-.628;
+      const cloud=Array.from({length:mobile?3:5},()=>{
+        const m=new G.Sprite(new G.SpriteMaterial({map,color:0xfff2d9,depthWrite:false}));
+        main.add(m);return m;
+      });
+      let glow;
+      if(forge){
+        glow=new G.Sprite(new G.SpriteMaterial({map,color:0xff6718,depthWrite:false,blending:G.AdditiveBlending}));
+        glow.position.set(-.87,1.081,2.88);glow.scale.set(2.22,1.68,1);main.add(glow);
       }
-      box(o,bark,x,h+.851,z,4.14,.16,.184);
+      return t=>{
+        const heat=.24+.069*sin(9.8*t)+.045*sin(14.1*t);
+        if(glow)glow.material.opacity=heat;
+        for(let j=0;j<cloud.length;j++){
+          const f=(t*.393+j/cloud.length)%1,m=cloud[j];
+          m.position.set(x+f*f*(1.193+.34*sin(t*1.41))+.122*sin(j*2+f*6)*f,y+f*2.08,z+f*.244);
+          m.scale.setScalar(.48+f*1.51);
+          m.material.opacity=(mobile?.38:.283)*sin(PI*f);
+        }
+      };
     }
-    function house(o,i){
-      const [x,z]=W.havens[i].lodge,hut=node(o,x,0,z),c=dyes[i];
-      if(i!==7&&i!==5)for(const side of [-1,1])for(const z of [-.92,.96]){
-        pole(hut,wood,side*1.42,1.21,z,.111,2.49);
-        pole(hut,bark,side*1.42,.172,z,.151,.39);
+    function house(o,p){
+      const [x,z]=p.lodge,hut=node(o,x,0,z),i=p.i;
+      const main=kit.building('Workshop',i);
+      hut.add(main);
+      main.scale.set(p.lodgeSize,.96,p.lodgeSize);
+      // Two offset stepping stones meet the door on the right of the shop.
+      for(let j=0;j<2;j++){
+        const slab=box(hut,j?0xb29a7b:0xceb18a,1.33-j*.18,.018,3.218+.384*j,1.37,.076,.354);
+        slab.rotation.y=.047-.14*j;
       }
-      if(i===4){
-        for(const j of [-1,1])cord(hut,[1.44*j,0,-.7],[-1.44*j,2.6,-.7],.094,wood);
-        box(hut,bark,0,2.54,.98,3.51,.26,.341);
-        pole(hut,bark,0,1.98,1.13,.036,1.22);
-        gem(hut,honey,0,1.1,1.11,.537,.851);hoop(hut,wood,1.14,.53).position.z=1.11;
-        prop(hut,'Crate',-1.16,0,1.22,.7);
-      }else if(i===7){
-        box(hut,pine,0,.32,0,3,.64,2);
-        ball(hut,0x4984a0,0,.64,0,1.61,2.54,1.28);
-        for(let j=0;j<12;j++){
-          const rail=node(hut);rail.rotation.y=j*PI/6;
-          const m=mesh(rail,ring,honey,0,.66,0,1.649,2.58,.3);
-          m.scale.x=1.65-.335*abs(sin(j*PI/6));
-          if(j%2===0)ball(rail,cream,1.11,2.1,0,.092);
-        }
-        ball(hut,honey,0,3.31,0,.214);box(hut,bark,0,.99,1.24,.87,1.74,.211);
-        box(hut,0x72bcc2,0,1.21,1.36,.61,.83,.093);
-      }else if(i===5){
-        for(const k of [-1,1]){
-          box(hut,pine,k*.902,1.497,0,3.61,.172,3.29).rotation.z=-k*1.02;
-          cord(hut,[1.8*k,0,1.58],[0,3.08,1.58],.098,wood);
-        }
-        box(hut,bark,0,.84,0,1.42,1.68,2);
-        prop(hut,'Lantern',-1.66,0,1.52,.91);
-      }else{
-        const open=i===2||i===0;
-        for(let k=0;k<8;k++){
-          box(hut,open?wood:i===6?0x9f6d49:i===3?0xae4838:cream,0,.165+.27*k,open?-.881:0,2.84,.28,open?.186:1.93);
-        }
-        roof(hut,0,0,i===6?0xe4f5fc:i===2?0x9c7446:i===1?pine:i===3?0x5d7880:0xd4862c);
-        if(open){
-          for(let j=-3;j<=3;j++)box(hut,0xb57b43,j*.461,.065,.28,.455,.188,2.76);
-          box(hut,wood,0,.91,.31,2.73,.153,.84);
-          for(let j=-1;j<=1;j++)prop(hut,i===0?'Honey':'Basket',j*.83,1,.26,1.1);
-          if(i===2)prop(hut,'Rod',1.27,.3,1.23,1.33);
-        }else{
-          box(hut,bark,-.51,.94,1.04,1.04,1.88,.13);
-          for(let j=0;j<4;j++)box(hut,i===6?red:wood,-.84+.22*j,.869,1.13,.199,1.66,.059);
-          ball(hut,honey,-.22,.84,1.19,.059);
-          box(hut,wood,.71,1.21,1.051,1.074,1.069,.178);
-          for(const x of [.489,.931])for(const y of [.991,1.433])glow(box(hut,0xffce73,x,y,1.15,.353,.352,.063),.35);
-          box(hut,wood,.712,.687,1.184,1.21,.11,.36);
-          if(i===6)box(hut,bark,.92,2.98,-.41,.51,1.57,.45);
-          if(i===1)prop(hut,'PropLetter',-.51,1.28,1.24,.84);
-        }
+      const left=-3.06;
+      prop(hut,['Posy','Parcel','Rush','Hay','Crate','Mushroom','Lantern','Posy'][i],left,0,1.96,.96);
+      if(i!==2&&i!==3)prop(hut,i===4?'Crate':'Posy',2.73,.01,1.83,.79);
+      if(i===0||i===1||i===7){
+        prop(hut,'Planter',-2.486,0,2.981,.87);
+        prop(hut,'Posy',-1.962,0,3.032,.75);
       }
-      for(let j=0;j<3;j++)box(hut,0xbd995f,-.34,.037,1.56+.38*j,1.51,.085,.342);
-      if(i!==6&&i!==4)prop(hut,'Posy',1.61,.015,1.37,1.19);
-      prop(hut,i===3?'Hay':'Crate',-1.55,.012,1.45,.84);
+      return hearth(main,i);
     }
 
     function surrounds(o,p){
@@ -223,7 +205,7 @@
       // Keep the playable space open. Clumps sit on an arc, with gaps at
       // the path and around each workshop, instead of a uniform enclosure.
       if(i===0||i===3){
-        for(let j=0;j<5;j++)prop(o,'Rail',1.69*j-(i?4.21:2.96),.01,-9.1,.87);
+        for(let j=0;j<4;j++)prop(o,'Rail',1.69*j-(i?2.54:2.49),.01,-9.1,.87);
       }
       if(i===1){
         const a=node(o,-3.3,0,-7.73);
@@ -238,24 +220,22 @@
       }
       if(i===6){
         for(let j=0;j<3;j++){
-          const x=4.21+.77*j,z=-8.31+.48*j,h=1.48-j*.24;
-          pole(o,bark,x,.71,z,.105,1.45);
-          for(let k=0;k<3;k++){
-            const r=.96-.19*k,y=h+k*.61;
-            mesh(o,taper,pine,x,y,z,r,.69,r);
-            mesh(o,taper,0xf5faff,x,y+.114,z,r*1.04,.54,r*1.04);
-          }
-          ball(o,white,x,h+1.61,z,.439,.362,.439);
+          const pineTree=prop(o,'TreeFir',4.83+1.151*j,-.14,-9.26+.711*j,.87-.141*j);
+          kit.canopy(pineTree,i);
         }
       }
       for(let j=0;j<19;j++){
         const a=-2.2+(j+rand()*.7)*.242,r=7.39+.82*rand();
         const x=r*sin(a),z=-3.2-5.93*cos(a)+rand()*.73;
-        if(abs(x-u)<2.44&&abs(z-v)<2.09||Math.hypot(x,z)>10.68)continue;
+        if(abs(x-u)<3.46&&abs(z-v)<3.75||Math.hypot(x,z)>10.68)continue;
         const patch=node(o,x,0,z);patch.rotation.y=rand()*PI;
         if(i===4){
           const h=.59+rand()*(z< -6?1.72:.57);
-          mesh(patch,stone,j%3?0xb17b5a:0x955731,0,.19,0,1.16,h,.92);
+          if(abs(x-u)<3.96&&abs(z-v)<5.34)continue;
+          const r=.68+.191*cos(j*5.21);
+          mesh(patch,stone,j%3?0xac7758:0x90502c,0,.062,0,r,h*.83,r*.79);
+          mesh(patch,stone,0xc78d65,.426,.013,.225,.499,.327,.56);
+          mesh(patch,stone,0x986548,-.464,.017,.36,.274,.229,.327);
           if(j%3===0)for(let k=-1;k<2;k++)gem(patch,k?honey:clay,k*.28,.23,.75,.262,.45+rand()*.58).rotation.z=-k*.42;
         }else if(i===6){
           if(j%4===1)continue;
@@ -291,7 +271,7 @@
       const {i,p,props:q}=s;
       const at=(o,k,h=0)=>node(o,q[k].x-p.x,h,q[k].z-p.z);
       const place=(m,a,h=0)=>m.position.set(a.x,T.floor(a.x,a.z)+h,a.z);
-      house(fixed,i);
+      const chimney=house(fixed,p);
       surrounds(fixed,p);
       const people=s.people.map(n=>inhabitant(actors,n,s));
       const pets=s.animals.map(a=>animal(actors,a.key,a.key==='Duck'?.94:1));
@@ -310,7 +290,12 @@
           const hive=at(fixed,3);hive.position.x+=j*1.53;
           box(hive,bark,0,.13,0,1.142,.26,1.02);
           for(let k=0;k<4;k++)box(hive,k%2?0xf4b13e:cream,0,.43+.21*k,0,.94,.194,.914);
-          box(hive,pine,0,1.217,0,1.102,.17,1.04);box(hive,bark,0,.59,.46,.368,.091,.041);
+          for(const sign of [-1,1]){
+            box(hive,wood,sign*.423,.714,.463,.074,.058,.809);
+            box(hive,pine,sign*.28,1.247,0,.619,.119,1.108).rotation.z=-sign*.306;
+          }
+          box(hive,wood,0,1.354,0,.138,.122,1.137);
+          box(hive,bark,0,.59,.46,.368,.091,.041);
           box(hive,wood,0,.53,.54,.53,.051,.23);
         }
         for(let j=0;j<4;j++)carol.push(animal(actors,'Bee',.77));
@@ -513,6 +498,7 @@
       bake(fixed);
       fixed.traverse(n=>n.layers.set(2));
       return {root,paint(t){
+        chimney(t);
         first.visible=s.stage===0;second.visible=s.stage===1;after.visible=s.stage===2;
         people.forEach(f=>f(t));
         pets.forEach((f,j)=>{
@@ -540,60 +526,62 @@
         prop(o,yard,sign*3.83,0,-1.19,1.12);
         prop(o,i===6?'Lantern':i===2?'Rush':'Hedge',sign*3.24,0,-2.63,.87);
       }
-      const gate=p.task==='run'||p.task==='call',mill=p.task==='wing'&&i!==7;
-      if(gate){
+      const crest=(x,y,z,size)=>prop(o,'Crest'+W.styles[i],x,y,z,size);
+      if(p.frame==='gate'){
+        prop(o,'Bower',0,0,0,1);
+        crest(0,3.78,1.032,.914);
         for(const sign of [-1,1]){
-          pole(o,bark,sign*2,1.79,0,.154,3.62);
-          for(let j=0;j<4;j++)pole(o,j%2?c:cream,sign*2,2.71+.21*j,0,.184,.18);
           if(i===6||i===4){
-            for(let j=0;j<4;j++)gem(o,i===6?ice:honey,sign*(1.54+.31*j),.7,-.28,.54,1.21+.83*sin(j)).rotation.z=-sign*.18*j;
+            for(let j=0;j<4;j++)gem(o,i===6?ice:honey,sign*(2.34+.29*j),.7,-.42,.39,1.21+.83*sin(j)).rotation.z=-sign*.18*j;
           }else prop(o,good,sign*2.58,0,-.39,1.07);
         }
-        box(o,wood,0,3.47,0,4.84,.225,.42);
         for(let j=-4;j<=4;j++){
-          const m=node(o,.42*j,3.31,0);
-          if(p.task==='run')box(m,j%2?c:cream,0,-.23,0,.401,.43,.048);
+          const m=node(o,.396*j,3.31,0);
+          if(p.task==='run')box(m,j%2?c:cream,0,-.23,0,.388,.43,.048);
           else if(i===7)pole(m,j%2?honey:iris,0,-.48,0,.074,.81+.231*cos(j));
           else if(!(j%2))prop(m,'Bell',0,-.67,0,1.18);
         }
-        light.position.set(0,3.84,0);
-        if(i===1){prop(o,'Clock',0,.01,-3.41,.73);}
+        light.position.set(0,4.458,0);
+        if(i===1)prop(o,'WatchDial',0,.01,-3.41,.793);
         if(i===2)prop(o,'Basket',2.98,0,.52,1.14);
-      }else if(mill){
-        motion.position.set(0,3.07,-1.2);
-        mesh(o,taper,i===4?bark:cream,0,1.61,-2.28,1.12,3.34,1.12);
-        mesh(o,taper,c,0,3.76,-2.28,1.09,1.28,1.09);
-        ball(motion,honey,0,0,.11,.29);
-        for(let j=0;j<4;j++){
-          const w=node(motion);w.rotation.z=j*PI*.5;
-          box(w,wood,0,1.26,0,.096,2.64,.108);
-          for(let l=0;l<5;l++)box(w,l%2?c:cream,.274,.79+l*.356,0,.553,.331,.082);
-        }
+      }else if(p.frame==='mill'){
+        const size=.757;
+        prop(o,'WatchMill',0,0,-3.08,size);
+        motion.position.set(0,4.571*size,-3.08+2.469*size);
+        prop(motion,'Rotor',0,0,0,size);
+        crest(0,4.571*size,motion.position.z+.26,.518);
         prop(o,good,-1.88,0,-1.22,1.44);
-        light.position.set(0,4.55,-2.28);
-      }else if(p.task==='use'||i===1){
+        light.position.set(0,6.536,-3.08);
+      }else if(p.frame==='stall'){
         prop(o,'Stall',0,0,-2.32,1.44);
         prop(o,'Bench',2.26,0,-1.31,.93).rotation.y=-.76;
         prop(o,'Crate',-2.43,0,-.09,1.12);
-        for(let j=0;j<3;j++)prop(o,good,-2.72+j*.303,.997,-.09,.72);
+        for(let j=0;j<3;j++)prop(o,good,-2.72+j*.303,.931,-.09,.72);
+        crest(0,2.893,-1.303,.83);
         if(i===1){
           for(const sign of [-1,1])cord(o,[sign*1.57,0,-.59],[sign*1.57,2.56,-.59],.076,wood);
           box(o,wood,0,2.46,-.59,3.39,.145,.13);
+          for(let j=-2;j<=2;j++)prop(o,'PropLetter',j*.542,2.257,-.59,1.3).rotation.z=.17*j;
         }
-        light.position.set(0,3.38,-2.38);
+        if(i===6)prop(o,'Oven',-2.19,0,-2.351,.79);
+        if(i===2){
+          for(let j=0;j<5;j++)for(const sign of [-1,1]){
+            cord(o,[-1.29+j*.462,1.44,-1.44],[-1.29+j*.462+sign*.548,.426,-1.44],.021,cream);
+          }
+        }
+        light.position.set(0,3.488,-2.38);
       }else{
         for(let j=0;j<7;j++){
           const x=3.05*cos(j*PI/6),z=-2.57*sin(j*PI/6);
           if(i===2||i===5)prop(o,i===2?'Rush':'Mushroom',x,0,z,1.21);
           else flowerbed(o,x,z,j%2?cream:c);
         }
-        if(i===2||i===5||k===2){
-          roof(o,0,-3.12,c,2.47);
-          for(const sign of [-1,1])pole(o,wood,sign*1.57,1.21,-2.65,.093,2.51);
-          prop(o,'Bench',0,0,-3.13,1);
-        }
-        light.position.set(0,2.14,-1.56);
+        prop(o,'Bower',0,0,-3.12,.887);
+        crest(0,3.347,-2.181,.87);
+        prop(o,'Bench',0,0,-3.13,1);
+        light.position.set(0,3.96,-3.12);
       }
+      motion.traverse(m=>m.layers.set(2));
       bake(o);o.traverse(m=>m.layers.set(2));
       const mark=hoop(root,honey,.062,1.59);
       const pennant=node(root,-2.18,0,1.24);

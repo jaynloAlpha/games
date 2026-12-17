@@ -483,6 +483,7 @@ runpy.run_path(str(folder/'bakery.py'),init_globals=dict(globals(),fit=fronts['f
     circle=market['circle'],tube=market['tube'],turn=market['turn']))
 runpy.run_path(str(folder/'lakeside.py'),init_globals=dict(globals(),
     circle=market['circle'],tube=market['tube'],turn=market['turn']))
+runpy.run_path(str(folder/'regional.py'),init_globals=dict(globals(),tube=market['tube']))
 runpy.run_path(str(folder/'textures.py'),init_globals=globals())
 
 # Lay the editable source out as a contact sheet. Runtime places the root of each prefab.

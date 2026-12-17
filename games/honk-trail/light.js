@@ -57,7 +57,10 @@
           gl_Position=vec4(position.xy,0.,1.);
         }`;
     const shared=`
-        uniform sampler2D plate,distanceMap;
+        uniform sampler2D plate;
+        // A lowp depth read on mobile turns a smooth incline into horizontal
+        // steps. Reconstruct normals and compare depths at full precision.
+        uniform highp sampler2D distanceMap;
         uniform vec2 lens,clip,pixel;
         uniform float intensity,detail,focus;
         varying vec2 vTex;
@@ -83,14 +86,17 @@
           for(int i=0;i<14;i++){
             if(float(i)>=detail)break;
             float r=(float(i)+.63)/detail;
-            vec3 d=eye(vTex+ray*(pixel*1.6+radius*r*r))-p;
+            vec2 sampleUV=vTex+ray*(pixel*1.6+radius*r*r);
+            // Don't extrapolate edge texels into the contact kernel.
+            if(any(greaterThan(abs(sampleUV-.5),vec2(.49999))))continue;
+            vec3 d=eye(sampleUV)-p;
             float d2=dot(d,d);
             float angle=max(0.,dot(n,d)*inversesqrt(.000007+d2)-.082);
             sum+=angle*(1.-smoothstep(.023,.39,d2));
             count+=1.;
             ray=turn*ray;
           }
-          return clamp(1.-sum*2.18/count,.36,1.);
+          return clamp(1.-sum*2.18/max(count,1.),.36,1.);
         }
         void main(){
           vec3 p=eye(vTex);
@@ -100,9 +106,11 @@
     });
     const mat=new G.ShaderMaterial({
       vertexShader,uniforms,depthTest:false,depthWrite:false,fragmentShader:shared+`
-        uniform sampler2D birdDepth,birdColor;
+        uniform highp sampler2D birdDepth;
+        uniform sampler2D birdColor;
         uniform vec4 crop,worldY;
-        uniform sampler2D trailColor,trailDepth;
+        uniform sampler2D trailColor;
+        uniform highp sampler2D trailDepth;
         uniform float stroke,veil,birdZ;
         float coverage(vec2 uv){
           // Bilinear alpha gives the stroke a soft subpixel edge at all zoom levels.
@@ -150,7 +158,7 @@
           vec3 ink=mix(vec3(1.,.877,.53),vec3(.034,.093,.076),inner);
           return mix(base,mix(through,ink,.90*(1.-ring)),behind*smoothstep(.13,.88,subject.a));
         }
-        uniform sampler2D ambient;
+        uniform highp sampler2D ambient;
         uniform vec2 texel;
         float filtered(float depth){
           vec2 accum=vec2(.015);

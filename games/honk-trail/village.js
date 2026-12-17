@@ -131,12 +131,12 @@
   $('book').onclick=()=>{$('book').classList.remove('unread');journal(game.tracked?T.jobs.find(j=>j[0]===game.tracked)[5]:T.area(g));};
   const W=T.wild,trip=game.trip;
   let relief;
-  function worldAtlas(stories=false){
+  function worldAtlas(stories=false,puzzles=false){
     const towns=trip.towns,events=towns.all.reduce((n,s)=>n+s.stage,0);
     const count=W.summits.filter(p=>trip.lit.has(p.id)).length;
     const ports=W.ports.filter(p=>trip.lit.has(p.id)).length;
     const focus=trip.next(g.x,g.z,245)||W.summits.filter(p=>!trip.lit.has(p.id)).sort((a,b)=>T.dist(a,g)-T.dist(b,g))[0];
-    panel(stories?'八方人家　'+events+' / 16':'八方灯火　'+count+' / 8','<div class="journey"><div><canvas id="far-map" width="1000" height="800" aria-label="点星标寻灯，点亮后可以飞回"></canvas>'+
+    panel(puzzles?'山道谜题　'+W.riddles.filter(p=>trip.lit.has(p.id)).length+' / 12':stories?'八方人家　'+events+' / 16':'八方灯火　'+count+' / 8','<div class="journey"><div><canvas id="far-map" width="1000" height="800" aria-label="点星标寻灯，点亮后可以飞回"></canvas>'+
       '<div class="mapnote">白点是你　 ✦ 山顶大灯　 ⌂ 聚落　 · 沿途驿站</div></div><div id="routes"></div></div>');
     const c=$('far-map').getContext('2d'),menu=$('routes');
     const px=x=>500+x/5,pz=z=>400+z/5;
@@ -190,7 +190,6 @@
     dot(W.home,13,'#d96036','#fff0ca');dot(g,10,'white','#193e3a');
     function travel(p){
       if(L.ride){close();tip('先在码头下船');return;}
-      if(trip.tow)trip.release();
       close();
       if(trip.jump(p))return;
       trip.aim(p);
@@ -199,7 +198,17 @@
     function button(label,fn,cls=''){
       const b=document.createElement('button');b.textContent=label;b.className=cls;b.onclick=fn;menu.append(b);return b;
     }
-    if(stories){
+    if(puzzles){
+      for(const p of [...W.riddles.slice(8),...W.riddles.slice(0,8)]){
+        const solved=trip.lit.has(p.id),prefix=p.riddle<8?W.regions[p.i].name+' · ':'';
+        button((solved?'◆ ':'◇ ')+prefix+p.label,()=>{
+          close();if(L.ride){tip('先在码头下船');return;}
+          if(g.holding){tip('先放下嘴里的东西');return;}
+          trip.road.replay(p);
+        },solved?'lit':'');
+      }
+      button('已解开的谜题可以重玩 · 返回远行地图',()=>worldAtlas(),'way');
+    }else if(stories){
       for(const s of towns.all){
         const {p,stage}=s;
         const b=button('',()=>travel(p),stage===2?'lit place':'place');
@@ -221,6 +230,7 @@
       }
       button('八方灯火',()=>worldAtlas());button('回石泉广场',()=>travel(W.home));
     }else{
+    button('山道谜题　'+W.riddles.filter(p=>trip.lit.has(p.id)).length+'/12',()=>worldAtlas(false,true),'way');
     button('八方人家　'+events+'/16',()=>worldAtlas(true),'way');
     if(focus)button('循羽 · '+focus.label,()=>travel(focus),'gold way');
     for(const r of W.regions){
@@ -276,7 +286,7 @@
     };
     function walk(p){
       if(L.ride){close();tip('先下船');return;}
-      close();trip.release();
+      close();
       if(p.field){if(!trip.jump(p))trip.aim(p);}
       else game.go(p);
     }
@@ -291,6 +301,7 @@
     dot(g,10,'white','#214832');
     const note=document.createElement('small');note.textContent=b.w+' × '+b.h+' 米　沿街发现 '+total+' / 3';menu.append(note);
     button('八方人家',()=>worldAtlas(true),'gold');button('远行地图',()=>worldAtlas());
+    button('山道谜题',()=>worldAtlas(false,true),'way');
     button('回石泉广场',()=>walk(W.home),'way');
     sheet.onclick=ev=>{
       const rect=sheet.getBoundingClientRect();
@@ -307,6 +318,7 @@
   }
   function villageAtlas(){
     panel('山谷地图','<div class="atlas-spread"><canvas id="map" width="912" height="624" aria-label="点地图上的目的地行走"></canvas><div id="places"><button id="homes" class="gold">八方人家</button><button id="further">远行地图</button><button id="launch">乘风出村</button></div></div><p>白点是你，橘点是居民，黄点是追踪目标。也可以点地图走动。</p>');
+    const puzzles=document.createElement('button');puzzles.textContent='山道谜题';puzzles.onclick=()=>worldAtlas(false,true);$('places').insertBefore(puzzles,$('further'));
     $('homes').onclick=()=>worldAtlas(true);
     $('further').onclick=()=>worldAtlas();
     $('launch').onclick=()=>{close();trip.aim(W.home);};
@@ -342,7 +354,7 @@
   }
   $('atlas').onclick=atlas;
   $('settings').onclick=()=>{
-    panel('山谷小贴士','<p>点地面走路，点目标互动。白色微光提示附近的物品，金色光点指向手册中选定的目标。<br>手指在左半屏拖动，推到底就能跑。按住展翅再嘎叫，可以吓退面前的人。水中点同一键潜水。</p><p>在地图选「八方人家」拜访聚落。到达后按 M 看本地街巷，沿街有三处新发现。完成第一段就能飞回，完成第二段可带伙伴去野外。按 E 或点「线索」听居民提示。</p><p>广场旁的热气球带你乘风出村。野外按 F 起飞或收翅，跟金羽走，靠近按 E 互动。飞行时在金环旁嘎叫可以加速。沿途按 E 探索，完成后点箭头续程。M 可切换远行地图，点亮的驿站能直接飞回。</p><p>方向键或 WASD 移动，Shift 冲刺，X 切换轻步，E 互动，空格嘎叫。F 展翅或潜水，C 查看手中物品的用途，M 地图，Q 手册。滚轮或双指缩放。</p><p>'+L.period+' · '+L.weather+'　已探索 '+L.seen.size+'/7 区　·　'+(canSave?'本机自动存档':'仅本次有效')+'</p><button id="restart">重新开始</button><button class="gold" id="back">继续玩</button>');
+    panel('山谷小贴士','<p>点地面走路，点目标互动。白色微光提示附近的物品，金色光点指向手册中选定的目标。<br>手指在左半屏拖动，推到底就能跑。按住展翅再嘎叫，可以吓退面前的人。水中点同一键潜水。</p><p>地图里的「山道谜题」可以选地点和重玩。谜题旁按 F 扇风，E 或点「线索」查看提示。轻步能躲进高草，冲刺能撞落积雪。</p><p>在地图选「八方人家」拜访聚落。到达后按 M 看本地街巷，沿街有三处新发现。完成第一段就能飞回，完成第二段可带伙伴去野外。按 E 或点「线索」听居民提示。</p><p>广场旁的热气球带你乘风出村。野外按 F 起飞或收翅，跟金羽走，靠近按 E 互动。飞行时在金环旁嘎叫可以加速。沿途按 E 探索，完成后点箭头续程。M 可切换远行地图，点亮的驿站能直接飞回。</p><p>方向键或 WASD 移动，Shift 冲刺，X 切换轻步，E 互动，空格嘎叫。F 展翅或潜水，C 查看手中物品的用途，M 地图，Q 手册。滚轮或双指缩放。</p><p>'+L.period+' · '+L.weather+'　已探索 '+L.seen.size+'/7 区　·　'+(canSave?'本机自动存档':'仅本次有效')+'</p><button id="restart">重新开始</button><button class="gold" id="back">继续玩</button>');
     $('restart').onclick=()=>{panel('重开这次探险？','<p>此浏览器的任务、秘密印章和收藏会清空。</p><button id="again">确定重开</button><button id="cancel">取消</button>');$('again').onclick=()=>{resetting=true;try{localStorage.removeItem(saveKey);}catch{}location.reload();};$('cancel').onclick=close;};
     $('back').onclick=close;
   };
@@ -480,16 +492,17 @@
       if(held){$('cargo').innerHTML=icons[held.id]||held.label;$('cargo').title=held.label+' · 用途 C';}
     }
     const close=game.nearest(list,target);
-    label('skill',trip.flight?'收翅':trip.inside&&!trip.tow&&!g.holding&&!T.wet(g.x,g.z)?'借风':T.wet(g.x,g.z)&&!L.ride?'潜水':L.braced?'威慑':'展翅');
+    const road=trip.road;
+    label('skill',trip.flight?'收翅':road.heat&&!road.current?'扑火':road.snow&&!road.current?'抖雪':road.current&&!T.wet(g.x,g.z)?'扇风':trip.inside&&!g.holding&&!T.wet(g.x,g.z)?'借风':T.wet(g.x,g.z)&&!L.ride?'潜水':L.braced?'威慑':'展翅');
     if(wing.getAttribute('aria-label')!==wing.textContent){
       wing.setAttribute('aria-label',wing.textContent);
-      wing.title=trip.flight?'收翅落地':trip.inside?'借风飞行，F 收翅':'按住展翅，嘎叫威慑';
+      wing.title=road.current?'在地面扇风，离开谜题后可借风飞行':trip.flight?'收翅落地':trip.inside?'借风飞行，F 收翅':'按住展翅，嘎叫威慑';
     }
     wing.classList.toggle('spread',L.braced);
-    const commands={stop:close?.task==='use'?'动手':'线索',haven:'拜访',nectar:'线索',leaves:'拾信',reed:'线索',wool:'线索',amber:'敲矿',cone:'拾果',frost:'线索',moth:'线索',stars:trip.aligned?'嘎！':'对星',launch:'乘风',summit:'点灯',lamp:'点灯',nest:'寻蛋',echo:'回声',ball:'推果',fan:'扇风',cart:'拉车',spring:'起飞',chime:'摇铃',pond:'捞珠',keep:'收集',call:'嘎！',flap:'展翅',duck:'钻过',step:'踩踏',push:'推动',base:'布置',ride:'乘船',open:'开门',ring:'摇铃',dive:'潜水'};
+    const commands={riddle:'探看',stop:close?.task==='use'?'动手':'线索',haven:'拜访',launch:'乘风',summit:'点灯',lamp:'点灯',spring:'起飞',keep:'收集',call:'嘎！',flap:'展翅',duck:'钻过',step:'踩踏',push:'推动',base:'布置',ride:'乘船',open:'开门',ring:'摇铃',dive:'潜水'};
     const local=trip.towns.active;
-    label('use',close?.local?close.word:local&&local.stage<2?'线索':trip.detour?commands[trip.detour.kind]:trip.tow?'松绳':close?.field&&trip.post(close)&&trip.lit.has(close.id)?'地图':L.ride?'下船':!g.holding&&close?.verb?commands[close.verb]:close?.id==='gate'?'开门':g.holding?(close?'交付':'放下'):close?(close.model?'叼起':close.id==='pump'?'开水':'嘎！'):trip.inside&&trip.guide?'循羽':'叼起');
-    $('use').classList.toggle('on',!!close||!!g.holding||!!trip.tow||!!trip.detour);
+    label('use',close?.local||close?.road?close.word:road.current?'线索':local&&local.stage<2?'线索':trip.detour?commands[trip.detour.kind]:close?.field&&trip.post(close)&&trip.lit.has(close.id)?'地图':L.ride?'下船':!g.holding&&close?.verb?commands[close.verb]:close?.id==='gate'?'开门':g.holding?(close?'交付':'放下'):close?(close.model?'叼起':close.id==='pump'?'开水':'嘎！'):trip.inside&&trip.guide?'循羽':'叼起');
+    $('use').classList.toggle('on',!!close||!!g.holding||!!trip.detour||!!road.current);
     if(game.time>noticeUntil)$('notice').hidden=true;
     const hot=hover&&list.includes(hover)&&T.dist(g,hover)<9?hover:null;
     // Only mark the actual interaction or a deliberate hover.

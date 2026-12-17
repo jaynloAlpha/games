@@ -1,8 +1,56 @@
-# 嘎嘎山道 · 八方街巷
+# 嘎嘎山道 · 山野奇遇
 
 从石泉广场出发，沿溪去苹果农庄，也可以绕到面包街、邮局小巷、风车牧场、森林营地和湖畔码头。七个区域共用一张地图，途中不用切换场景。旧版仍可从 [classic.html](classic.html) 进入。
 
 制作过程与提示词记录见 [docs/honk-trail-prompt-process.md](../../docs/honk-trail-prompt-process.md)。
+
+## 第十四版 · 山野奇遇
+
+进山后按 **M → 山道谜题**，也可以点左上角的地图。想先玩一处，往南选「小鸭过岗」。看看狐狸的耳朵，试着把小鸭带回有两只雏鸭的草窝。接着去白鹭泽看冒泡的泉眼，最后去松雾岭试试怎样只叫响铜钟。
+
+**动作**　空格嘎叫，X 切换轻步，按住 Shift 跑。在谜题附近，F 是扇风，潜到水里用同一个键。走近物品按 E 操作，按钮显示「线索」时按 E 看提示。离开后仍可从地图选目的地飞行。已经解开的谜题可以重玩，首次奖励只领一次。读档保留解开的记录，局部物件的位置会复原。
+
+| 去哪里 | 现场值得观察的地方 |
+| --- | --- |
+| 东路 · 双生风轮 | 风旗的朝向，鹅站在风轮哪一边 |
+| 西路 · 秤上的鹅 | 两边的金线，石头、南瓜和鹅的重量 |
+| 北路 · 林间合唱 | 三处树桩上谁跳起来唱了，谁没出声 |
+| 南路 · 小鸭过岗 | 狐狸听觉灵敏，山坡两头留着鸭脚印 |
+| 蜜柚原 · 借一身花粉 | 左右翅膀能沾上不同颜色的花粉 |
+| 红枫坞 · 逆风邮棋 | 木台上的挡桩会截停信封，啄信可复位 |
+| 白鹭泽 · 藏在翅下的雨 | 潜泳后羽毛会带水，岸边有两簇花 |
+| 霞草甸 · 两只倔羊 | 一只戴红领，一只捂住了耳朵 |
+| 琥珀峡 · 隔水传火 | 炉火、冷却渠和另一侧冻住的灯 |
+| 松雾岭 · 松林消声室 | 铜钟前的树桩可以挡声，地上还有一顶绒帽 |
+| 雪绒峰 · 滚出雪朋友 | 冲刺撞松树，留意积雪和围巾的位置 |
+| 蓝花谷 · 五瓣星图 | 啄星和嘎叫会改变不同的星点 |
+
+**沿路变化**　过去地图上批量摆放的活动已经退出导航。保留动物栖息地、聚落事件和驿站。坡洼、高草和水边的芦苇可以改变路线。轻步进入密草能藏身，扇翅或冲刺会惊起小鸟。炉火会点着尾羽，下水可以灭火，刚沾湿的羽毛也能护住大鹅一次。
+
+**游戏实景**　[小鸭过岗](../../art-source/honk-trail/preview-v14-r11.jpg) · [泉潭和芦苇](../../art-source/honk-trail/preview-v14-r2.jpg) · [木制分拣台](../../art-source/honk-trail/preview-v14-r1.jpg) · [林间铜钟](../../art-source/honk-trail/preview-v14-r5.jpg) · [撞落积雪](../../art-source/honk-trail/preview-v14-s6.jpg) · [浅滩惊鸟](../../art-source/honk-trail/preview-v14-l0.jpg) · [雨雪交界](../../art-source/honk-trail/preview-v14-w0.jpg) · [竖屏飞行](../../art-source/honk-trail/preview-v14-v0.jpg)
+
+设计参考了任天堂开发者谈[如何让物件组合产生不同解法](https://www.nintendo.com/sg/interview/bdge/04.html)和[如何让尝试失败后容易重来](https://www.nintendo.com/au/news-and-articles/ask-the-developer-vol-10-pikmin-4-chapter-2/)。例如松林里可以靠走位挡声，也能给一只猫头鹰戴上绒帽，再处理另一只。邮棋或雪球走错时，可以就地复位。
+
+以下按版本保留开发记录。第十至十二版的旧试炼和沿途重复活动已由本版替换。
+
+## 第十三版 · 山居百景
+
+按 **M → 八方人家** 选择一处聚落。第一次推荐飞去金盏蜂园，找到蜂巢窗，再去看看枫渡邮所的钟楼。靠近后用滚轮拉近镜头，入夜后能看见雪屋的暖窗。
+
+这一版保留八区路网和院落间距，重做 8 座主作坊和 144 栋沿街建筑。沿街住宅按地区组合山墙、屋顶和门廊，作坊用立体招牌指示行当。24 处沿街活动也换上了对应的门架、摊位装饰或塔楼。下表可以点开游戏实景。
+
+| 地区 | 建筑细节 |
+| --- | --- |
+| [金盏蜂园](../../art-source/honk-trail/preview-v13-shopA.jpg) | 圆边黄瓦下开了三扇蜂巢窗，柜台前能看见一排蜜罐。 |
+| [枫渡邮所](../../art-source/honk-trail/preview-v13-shopB.jpg) | 从红瓦顶上的小旗找到邮局，雨棚下的分信格里放着盖了蜡印的信。 |
+| [芦湾浅滩](../../art-source/honk-trail/preview-v13-shopC.jpg) | 渔屋立在木桩上。舷窗下挂着浮漂和救生圈，木平台通向浅水。 |
+| [晚霞牧场](../../art-source/honk-trail/preview-v13-shopD.jpg) | 折线仓顶下留了一道装卸干草的阁楼门，吊钩下方是奶酪铺。 |
+| [棱光矿坊](../../art-source/honk-trail/preview-v13-shopE.jpg) | 两根砖烟囱一高一低，铜齿轮下的拱形炉口透着火光。 |
+| [雾松林舍](../../art-source/honk-trail/preview-v13-shopF.jpg) | 松绿色陡顶下嵌着三角窗，柴堆上方的小柜台摆着刚采的蘑菇。 |
+| [冰湖暖屋](../../art-source/honk-trail/preview-v13-shopG.jpg) | 雪檐下垂着冰棱，暖屋的菱形窗和红木门朝向冰场。 |
+| [月下花房](../../art-source/honk-trail/preview-v13-shopH.jpg) | 从上空能认出弧形玻璃温室，走近能看见花瓣彩窗和盆栽。 |
+
+另见 [枫红钟楼](../../art-source/honk-trail/preview-v13-stopB.jpg)、[空中街景](../../art-source/honk-trail/preview-v13-flightB.jpg)、[芦湾民居](../../art-source/honk-trail/preview-v13-homeC.jpg) 和 [雪坡夜色](../../art-source/honk-trail/preview-v13-nightG.jpg)。
 
 ## 第十二版 · 八方街巷
 
@@ -10,7 +58,7 @@
 
 **沿街探索**　试试从蜂园走到蜜糖集市，点「动手」品蜜，再到柚子风车前按 F 展翅。在雪绒峰冲过冰晶门，去松雾岭时则要轻步靠近菌田。街坊白天沿屋门和路口走动，听到嘎叫会停下挥手。夜里大多数街坊回家，月下花房依然有人走动。
 
-下表按初始村落的活动边界 76 × 52 米计算平面面积，计入院落、建筑、水面和道路。各地有不同的路网和地标，住宅沿用村庄的建筑模型，按区域调整屋顶配色。图中是实际游戏渲染。
+下表按初始村落的活动边界 76 × 52 米计算平面面积，计入院落、建筑、水面和道路。各地有不同的路网和地标，第十二版的住宅沿用村庄建筑，按地区调整屋顶配色。下表保留当时的画面。
 
 | 聚落 | 宽 × 深（米） | 面积倍数 | 新建筑 | 沿街发现 |
 | --- | --- | --- | --- | --- |
@@ -148,7 +196,7 @@
 - [landscape.js](landscape.js)、[turf.js](turf.js)、[meadow.js](meadow.js) 和 [brook.js](brook.js) 生成地面、植被、木桥和水面。[finishes.js](finishes.js) 和 [light.js](light.js) 负责材质与光照。[village-view.js](village-view.js)、[gander.js](gander.js) 和 [valley-view.js](valley-view.js) 处理相机、动作和特效。模型导出见 [美术工作流](../../art-source/honk-trail/WORKFLOW.md)。
 - [village.js](village.js) 和 [village.css](village.css) 管理输入和界面。[sound.js](sound.js) 使用 Web Audio 合成音效和音乐。Three.js r149、GLTFLoader 和字体子集均随游戏提供。
 
-在仓库根目录运行以下命令。第一项回归原有任务和居民行为，第二项验证同局完成七区任务、收集纪念品、秘密条件、存档恢复、果派出炉、面粉追踪、航线与中途下船。第三项检查地基、入口、大鹅步态、小鸭游动、镜头跟随和水纹偏移。第四项测试远行、试炼、绕路、居民协作、地图边界和存档。第五项测试八处聚落及路上遇到的动物和植物。第六项检查聚落扩建、天气和两处泉潭。最后一项将游戏、模型、字体和许可打入指定的 HTML 文件。
+在仓库根目录运行以下命令。第一项回归原有任务和居民行为，第二项验证同局完成七区任务、收集纪念品、秘密条件、存档恢复、果派出炉、面粉追踪、航线与中途下船。第三项检查地基、入口、大鹅步态、小鸭游动、镜头跟随和水纹偏移。第四项测试远行、十二处谜题、绕路、居民协作、地图边界和存档。第五项测试八处聚落及路上遇到的动物和植物。第六项检查聚落地基、门前通行、沿街活动、天气和两处泉潭。第七项验证居民步态、环境交互与不同解法。最后一项将游戏、模型、字体和许可打入指定的 HTML 文件。
 
 ```bash
 node art-source/honk-trail/test-world.cjs
@@ -157,5 +205,6 @@ node art-source/honk-trail/test-art.cjs
 node art-source/honk-trail/test-wild.cjs
 node art-source/honk-trail/test-districts.cjs
 node art-source/honk-trail/test-townships.cjs
-python art-source/honk-trail/bundle.py honk-valley-12.html
+node art-source/honk-trail/test-reactions.cjs
+python art-source/honk-trail/bundle.py honk-valley-14.html
 ```

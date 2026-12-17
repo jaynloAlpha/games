@@ -137,6 +137,15 @@
     const obj=new G.Mesh(geo,paint);obj.castShadow=obj.receiveShadow=true;cache.set(name,obj);return obj.clone();
   }
   T.accessory=model;
+  let gradient;
+  T.hearthGradient=function(){
+    if(gradient)return gradient;
+    const c=document.createElement('canvas');c.width=c.height=64;
+    const ctx=c.getContext('2d'),fade=ctx.createRadialGradient(32,32,1,32,32,32);
+    fade.addColorStop(0,'#fff');fade.addColorStop(.5,'#ffffff66');fade.addColorStop(1,'#ffffff00');
+    ctx.fillStyle=fade;ctx.fillRect(0,0,64,64);
+    return gradient=new G.CanvasTexture(c);
+  };
   function bakery(scene,game,spawn,put,near,props){
     const {life:l,sites:{plates,oven,awning},goose:g,items}=game;
     const dishes=[-1,1].map(s=>put(spawn('Plate'),{x:plates.x+.54*s,z:plates.z},.902));
@@ -146,11 +155,7 @@
     const fire=put(spawn('HearthFire'),{x:oven.x,z:oven.z+.707},.835);
     const tray=put(spawn('BakingTray'),oven,.824);
     // A small additive halo lights only the mouth of the oven. No per-frame shadow lights.
-    const c=document.createElement('canvas');c.width=c.height=64;
-    const ctx=c.getContext('2d'),fade=ctx.createRadialGradient(32,32,1,32,32,32);
-    fade.addColorStop(0,'#fff');fade.addColorStop(.5,'#ffffff66');fade.addColorStop(1,'#ffffff00');
-    ctx.fillStyle=fade;ctx.fillRect(0,0,64,64);
-    const map=new G.CanvasTexture(c);
+    const map=T.hearthGradient();
     const glow=new G.Sprite(new G.SpriteMaterial({map,color:0xff7a15,blending:G.AdditiveBlending,depthWrite:false}));
     scene.add(glow);glow.position.copy(fire.position);glow.position.y+=.123;glow.position.z+=.114;
     const wisps=Array.from({length:6},()=>{
@@ -220,6 +225,8 @@
   T.atmosphere=function(scene,game){
     const {goose:g,life:l}=game;
     const seed=T.wild.random(225,94,926);
+    // A stable position per seed. Changing the visible count during takeoff
+    // or a shower must never rescale the positions of surviving particles.
     const seeds=Array.from({length:1120},()=>[seed(),seed(),seed()]);
     const coords=new Float32Array(seeds.length*6),rain=new G.BufferGeometry();
     rain.setAttribute('position',new G.BufferAttribute(coords,3));
@@ -232,6 +239,22 @@
     });
     const drops=new G.LineSegments(rain,streak);
     drops.renderOrder=21;drops.frustumCulled=false;scene.add(drops);
+    // Far flakes are in the same clip space as rain. The second, near
+    // layer below still passes behind trunks. Zoom and altitude cannot
+    // expose the edge of the snow volume.
+    const flakes=new G.BufferGeometry(),snowXY=new Float32Array(860*3);
+    flakes.setAttribute('position',new G.BufferAttribute(snowXY,3));flakes.setDrawRange(0,0);
+    const flurry=new G.Points(flakes,new G.ShaderMaterial({
+      transparent:true,depthTest:false,depthWrite:false,
+      uniforms:{weight:{value:0},pixel:{value:1}},
+      vertexShader:`uniform float pixel;varying float glow;
+        void main(){glow=position.z;gl_PointSize=(1.48+3.27*glow)*pixel;gl_Position=vec4(position.xy,0.,1.);}`,
+      fragmentShader:`uniform float weight;varying float glow;
+        void main(){float fade=1.-smoothstep(.16,.49,length(gl_PointCoord-.5));
+          gl_FragColor=vec4(.98,.996,1.,weight*fade*(.46+.49*glow));}`
+    }));
+    flurry.name='Sky snow';drops.name='Sky rain';
+    flurry.renderOrder=22;flurry.frustumCulled=false;scene.add(flurry);
     const specks=new G.BufferGeometry(),dots=new Float32Array(184*3);
     specks.setAttribute('position',new G.BufferAttribute(dots,3));
     const insects=new G.Points(specks,new G.ShaderMaterial({
@@ -253,20 +276,40 @@
     });
     const wrap=v=>v-Math.floor(v);
     let born=0;
+    // Stable strata per row and column keep the sides of the frame
+    // populated even in portrait, at maximum zoom or during a speed boost.
+    const flight=()=>game.trip.flight?1.16:1;
+
     return (t,night,snow,width,height,ratio)=>{
       const aspect=width/height,area=T.clamp(width*height/830000,.67,3.6);
-      drops.visible=l.rain>.01&&!snow;
+      const frost=Number(snow),wet=l.rain*(1-.89*frost);
+      const amount=flight(),drift=.004*g.x/aspect;
+      drops.visible=wet>.01;
       if(drops.visible){
-        const n=Math.floor(298*area);
-        rain.setDrawRange(0,n*2);streak.uniforms.weight.value=l.rain;
+        const n=Math.min(seeds.length,Math.floor(354*area*amount));
+        rain.setDrawRange(0,n*2);streak.uniforms.weight.value=wet;
         for(let i=0;i<n;i++){
-          const [u,v,k]=seeds[i],d=.56+.94*k,j=i*6;
-          const x=wrap(u+(t*.051-.044*g.x)*d/aspect)*2-1;
-          const y=wrap(v-t*.84*d+.024*d*g.z)*2.14-1.09;
-          coords[j]=x;coords[j+1]=y;coords[j+2]=.48*d;
-          coords[j+3]=x-.009*d/aspect;coords[j+4]=y+.059*d;coords[j+5]=.035;
+          const [u,v,k]=seeds[i],d=.61+.91*k,j=i*6;
+          const x=wrap(u+t*.043/aspect-drift)*2.06-1.03;
+          const y=wrap(v-t*.91*d+.003*g.z)*2.17-1.11;
+          coords[j]=x;coords[j+1]=y;coords[j+2]=.59*d;
+          coords[j+3]=x-.009*d/aspect;coords[j+4]=y+.061*d;coords[j+5]=.044;
         }
         rain.attributes.position.needsUpdate=true;
+      }
+      flurry.visible=frost>.01;
+      if(flurry.visible){
+        const n=Math.min(860,Math.floor((94+219*l.rain)*area*amount));
+        flakes.setDrawRange(0,n);
+        flurry.material.uniforms.weight.value=frost*(.63+.34*l.rain);
+        flurry.material.uniforms.pixel.value=ratio;
+        for(let i=0;i<n;i++){
+          const [u,v,k]=seeds[i],d=.54+.79*k;
+          snowXY[3*i]=2.04*wrap(u+(.018*t+.028*sin(t*1.13+i))*d/aspect-drift)-1.02;
+          snowXY[3*i+1]=2.04*wrap(v-.147*d*t+.001*g.z)-1.02;
+          snowXY[3*i+2]=k;
+        }
+        flakes.attributes.position.needsUpdate=true;
       }
       if(l.weather==='彩虹'&&!rainbow.visible){
         const x=g.x+3,z=g.z-21;
@@ -356,12 +399,13 @@
       sun.color.setHex(0xffe2ae).lerp(dusk,amber).lerp(moon,night).lerp(overcast,l.rain*.72);
       scene.fog.color.copy(dayColor).lerp(nightColor,night).lerp(cloud,l.rain*.66);scene.background.copy(scene.fog.color);
       T.lampTime(night);
-      const highland=game.trip?.region===6&&Math.hypot(g.x,g.z)>277;
-      const maple=game.trip?.region===1&&Math.hypot(g.x,g.z)>235;
+      const altitude=T.smooth(178,318,Math.hypot(g.x,g.z));
+      const highland=T.wild.climate(g.x,g.z,6)*altitude;
+      const maple=T.wild.climate(g.x,g.z,1)*altitude;
       const groundY=T.floor(g.x,g.z);
-      dust.visible=highland||maple;
+      dust.visible=(highland>.01||maple>.01)&&!game.trip.flight;
       if(dust.visible){
-        dust.material.opacity=maple?.74:.46+.46*l.rain;
+        dust.material.opacity=maple?.74*maple:highland*(.46+.46*l.rain);
         dust.material.color.setHex(maple?0xf58728:0xfffbef);
         dust.count=maple?32:Math.floor(49+77*l.rain);
         for(let i=0;i<dust.count;i++){

@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-for(const name of ['world','wild','townships','chapter','life','districts','expedition','simulation'])require('../../games/honk-trail/'+name+'.js');
+for(const name of ['world','wild','townships','chapter','life','districts','roads','expedition','simulation'])require('../../games/honk-trail/'+name+'.js');
 const T=globalThis.Trail;
 const dt=1/40;
 const campaignSecrets=new Set();

@@ -115,6 +115,7 @@
     if(/Scarf|Canvas|Cloth|Denim|Jeans|Cloak|Straw/.test(name))return 3;
     if(/Foam/.test(name))return 8;
     if(name==='Lamp')return 9;
+    if(/^Pane(High|Low)?$/.test(name))return 11;
     if(/^(Skin|Peach|Blush)$/.test(name))return 10;
     return 0;
   }
@@ -134,7 +135,7 @@
       s.vertexShader=common+'attribute float finish;\n'+s.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         vSurface=finish;vObject=position;vThread=uv;
-        if(finish==6.0&&uv.x>=3.&&uv.x<=5.){
+        if(finish==6.0&&uv.x>=3.&&uv.x<=5.&&uv.y>=0.&&uv.y<=1.){
           vec3 pivot=modelMatrix[3].xyz;
           float sway=sin(1.57*artClock+pivot.x+position.z*1.4)+.4*sin(3.6*artClock+position.x*2.);
           float tip=(1.-uv.y)*smoothstep(.1,2.4,position.y);
@@ -185,7 +186,7 @@
             float rib=1.-smoothstep(.013,.066,across);
             float vein=1.-smoothstep(.01,.072,abs(fract(5.2*(st.y-.29*across))-.5));
             float mid=smoothstep(.06,.5,st.y)*(1.-smoothstep(.81,.99,st.y));
-            float tip=1.-st.y;
+            float tip=clamp(1.-st.y,0.,1.);
             float veins=mid*(rib*.39+vein*(1.-across)*.19);
             diffuseColor.rgb*=.66+.67*tip+veins;
             diffuseColor.rgb*=mix(vec3(.73,.9,1.04),vec3(1.24,1.05,.86),tip);
@@ -216,16 +217,22 @@
           if(abs(vSurface-6.)<.25&&st.x>=3.&&st.x<=5.){
             float through=pow(max(dot(eyeDir,-keyDir),0.),2.)+.29;
             float margin=pow(abs(st.x-4.),3.);
-            float yellow=through*(.42+.8*margin)*(1.-st.y);
+            float yellow=through*(.42+.8*margin)*clamp(1.-st.y,0.,1.);
             vec3 leaf=diffuseColor.rgb;
             // Light reflected off the lawn lifts the self-shadowed underside.
-            float bounce=(1.-lit)*smoothstep(.05,.48,leaf.g)*(1.-.7*st.y);
+            float bounce=(1.-lit)*smoothstep(.05,.48,leaf.g)*(1.-.7*clamp(st.y,0.,1.));
             outgoingLight+=artSun*vec3(.095,.102,.014)*bounce;
             outgoingLight+=artSun*(leaf*vec3(.62,.4,.07)*yellow+
                vec3(.063,.087,.011)*yellow*smoothstep(.12,.31,leaf.g));
           }
           if(vSurface>8.5&&vSurface<9.5)outgoingLight+=vec3(1.,.56,.122)*lampTime;
-          if(vSurface>9.5){
+          if(vSurface>10.5){
+            // Keep the sill dimmer than the upper panes. They stay cool
+            // in the day and turn to an amber gradient after sunset.
+            float windowLevel=clamp(diffuseColor.g*2.5,.18,1.);
+            float glow=.32+.61*windowLevel;
+            outgoingLight+=lampTime*vec3(1.,.49,.115)*glow;
+          }else if(vSurface>9.5){
             outgoingLight+=artSun*diffuseColor.rgb*vec3(.28,.235,.19)*(1.-lit*.72);
           }
           if(vSurface>4.5&&vSurface<5.5){

@@ -426,7 +426,7 @@
       g.x-=1.19*Math.cos(yaw);g.z+=1.19*Math.sin(yaw);
     }
     function ability(){
-      if(l.trip&&(l.trip.flight||T.wild.edge(g.x,g.z)>0&&!wet(g.x,g.z)&&!l.ride)){l.trip.skill(false);return;}
+      if(l.trip&&(l.trip.flight||l.trip.road.heat||l.trip.road.snow||T.wild.edge(g.x,g.z)>0&&!wet(g.x,g.z)&&!l.ride)){l.trip.skill(false);return;}
       if(wet(g.x,g.z)&&!l.ride)requestDive();else flap();
     }
     function title(){

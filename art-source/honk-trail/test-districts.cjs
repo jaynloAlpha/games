@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-for(const name of ['world','wild','townships','chapter','life','districts','expedition','simulation'])require('../../games/honk-trail/'+name+'.js');
+for(const name of ['world','wild','townships','chapter','life','districts','roads','expedition','simulation'])require('../../games/honk-trail/'+name+'.js');
 const T=globalThis.Trail,W=T.wild;
 let notices=[];
 const game=T.newGame((kind,p)=>{if(kind==='field')notices.push(p);});
@@ -102,7 +102,7 @@ const wayside=W.sites.filter(p=>W.traces.includes(p.kind));
 for(const p of wayside)assert.equal(p.kind,W.traces[p.i]);
 assert.equal(new Set(wayside.map(p=>p.kind)).size,8);
 // Version 10 saves have no settlement state. Visit a real site of each
-// type with that shape and use only the public controls to complete it.
+// type. Scenery must not hijack controls, navigation or rewards.
 for(const [j,kind] of W.traces.entries()){
   const site=wayside.find(p=>p.i===j),legacy=T.newGame().save();
   delete legacy.expedition.towns;
@@ -115,21 +115,8 @@ for(const [j,kind] of W.traces.entries()){
   assert.ok(trial.trip.lit.has(W.ports[0].id));
   assert.ok(trial.trip.towns.all.every(s=>!s.stage));
   assert.ok(!trial.trip.lit.has(site.id));
-  switch(kind){
-    case 'nectar':tick(39);break;
-    case 'leaves':trial.use();break;
-    case 'reed':trial.honk();break;
-    case 'wool':trial.walk(0,0,false,true);tick(17);break;
-    case 'amber':
-      trial.use();tick(20);assert.ok(!trial.trip.lit.has(site.id));trial.use();break;
-    case 'cone':
-      trial.use();assert.ok(!trial.trip.lit.has(site.id));
-      trial.walk(0,0,false,true);trial.use();break;
-    case 'frost':trial.walk(1,0,true);tick(5);break;
-    case 'moth':trial.life.ability();break;
-  }
-  assert.ok(trial.trip.lit.has(site.id),kind);
-  assert.ok(!trial.trip.flight);
+  assert.ok(site.scenery&&!trial.actions().includes(site)&&trial.trip.guide!==site);
+  trial.honk();tick(52);
+  assert.ok(!trial.trip.lit.has(site.id));
 }
-console.log('OK legacy expedition saves and all 8 wayside interactions');
-console.log('OK all 16 events, return journeys, companions and',wayside.length,'regional encounters');
+console.log('OK legacy expedition saves, 8 wayside habitats stay off the task list');

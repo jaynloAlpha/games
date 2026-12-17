@@ -26,10 +26,33 @@
       x+w*(142*sin(z*.0062)+62*cos(x*.015-z*.022)))*4/PI+8;
   }
   const sector=(x,z)=>floor(bearing(x,z)+.5)%8;
+  // A patch of transition habitat, shared by snow, tree colour and the
+  // ground shader. Sector ownership itself stays unambiguous for saves.
+  const habitat=(x,z)=>bearing(x,z)+.019*sin(.158*x+.104*z)+.013*cos(.067*x-.192*z);
+  const bandAt=(x,z)=>.138+.128*(1-smooth(180,820,hypot(x,z)));
+  function climate(x,z,i){
+    const a=habitat(x,z),band=bandAt(x,z);
+    const gap=abs(a-i-8*Math.round((a-i)/8));
+    return 1-smooth(.5-band,.5+band,gap);
+  }
+  // Blend tree density per tile, then choose each tree individually.
+  const density=[9,13,6,8,4,17,8,11];
+  function woodsAt(x,z,seed){
+    const a=habitat(x,z),k=floor(a),band=bandAt(x,z);
+    const t=smooth(.5-band,.5+band,a-k);
+    const left=k%8,right=(k+1)%8;
+    return seed===undefined?Math.round(density[left]*(1-t)+density[right]*t):seed<t?right:left;
+  }
+  function rise(x,z,y){
+    if(y<.16||edge(x,z)<16)return 0;
+    const ridge=sin(.121*x+.087*z+1.13*sin(z*.097))+.69*cos(.185*z-.053*x)+.35*sin(.236*x+.173*z);
+    return smooth(.16,2.34,y)*smooth(16,59,edge(x,z))*
+      (1.19*smooth(.11,1.78,ridge)-.54*smooth(.1,1.75,-ridge));
+  }
   const terraces=new Map(),zoneKey=(x,z)=>floor(x/16)*1024+floor(z/16);
   function terrace(p){
-    const size=p.kind==='haven'?11:p.kind==='summit'?7:p.kind==='ball'||p.kind==='cart'?5.5:1.5;
-    const radius=size+(p.kind==='haven'?9:5.5),h=p.kind==='haven'&&p.i===2?.19:base(p.x,p.z);
+    const size=p.kind==='riddle'?5.55:p.kind==='haven'?11:p.kind==='summit'?7:p.kind==='ball'||p.kind==='cart'?5.5:1.5;
+    const radius=size+(p.kind==='haven'?9:5.5),h=p.riddle===2?.32:p.kind==='haven'&&p.i===2?.19:base(p.x,p.z);
     for(let i=floor((p.x-radius)/16);i<=floor((p.x+radius)/16);i++){
       for(let j=floor((p.z-radius)/16);j<=floor((p.z+radius)/16);j++){
         const id=i*1024+j;
@@ -58,17 +81,27 @@
     return y;
   }
   function height(x,z){
-    const raw=base(x,z),group=terraces.get(zoneKey(x,z));
+    const foundation=base(x,z),raw=foundation+(T.wild?rise(x,z,foundation):0),group=terraces.get(zoneKey(x,z));
     const y=T.wild?.townHeight?T.wild.townHeight(x,z,raw):raw;
     if(group)for(const {p,size,radius,h} of group){
       const d=hypot(p.x-x,p.z-z);
       if(d<radius){
         if(T.wild?.inTown&&T.wild.inTown(x,z)&&p.kind!=='haven'&&p.kind!=='pond')return y;
         if(p.kind==='haven'&&d>11&&T.wild?.inTown)return y;
+        if(p.riddle===2){
+          const basin=hypot((x-p.x)/2.68,(z-p.z+2.77)/1.92);
+          if(basin<1.12)return h-1.65*(1-smooth(.63,1.12,basin));
+        }
         // In the marsh the landing is dry and the basin uses real swimming depth.
         if(p.kind==='haven'&&p.i===2){
           const pool=hypot((x-p.x)/5.86,(z-p.z+4.65)/4.23);
           if(pool<1.06)return h-1.36*(1-smooth(.67,1.06,pool));
+        }
+        if(p.kind==='riddle'){
+          // A sheltered back bank and two low shoulders, open on the path side.
+          const dx=x-p.x,dz=z-p.z,roll=.5+.29*sin(dx*.74+p.i)+.17*cos(dz*1.26);
+          const bank=smooth(3.94,6.35,d)*(1-smooth(7.1,radius,d));
+          return h+(y-h)*smooth(size,radius,d)+bank*(.19+roll*1.47)*smooth(-3,3,-dz+.43*dx);
         }
         return h+(y-h)*smooth(size,radius,d);
       }
@@ -93,8 +126,8 @@
   for(const r of regions)summits.push(place('crown'+r.i,r.x,r.z,'summit',r.title));
   const near=[
     [63,4,'lamp','东坡驿'],[-65,1,'lamp','西岭驿'],[8,-56,'lamp','北松驿'],[12,55,'lamp','南泽驿'],
-    [47,5,'fan'],[56,-9,'ball'],[76,20,'cart'],[95,6,'echo'],[43,-21,'chime'],
-    [-47,1,'cart'],[-56,14,'chime'],[-74,-15,'ball'],[9,-37,'echo'],[-6,-43,'spring'],[14,38,'nest'],[30,49,'fan'],
+    [51,4,'fan'],[56,-9,'ball'],[76,20,'cart'],[95,6,'echo'],[43,-21,'chime'],
+    [-51,1,'cart'],[-56,14,'chime'],[-74,-15,'ball'],[9,-42,'echo'],[-6,-43,'spring'],[14,42,'nest'],[30,49,'fan'],
     [26,3,'spring'],[-28,2,'spring'],[9,-23,'spring'],[13,24,'spring']
   ];
   near.forEach(([x,z,kind,name],j)=>place('near'+j,x,z,kind,name));
@@ -112,7 +145,8 @@
   const trials=['fan','cart','echo','chime','ball','nest','spring','stars'];
   for(const r of regions){
     const a=Math.atan2(r.z,r.x);
-    place('trial'+r.i,r.x-21*cos(a),r.z-21*sin(a),trials[r.i],r.name+' · '+names[trials[r.i]]);
+    // The diving pool needs a natural low point, clear of the peak's camera.
+    place('trial'+r.i,r.i===2?-171:r.x-21*cos(a),r.i===2?1668:r.z-21*sin(a),trials[r.i],r.name+' · '+names[trials[r.i]]);
   }
   // A sparse relay network, with irregularly spaced local detours between stations.
   for(let j=-4;j<=4;j++)for(let i=-5;i<=5;i++){
@@ -144,7 +178,7 @@
   }
   const havens=[];
   // Shared by settlement rendering, occlusion and player collisions.
-  const lodges=[[-5.1,-8.18],[5.46,-8.46],[-5.85,-7.97],[5.39,-8.24],[-5.31,-8.1],[0,-9.27],[-4.78,-8.05],[4.76,-8.69]];
+  const lodges=[[-6.22,-8.97],[5.46,-9.94],[-7.56,-10.78],[6.19,-9.18],[-6.26,-8.85],[0,-10.22],[-5.79,-10.36],[5.57,-9.29]];
   const titles=['金盏蜂园','枫渡邮所','芦湾浅滩','晚霞牧场','棱光矿坊','雾松林舍','冰湖暖屋','月下花房'];
   for(const r of regions){
     const yaw=Math.atan2(r.z,r.x);
@@ -157,13 +191,22 @@
       if(fit<best){pick={x,z};best=fit;}
     }
     const p=place('haven'+r.i,pick.x,pick.z,'haven',titles[r.i]);
-    p.haven=true;p.lodge=lodges[r.i];p.h=1.4;havens.push(p);
+    p.haven=true;p.lodge=lodges[r.i];p.lodgeSize=.86;p.h=1.4;havens.push(p);
   }
+  // Keep the survey grid, terrain and old save keys. Ordinary meadows and
+  // ponds are habitats now. Only authored clearings can offer a puzzle.
+  const riddles=['借一身花粉','逆风邮棋','藏在翅下的雨','两只倔羊','隔水传火','松林消声室','滚出雪朋友','五瓣星图',
+    '东路 · 双生风轮','西路 · 秤上的鹅','北路 · 林间合唱','南路 · 小鸭过岗'].map((label,k)=>{
+      const p=index.get(k<8?'field-trial'+k:'field-near'+[4,9,12,14][k-8]);
+      return Object.assign(p,{kind:'riddle',riddle:k,label,verb:'riddle',range:1.36});
+    });
+  for(const p of sites)if(p.id.startsWith('field-d')||p.id.startsWith('field-near')&&
+    p.kind!=='riddle'&&p.kind!=='lamp'&&Number(p.id.slice(10))<16)p.scenery=true;
   function refuge(x,z,margin=0){
     const group=terraces.get(zoneKey(x,z));
     return group?.find(({p})=>p.haven&&hypot(p.x-x,p.z-z-3.7)<margin+10)?.p;
   }
-  for(const p of sites)if(edge(p.x,p.z)>8&&p.kind!=='pond')terrace(p);
+  for(const p of sites)if(edge(p.x,p.z)>8&&p.kind!=='pond'&&!p.scenery)terrace(p);
   const cells=new Map();
   // Only the local collision and scenery neighbourhood survives a long trip.
   function cell(i,j){
@@ -174,7 +217,7 @@
     const data={props,trees,feathers,x:x0,z:z0,i,j};
     const insideTown=abs(x0+16)<48&&abs(z0+16)<32;
     if(!insideTown){
-      const type=sector(x0+16,z0+16),r=regions[type],count=[9,13,6,8,4,17,8,11][type];
+      const count=woodsAt(x0+16,z0+16);
       const cx=x0+6+rand()*20,cz=z0+6+rand()*20;
       for(let n=0;n<count+18;n++){
         const a=rand()*PI*2,l=rand()*10;
@@ -183,8 +226,10 @@
         if((abs(x)<112&&abs(z-3)<2.9)||(abs(z)<90&&abs(x-10)<3.5))continue;
         const h=height(x,z),size=.67+rand()*.61;
         if(h<.08||T.wild.inTown(x,z,1)||refuge(x,z,1.9)||!free(x,z,6)||props.some(p=>hypot(p.x-x,p.z-z)<(n<count?3.8:1.6)))continue;
-        const model=n<count?r.tree:n<count+3?'Hedge':n<count+9?'Verge':n<count+13?'rock':'Posy';
-        const o={x,z,model,size,yaw:rand()*6.28};
+        const yaw=rand()*6.28,zone=n<count?woodsAt(x,z,(size-.67)/.61):null;
+        const model=n<count?regions[zone].tree:n<count+3?'Hedge':n<count+9?'Verge':n<count+13?'rock':'Posy';
+        const o={x,z,model,size,yaw,zone};
+        if(n<count&&riddles.some(p=>hypot(x-p.x,z-p.z)<10.4))continue;
         props.push(o);if(n<count)trees.push(o);
       }
       const x=x0+5+rand()*22,z=z0+5+rand()*22;
@@ -194,14 +239,61 @@
     if(cells.size>=180)cells.delete(cells.keys().next().value);
     cells.set(key,data);return data;
   }
+  // Signed density. A negative patch is wetland reed, a positive patch
+  // is long grass. The renderer and line-of-sight queries sample this same
+  // field, including the breaks for paths and the sloping lips of ponds.
+  function cover(x,z,y=T.land(x,z)){
+    if(edge(x,z)<8||y<-.54||!inside(x,z))return 0;
+    const town=T.wild.inTown(x,z,1);
+    if(town&&(town.i!==2||y>.32||hypot(x-town.p.x,z-town.p.z+4.65)<4.3))return 0;
+    const wave=sin(.327*x+.228*z+1.17*cos(.164*z))+.79*sin(.483*z-.374*x)+.44*cos(.93*x+.72*z);
+    const group=terraces.get(zoneKey(x,z));
+    if(group)for(const {p} of group){
+      const d=hypot(p.x-x,p.z-z);
+      if(p.kind==='riddle'){
+        if(p.riddle===2&&z<p.z-1.22){
+          const pool=hypot((x-p.x)/2.68,(z-p.z+2.77)/1.92);
+          if(pool>.81&&pool<1.42&&abs(x-p.x)>1.74)return -.93;
+        }
+        if(d<4.88)return 0;
+        const reeds=p.riddle===2;
+        if(d<8.5&&(z<p.z-.66+.56*wave||p.riddle===11&&abs(x-p.x)>4.73)){
+          const density=(reeds?-.98:p.riddle===6||p.riddle===10?.51:.96)*smooth(-1.54,.37,wave);
+          return density*smooth(7.51+.44*wave,5.24,d)*smooth(4.88,5.27,d);
+        }
+      }else if(!p.scenery&&d<5)return 0;
+    }
+    const mix=smooth(51,115,hypot(x,z));
+    const laneX=x-10+mix*(sin(z*.083)*5+cos(z*.031)*12);
+    const laneZ=z-3+mix*(sin(x*.071)*6+cos(x*.044)*11);
+    const lane=min(abs(laneX-110*Math.round(laneX/110)),abs(laneZ-110*Math.round(laneZ/110)));
+    const bank=(1-smooth(.083,1.02,y))*smooth(-.54,-.1,y)*smooth(-1.37,.04,wave);
+    if(bank>.065)return -bank;
+    const wetland=climate(x,z,2);
+    const patch=smooth(.69,1.65,wave+.46*wetland);
+    if(patch<.01||lane<1.2)return 0;
+    const value=patch*smooth(1.2,2.32,lane);
+    if(wetland>.72&&y<2.76)return -value;
+    return value*(1-.63*climate(x,z,6));
+  }
   function solid(x,z,margin){
     if(edge(x,z)<8)return false;
     const group=terraces.get(zoneKey(x,z));
-    if(group)for(const {p} of group)if(p.haven){
-      if(abs(x-p.x-p.lodge[0])<1.48+margin&&abs(z-p.z-p.lodge[1])<1.03+margin)return true;
-    }else if(p.kind==='summit'){
+    if(group)for(const {p} of group)if(p.kind==='summit'){
       const u=abs(x-p.x),v=z-p.z;
       if(hypot(u-1.33,v)<.465+margin||hypot(u-3.38,v+1.75)<.45+margin)return true;
+    }
+    if(group)for(const {p} of group){
+      if(p.kind!=='riddle')continue;
+      const u=x-p.x,v=z-p.z;
+      if(p.riddle===1||p.riddle===9){
+        const counter=p.riddle===1?-4.27:-3.05;
+        if(abs(u)<1.36+margin&&abs(v-counter-.21)<.47+margin)return true;
+      }
+      if(p.riddle===4&&abs(u+3.5)<.97+margin&&abs(v+2.23)<.61+margin)return true;
+      if(p.riddle===8&&hypot(abs(u)-2.35,v+.34)<.24+margin)return true;
+      if(p.riddle===6&&hypot(u+2.55,v+1.22)<.33+margin)return true;
+      if(p.riddle===5&&[-1,1].some(sign=>hypot(x-p.x-sign*1.55,z-p.z+.2)<.42+margin))return true;
     }
     if(T.wild.townBlocked(x,z,margin))return true;
     return cell(ix(x),iz(z)).trees.some(o=>(o.x-x)**2+(o.z-z)**2<(.24*o.size+margin)**2);
@@ -210,5 +302,5 @@
     const result=[];visit(x,z,r,p=>result.push(p));return result;
   }
   T.wild={X,Z,inside,edge,height,regions,bearing,sector,random,ix,iz,originX,originZ,code,cell,solid,
-    sites,index,ports,summits,home,havens,place,traces,refuge,nearby,visit,names,cacheSize:()=>cells.size};
+    climate,cover,sites,index,ports,summits,home,havens,riddles,place,traces,refuge,nearby,visit,names,cacheSize:()=>cells.size};
 })(globalThis.Trail);

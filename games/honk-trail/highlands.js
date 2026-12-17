@@ -5,7 +5,86 @@
   const W=T.wild,{PI,sin,cos,hypot,abs,min,max}=Math;
   const color=c=>new G.Color(c).convertSRGBToLinear();
   const wood=0x985533,dark=0x633c30,cream=0xffedb9,gold=0xffb539,red=0xed5d38,green=0x528443,teal=0x276661;
-  function landTiles(scene,mobile,surface){
+  // One shared tuft mesh per habitat. The seed head bends with the stalk.
+  // In local space the tip is a rounded strip, never a triangular billboard.
+  function stands(scene,game,mobile,tide,visitor){
+    const patch=game.trip.road,center={value:new G.Vector2()},wave={value:0},touch={value:0};
+    const material=new G.MeshLambertMaterial({side:G.DoubleSide,vertexColors:true});
+    material.onBeforeCompile=s=>{
+      Object.assign(s.uniforms,{reedTime:tide,reedGoose:{value:visitor},reedWave:wave,reedOrigin:center,reedTouch:touch});
+      s.vertexShader='uniform float reedTime,reedWave,reedTouch; uniform vec2 reedGoose,reedOrigin;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        vec2 root=instanceMatrix[3].xz,delta=root-reedGoose;
+        vec2 gust=root-reedOrigin;
+        float bend=smoothstep(.0,1.15,position.y);
+        float wind=.119*sin(dot(root,vec2(.83,.51))-reedTime*2.63)+.044*cos(root.y*2.+reedTime*3.21);
+        float push=reedTouch*(1.-smoothstep(.18,1.15,length(delta)));
+        float sweep=reedWave*(1.-smoothstep(.0,1.54,abs(length(gust)-3.44*(1.-reedWave))));
+        vec2 lean=vec2(wind,wind*.57)+push*delta*1.67+sweep*gust*.51;
+        // Instances rotate their roots. Resolve the wind in that basis.
+        transformed.xz+=bend*vec2(dot(lean,normalize(instanceMatrix[0].xz)),dot(lean,normalize(instanceMatrix[2].xz)));
+        transformed.y*=1.-.57*push-.24*sweep;
+      `);
+      s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n normal=normalize(normal*faceDirection);');
+    };
+    function tuft(reed){
+      const pts=[],norm=[],tint=[],tri=[],rand=W.random(reed?45:17,2,65);
+      function vertex(x,y,z,u,v,w,c,f){
+        pts.push(x,y,z);norm.push(u,v,w);tint.push(c.r*f,c.g*f,c.b*f);
+      }
+      const green=color(reed?0x88b55c:0xb4ba4c),darkGreen=color(reed?0x4f995d:0x83a53f);
+      for(let j=0;j<9;j++){
+        const a=j*2.4,dx=cos(a),dz=sin(a),h=(reed?1.34:1.04)*(.5+.55*rand());
+        const size=.047+.055*rand(),reach=.27+.35*rand(),first=pts.length/3;
+        for(const [t,w] of [[0,.63],[.44,1],[.84,.76],[1,.23]]){
+          const len=.065+reach*t*t;
+          for(const sign of [-1,1])vertex(dx*len-dz*sign*w*size,h*t-.117,dz*len+dx*sign*w*size,
+            dx*.38,.91,dz*.38,j%2?green:darkGreen,.44+.63*t);
+        }
+        for(let k=first;k<first+6;k+=2)tri.push(k,k+1,k+2,k+2,k+1,k+3);
+      }
+      const head=color(reed?0xa85728:0xffde84),first=pts.length/3;
+      let layer=0;
+      for(const [y,rad] of [[0,.021],[1.08,.016],[1.11,.055],[1.38,.049],[1.43,.012]]){
+        for(let i=0;i<5;i++){
+          const u=cos(2*PI*i/5),v=sin(2*PI*i/5);
+          vertex(.125*y*y+rad*u,y*(reed?1:.831)-.087,.052*y+rad*v,u,.34,v,layer<2?darkGreen:head,.7+.097*layer);
+          if(layer){
+            const a=first+5*(layer-1)+i,b=first+5*(layer-1)+(i+1)%5;
+            tri.push(a,a+5,b,b,a+5,b+5);
+          }
+        }
+        layer++;
+      }
+      const geo=new G.BufferGeometry();
+      for(const [name,data] of [['position',pts],['normal',norm],['color',tint]])geo.setAttribute(name,new G.Float32BufferAttribute(data,3));
+      geo.setIndex(tri);return geo;
+    }
+    const geometry=[tuft(false),tuft(true)],temp=new G.Object3D();
+    function seed(a){
+      const lists=[[],[]],rand=W.random(a.x,a.z,394);
+      const n=mobile?36:44;
+      for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+        const x=a.x+32*(i+.91*rand())/n,z=a.z+32*(j+.91*rand())/n;
+        const y=T.land(x,z),strength=W.cover(x,z,y),level=abs(strength);
+        if(level<.14||rand()>level*1.48)continue;
+        const size=(.48+.71*level)*(.78+.35*rand());
+        temp.position.set(x,max(y,-.45)-.032,z);temp.scale.set(size,size*(.8+.4*rand()),size);
+        temp.rotation.y=rand()*6.28;temp.updateMatrix();lists[strength<0?1:0].push(temp.matrix.clone());
+      }
+      lists.forEach((list,i)=>{
+        if(!list.length)return;
+        const m=new G.InstancedMesh(geometry[i],material,list.length);
+        list.forEach((matrix,j)=>m.setMatrixAt(j,matrix));
+        m.frustumCulled=false;m.receiveShadow=true;scene.add(m);a.cover.push(m);
+      });
+    }
+    return {seed,update(){
+      wave.value=patch.wave||0;touch.value=game.trip.flight?0:1;
+      if(patch.center)center.value.set(patch.center.x,patch.center.z);
+    }};
+  }
+  function landTiles(scene,mobile,surface,game){
     const chunks=new Map(),tide={value:0};
     const plane=new G.PlaneGeometry(32,32).rotateX(-PI/2);
     const lake=new G.MeshLambertMaterial();
@@ -36,11 +115,12 @@
       `);
     };
     const visitor=new G.Vector2(),tmp=new G.Object3D();
+    const rushes=stands(scene,game,mobile,tide,visitor);
     function scatter(a){
       const rand=W.random(a.x,a.z,935),lists=[[],[]];
       for(let n=0;n<(mobile?47:88);n++){
         const u=a.x+rand()*32,v=a.z+rand()*32;
-        if(T.land(u,v)<0||abs(u-10)<1.2&&abs(v)<80||abs(v-3)<1.25&&abs(u)<85)continue;
+        if(W.riddles.some(p=>hypot(u-p.x,v-p.z)<4.45)||T.land(u,v)<0||abs(u-10)<1.2&&abs(v)<80||abs(v-3)<1.25&&abs(u)<85)continue;
         for(let j=0;j<4;j++){
           const x=u+sin(j*2.4)*rand(),z=v+cos(j*2.4)*rand(),h=T.land(x,z);
           const b=W.inTown(x,z);
@@ -54,6 +134,7 @@
         arr.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));
         mesh.frustumCulled=false;mesh.receiveShadow=true;scene.add(mesh);return mesh;
       });
+      rushes.seed(a);
     }
     function add(x,z){
       const geo=new G.PlaneGeometry(32,32,32,32).rotateX(-PI/2).translate(x+16,0,z+16);
@@ -80,7 +161,7 @@
     }
     let lastX,lastZ;
     return (p,t)=>{
-      tide.value=t%2048;visitor.set(p.x,p.z);
+      tide.value=t%2048;rushes.update();visitor.set(p.x,p.z);
       const ci=W.ix(p.x),cj=W.iz(p.z),far=mobile?2:3;
       if(ci!==lastX||cj!==lastZ){
         lastX=ci;lastZ=cj;
@@ -244,6 +325,28 @@
       }
     }
 
+    // The Blender exporter rotates +Z up to +Y up. The complete front
+    // and shell share an origin so the same joints work at all street angles.
+    function building(kind,i){
+      const key=W.styles[i],o=node();
+      if(kind.startsWith('Watch')){
+        prop(o,kind,0,0,0,1);
+        if(kind==='WatchMill')o.userData.sails=prop(o,'Rotor',0,4.571,2.469,1);
+        return o;
+      }
+      prop(o,'Hall'+key,0,0,0,1);
+      if(kind==='Workshop'||kind==='PorchLog'){
+        const crown=prop(o,'Crown'+key,0,0,0,1);
+        if(kind==='PorchLog'&&i!==2)crown.rotation.y=PI;
+      }
+      if(kind!=='PorchRose')prop(o,W.towns[i].deck?'DoorDeck':'DoorPavers',0,0,0,1);
+      if(kind==='Workshop'){
+        prop(o,'Shop'+key,0,0,0,1);
+        if(i!==4)prop(o,'Goods'+key,0,0,0,1);
+        prop(o,'Crest'+key,-.98,3.174,3.239,.883);
+      }else prop(o,kind,0,0,0,1);
+      return o;
+    }
     function build(kind,i){
       const o=node(),c=W.regions[i]?.color||red;
       switch(kind){
@@ -357,10 +460,12 @@
       for(const n of ['fan','fruit','dial','light','hull'])o.userData[n]=o.getObjectByName(n);
       return o;
     }
-    return {build,tie,mesh,ball,box,node,hoop,pole,prop,cord,taper,ring,stone,bar};
+    return {build,building,tie,mesh,ball,box,node,hoop,pole,prop,cord,taper,ring,stone,bar};
   }
-  T.highlands=function(scene,game,spawn,mobile,surface){
-    const draw=landTiles(scene,mobile,surface),kit=workshop(spawn),{build,tie}=kit;
+  T.highlands=function(scene,game,spawn,mobile,surface,part){
+    const draw=landTiles(scene,mobile,surface,game),kit=workshop(spawn),{build,tie}=kit;
+    kit.canopy=canopy;
+    const drawRoad=T.roadView(scene,game,kit,part);
     const district=T.districtView(scene,game,kit,mobile);
     const e=game.trip,g=game.goose,pools=new Map(),a=new G.Vector3(),b=new G.Vector3();
     let veil,u,v,p;
@@ -368,9 +473,9 @@
       const key=kind+region;
       if(!pools.has(key))pools.set(key,{used:0,list:[]});
       const pool=pools.get(key),n=pool.used++;
-      const tall=/^(Tree|summit|fan|lamp|launch|chime|Cottage|Barn|Cafe|Clock|Mill|Lantern)/.test(kind);
+      const tall=/^(Tree|summit|fan|lamp|launch|chime|Watch|Porch|Workshop|Lantern)/.test(kind);
       if(!pool.list[n]){
-        const obj=build(kind,region);
+        const obj=/^(Watch|Porch|Workshop)/.test(kind)?kit.building(kind,region):build(kind,region);
         if(tall)obj.traverse(m=>m.layers.set(2));
         scene.add(obj);pool.list.push({obj,base:obj.scale.clone()});
       }
@@ -386,12 +491,12 @@
     // Colour the leaf vertices, keeping the baked shading and bark intact.
     // Every copy of a tree type in a region shares the same colour buffer.
     const woods=new Map();
-    function canopy(o,zone){
+    function canopy(o,zone,coat=zone===6?4:0){
       o.traverse(m=>{
         if(!m.isMesh)return;
         const source=m.userData.baseGeo??(m.userData.baseGeo=m.geometry);
-        if(![1,3,4,6,7].includes(zone)){m.geometry=source;return;}
-        const key=source.id+'/'+zone;
+        if(!coat&&![1,3,4,6,7].includes(zone)){m.geometry=source;return;}
+        const key=source.id+'/'+zone+'/'+coat;
         if(!woods.has(key)){
           const geo=source.clone(),{color:rgb,finish}=geo.attributes;
           if(!rgb||!finish)return;
@@ -401,39 +506,16 @@
             if(zone===1)rgb.setXYZ(i,1.99*k,.14*k+.69*a,.078*k);
             if(zone===3)rgb.setXYZ(i,.89*k,.95*k,.151*k);
             if(zone===4)rgb.setXYZ(i,.47*k,.77*k,.35*k);
-            if(zone===6)rgb.setXYZ(i,1.15*k,1.63*k,1.88*k);
+
             if(zone===7)rgb.setXYZ(i,.42*k,.95*k,1.22*k);
+            if(coat){
+              const u=coat*.25,v=1-u;
+              rgb.setXYZ(i,v*rgb.getX(i)+u*1.15*k,v*rgb.getY(i)+u*1.63*k,v*rgb.getZ(i)+u*1.88*k);
+            }
           }
           woods.set(key,geo);
         }
         m.geometry=woods.get(key);
-      });
-    }
-    // Keep the original trim, stone and wall pigments. Reuse each roof
-    // colour across a street, including the tonal differences between tiles.
-    const roofTints=[0xb87a2f,0xa54132,0x267982,0x795452,0x9a5533,0x286055,0xc4dfe7,0x5e62a0].map(color);
-    const roofs=new Map();
-    function roofColour(o,model,zone){
-      if(o.userData.roof===zone)return;
-      o.userData.roof=zone;
-      o.traverse(m=>{
-        if(!m.isMesh)return;
-        const src=m.userData.roofGeo??(m.userData.roofGeo=m.geometry);
-        const key=src.id+'-'+zone,tint=roofTints[zone];
-        if(!roofs.has(key)){
-          const geo=src.clone(),{color:rgb,position:pt}=geo.attributes;
-          if(!rgb)return;
-          for(let j=0;j<rgb.count;j++){
-            if(pt.getY(j)<(model==='Clock'||model==='Mill'?5.46:2.79))continue;
-            const r=rgb.getX(j),g=rgb.getY(j),b=rgb.getZ(j);
-            const warm=model==='Cafe'||model==='Mill';
-            if(!(warm?r>g*2.1&&r>b*2&&r>.21:g>r*1.44&&b>r*1.29))continue;
-            const k=warm?.64+r*.68:.59+g*2.7;
-            rgb.setXYZ(j,tint.r*k,tint.g*k,tint.b*k);
-          }
-          roofs.set(key,geo);
-        }
-        m.geometry=roofs.get(key);
       });
     }
     const trees=[],shrubs=[];
@@ -462,9 +544,11 @@
           const scale=size*(1-T.smooth(far-6,far,d)),hit=1-T.smooth(.32,1.62,d);
           const o=take(model,x,z,tree?-.157:-.035,scale,yaw);
           if(tree){
-            const zone=W.sector(x,z);
-            if(zone!==o.userData.season){canopy(o,zone);o.userData.season=zone;}
-            if(g.honk>0&&d<3)o.rotation.z=.039*sin(g.honk*19)*g.honk;
+            const zone=q.zone??W.sector(x,z);
+            const coat=Math.round(4*W.climate(x,z,6)),season=zone+8*coat;
+            if(season!==o.userData.season){canopy(o,zone,coat);o.userData.season=season;}
+            if(e.road.impact&&e.road.tree&&T.dist(e.road.tree,o.position)<.01)o.rotation.z=.19*sin(e.road.impact*23)*e.road.impact;
+            else if(g.honk>0&&d<3)o.rotation.z=.039*sin(g.honk*19)*g.honk;
           }else{
             o.rotation.z=.031*sin(x+time*2)+hit*T.clamp(.27*(x-p.x),-.25,.25);
             o.scale.y*=1-.31*hit;
@@ -476,9 +560,8 @@
         for(const house of districtPlan.houses){
           const d=T.dist(house,p),far=mobile?43:57;
           if(d>=far)continue;
-          const m=take(house.model,house.x,house.z,0,house.size*(1-T.smooth(far-6,far,d)),house.yaw);
-          roofColour(m,house.model,districtPlan.i);
-          if(house.model==='Mill')m.getObjectByName('Rotor').rotation.z=time*.69;
+          const m=take(house.model,house.x,house.z,0,house.size*(1-T.smooth(far-6,far,d)),house.yaw,districtPlan.i);
+          if(m.userData.sails)m.userData.sails.rotation.z=time*.69;
         }
         for(const q of districtPlan.props){
           const d=T.dist(q,p),tree=q.model.startsWith('Tree'),far=tree?41:mobile?19:26;
@@ -487,6 +570,7 @@
           if(tree&&o.userData.season!==districtPlan.i){
             canopy(o,districtPlan.i);o.userData.season=districtPlan.i;
           }
+          if(tree&&e.road.impact&&e.road.tree===q)o.rotation.z=.19*sin(e.road.impact*23)*e.road.impact;
           if(q.model==='Lantern'){
             if(!o.userData.glow)T.lamp(o);
             if(o.userData.glow)o.userData.glow.visible=game.life.clock>328;
@@ -501,15 +585,26 @@
           m.rotation.z=.41*time;
         }
       }
+      const scatter=e.road.scatter,roost=e.road.roost;
+      if(scatter>0&&roost){
+        const k=2.57-scatter;
+        for(const sign of [-1,1]){
+          const yaw=roost.yaw+sign*.57,x=roost.x+sin(yaw)*k*3.72,z=roost.z+cos(yaw)*k*3.72;
+          const bird=take('friend',x,z,roost.y+.64+2.1*k-T.floor(x,z),1-T.smooth(1.84,2.57,k),yaw);
+          for(const side of [-1,1]){
+            const wing=bird.getObjectByName(side<0?'BirdWingL':'BirdWingR');
+            if(wing)wing.rotation.z=side*(1.22+.71*sin(21*k+sign));
+          }
+        }
+      }
+      drawRoad(p,time);
       veil=max(veil,district(p,time));
       for(const site of e.near){
         const {kind,x,z,i,id}=site,dist=T.dist(p,site),done=e.lit.has(id);
-        if(site.haven||site.stop||W.traces.includes(kind))continue;
+        if(site.haven||site.stop||site.scenery||kind==='riddle')continue;
         if(dist>(e.post(site)?78:36))continue;
-        if(done&&!e.post(site)&&kind!=='spring'&&kind!=='fan'&&kind!=='echo'&&kind!=='chime')continue;
-        const obj=e.object(site);
-        const o=take(kind,obj.x,obj.z,0,kind==='lamp'?1.45:1,obj.yaw||0,i);
-        const {light,hull,fruit,fan,dial}=o.userData;
+        const o=take(kind,x,z,0,kind==='lamp'?1.45:1,0,i);
+        const {light,hull,fan,dial}=o.userData;
         if(e.detour===site||done&&e.post(site)){
           const dy=kind==='summit'?3.8:kind==='lamp'?4.96:kind==='fan'?4.16:3.03;
           const halo=take('beacon',x,z,dy+.17*sin(time*3),e.detour===site?1.4:.59,p.yaw);
@@ -523,22 +618,9 @@
           light.material.emissive.setHex(0xffa427);light.material.emissiveIntensity=done?1.24:.21;
         }
         if(hull){hull.rotation.z=.034*sin(time*1.81+x);hull.position.y=2.17+.057*sin(time*2.1+x);}
-        if(fruit)fruit.rotation.x=obj.spin;
         if(fan)fan.rotation.z=time*(done?-2.2:-.49);
         if(dial)dial.rotation.z=time*.168;
         if(kind==='spring')o.rotation.y=.61*time;
-        if(kind==='stars'){
-          o.getObjectByName('hand').rotation.z=e.starAngle||0;
-          for(let i=0;i<3;i++)o.getObjectByName('star'+i).scale.setScalar(i<e.stars-1?1.53:e.aligned?1.13:.74);
-        }
-        if(obj.target){
-          const q=obj.target;take('goal',q.x,q.z,0,1,0,i);
-          if(e.tow===obj){
-            const rope=take('rope',0,0).children[0];
-            tie(rope,a.set(obj.x,T.floor(obj.x,obj.z)+.46,obj.z),b.set(g.x,T.floor(g.x,g.z)+.59,g.z));
-          }
-        }
-        if(kind==='nest'&&!done)for(const egg of e.brood(site))if(!egg.found)take('egg',egg.x,egg.z,.036+.034*sin(3*time+egg.x));
       }
       for(const f of e.floats)if(!e.plumes.has(f.id)&&T.dist(f,p)<28){
         const m=take('plume',f.x,f.z,.76+.118*sin(time*2+f.x),1.59,time);m.rotation.x=-.72;

@@ -2,11 +2,33 @@
 // Check Blender exports, terrain triangles, navigation and gameplay-driven poses.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const folder=path.join(__dirname,'../../games/honk-trail');
-for(const f of ['world','wild','townships','chapter','life','districts','expedition','simulation','gander'])require(path.join(folder,f+'.js'));
+for(const f of ['world','wild','townships','chapter','life','districts','roads','expedition','simulation','gander'])require(path.join(folder,f+'.js'));
 const T=globalThis.Trail,G=require(path.join(folder,'vendor/three-0.149.0.min.js'));
 const data=fs.readFileSync(path.join(folder,'art/village.glb'));
 const gltf=JSON.parse(data.toString('utf8',20,20+data.readUInt32LE(12)));
 const names=new Map(gltf.nodes.map(o=>[o.name,o]));
+const styles=T.wild.styles;
+assert.equal(new Set(styles).size,8);
+const bounds=id=>{
+  const obj=names.get(id);
+  assert.ok(obj&&obj.mesh!=null,id);
+  const parts=gltf.meshes[obj.mesh].primitives;
+  const points=parts.map(p=>gltf.accessors[p.attributes.POSITION]);
+  return {low:[0,1,2].map(i=>Math.min(...points.map(a=>a.min[i]))),
+          high:[0,1,2].map(i=>Math.max(...points.map(a=>a.max[i])))};
+};
+for(const key of styles){
+  const shell=bounds('Hall'+key),front=bounds('Shop'+key);
+  assert.ok(shell.low[1]<-.32&&shell.high[1]>4.9&&shell.high[0]<3.87,key+' eave');
+  assert.ok(front.low[2]<2.17&&front.high[2]>3.17,key+' front');
+  const crown=bounds('Crown'+key);
+  // A chimney only needs to clear its local slope, not the ridge.
+  assert.ok(crown.high[1]>5.9&&crown.low[1]<shell.high[1],key+' silhouette');
+  assert.ok(bounds('Crest'+key).high[2]>.15,key+' sign');
+  if(key!=='Forge')bounds('Goods'+key);
+}
+for(const id of ['DoorDeck','DoorPavers','WatchMill','WatchDial','Rotor','Bower','PorchRose','PorchLog','PorchBay'])bounds(id);
+console.log('OK eight lofts, shop fronts, goods, badges, porches and towers');
 const game=T.newGame(),map=game.map;
 for(const {key} of game.npcs){
   for(const part of ['Eyes','BrowL','BrowR','Smile','Gasp','Head','Chest','ArmL','ArmR'])assert.ok(names.has(key+part),key+part);

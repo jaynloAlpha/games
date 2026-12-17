@@ -78,17 +78,19 @@
       const call=sin(PI*g.honk/.74),peck=sin(PI*g.peck/.38),defend=l.display;
       const proud=unit(((g.proud||0)-game.time)/1.32);
       const strut=sin(PI*proud)*(1-walk)*(1-defend);
-      const startle=sin(PI*unit(((g.startled||0)-game.time)/.53));
+      const reaction=game.trip.road;
+      const hop=sin(PI*reaction.impact/.56);
+      const startle=Math.max(hop,sin(PI*unit(((g.startled||0)-game.time)/.53)));
       const action=strut+startle+walk+call+peck+l.flap+defend+(g.holding?1:0);
       rest=action>.04?0:rest+dt;
       sleep=smooth(sleep,g.snooze>game.time?1:0,5);
       preen=smooth(preen,rest>3.6&&rest%9<1.35&&!wet?1:0,6);
-      quiet=smooth(quiet,g.quiet&&walk&&!wet?1:0,10);
+      quiet=smooth(quiet,g.quiet&&(walk||Math.abs(reaction.cover)>.68)&&!wet?1:0,10);
       drag=smooth(drag,g.holding?.drag&&walk?1:0,11);
       tuck=smooth(tuck,l.duck?1:0,10);
       water=smooth(water,wet&&!flying&&!l.ride?1:0,12);
       dip=smooth(dip,l.dive?Math.min(1,l.dive*3):0,8);
-      const shake=sin(dry*39)*sin(PI*dry/.82);
+      const shake=sin(dry*39)*sin(PI*dry/.82)+hop*sin(reaction.impact*25)*.68;
       const nearby=game.nearest();
       const target=nearby&&T.dist(g,nearby)>.38&&g.honk<=0&&g.peck<=0&&!l.flap&&!g.holding;
       const direction=target?T.angle(g,nearby)-g.yaw:0;
@@ -107,13 +109,14 @@
       const sway=sin(stride)*walk*(1-water)*(1-.37*run);
       const stepRise=.019*sway*sway;
       const curl=Math.max(preen,sleep);
-      // Smooth height discontinuities at pier, bank and bridge edges only.
-      const ground=T.floor(g.x,g.z);
+      // Follow the same surface as the foot contacts, including front steps.
+      const surface=flying?T.floor:T.wild.footing;
+      const ground=surface(g.x,g.z);
       if(floorY===undefined||!dt||l.ride||abs(ground-floorY)>4)floorY=ground;
       else if(flying)floorY=smooth(floorY,ground,6.67);
       else if(abs(ground-floorY)>.72)floorY=ground;
       else floorY+=T.clamp(ground-floorY,-dt*2.65,dt*3.3);
-      hero.position.set(g.x,floorY+liftOff*(4.32+.119*sin(t*2.7))+(l.ride?.385+T.boatBob(t):water*(-.466+.032*sin(t*4.6))-.37*dip),g.z);
+      hero.position.set(g.x,floorY+hop*hop*(reaction.heat?.27:.106)+liftOff*(4.32+.119*sin(t*2.7))+(l.ride?.385+T.boatBob(t):water*(-.466+.032*sin(t*4.6))-.37*dip),g.z);
       hero.rotation.set(1.09*dip,g.yaw+drag*PI,0,'YXZ');
       body.position.set(-.034*sway,.614+.014*sin(t*2.2)+stepRise+.061*call-.106*quiet-.215*sleep-.093*tuck+.045*stop+.065*strut+.149*startle-.052*push+.019*spread*sin(phase-.71),.063*stop-.086*startle);
       body.rotation.set(.177*liftOff+.022*walk+.08*run+.114*push+.034*spread*sin(phase-.47)-.195*stop-.163*strut-.14*startle+.081*peck-.137*drag,.075*shake,.056*sway-.133*lean+.074*shake);
@@ -143,7 +146,7 @@
         const lift=.146*sin(PI*swing)**2*walk;
         const a=1.12*liftOff-(1-water)*along*2.93+water*(.44+.922*sin(t*8+d*1.57));
         const x=g.x+d*.137*cos(g.yaw)+along*sin(g.yaw),z=g.z-d*.137*sin(g.yaw)+along*cos(g.yaw);
-        const slope=wet||l.ride?0:T.clamp(T.floor(x,z)-floorY,-.129,.149);
+        const slope=wet||l.ride?0:T.clamp(surface(x,z)-floorY,-.129,.149);
         leg.rotation.x=a;leg.position.z=along+.297*sin(a);
         leg.position.y=.063+.297*cos(a)+lift+slope+.118*water+.148*startle+.184*liftOff;
         foot.rotation.x=-a+.41*sin(swing*2*PI)*sin(PI*swing)*walk+water*(.37+sin(t*8+d)*.52);
