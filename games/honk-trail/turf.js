@@ -43,6 +43,14 @@
       }
       for(const z of T.crossings)shade(T.stream(z),z,5.1,2.32,.84);
       shade(-11.18,7.62,.66,.48,.51);
+      for(const [id,,,x,z] of T.cargo){
+        const stand=T.foodStands[id];
+        if(stand)shade(x,z,stand[2]*1.08,stand[3]*1.18,.79);
+      }
+      for(const [id,,x,z] of T.stations){
+        if(id==='plates'||id==='oven')shade(x,z,1.33,1.17,.67);
+        if(id==='flourBag')shade(x,z,.73,.69,.72);
+      }
       const tex=new G.CanvasTexture(canvas);
       tex.anisotropy=2;return tex;
     }
@@ -69,14 +77,48 @@
     const tex=new G.CanvasTexture(canvas);tex.wrapS=tex.wrapT=G.RepeatWrapping;tex.anisotropy=4;
     return tex;
   }
+  function streetAtlas(){
+    // Four texels per metre, aligned to the same road graph as the paper map.
+    const sheet=document.createElement('canvas');sheet.width=3072;sheet.height=1152;
+    const c=sheet.getContext('2d');
+    c.fillStyle='black';c.fillRect(0,0,sheet.width,sheet.height);
+    c.lineJoin='round';c.lineCap='round';c.globalCompositeOperation='lighten';
+    for(const b of T.wild.towns){
+      c.save();
+      c.translate((b.i%4+.5)*768,(Math.floor(b.i/4)+.5)*576);
+      c.scale(4,4);c.translate(-b.p.x,-b.p.z);
+      for(const {u,v,dx,dz} of b.lines){
+        c.beginPath();c.moveTo(u,v);c.lineTo(u+dx,v+dz);
+        for(let i=0;i<5;i++){
+          c.strokeStyle='rgb('+(48+i*51)+',0,0)';
+          c.lineWidth=(3.37-i*.506)*(dx*dx+dz*dz<100?.63:1);
+          c.stroke();
+        }
+      }
+      for(const q of b.stops){
+        const paint=c.createRadialGradient(q.x,q.z,2,q.x,q.z,6);
+        paint.addColorStop(0,'#e00000');paint.addColorStop(1,'black');
+        c.fillStyle=paint;c.fillRect(q.x-6,q.z-6,12,12);
+      }
+      for(const q of b.houses.concat(b.trees)){
+        c.save();c.translate(q.x,q.z);c.rotate(-(q.yaw||0));c.scale(q.w?q.w+2:2.6,q.d?q.d+1.74:2.6);
+        const shadow=c.createRadialGradient(0,0,.23,0,0,1);
+        shadow.addColorStop(0,q.w?'#00dd00':'#0037bb');shadow.addColorStop(1,'black');
+        c.fillStyle=shadow;c.fillRect(-1,-1,2,2);c.restore();
+      }
+      c.restore();
+    }
+    const texture=new G.CanvasTexture(sheet);texture.flipY=false;return texture;
+  }
   function sod(mask,brush,decor){
+    const streets=streetAtlas();
     const lamps=decor.filter(o=>o.model==='Lantern').map(o=>new G.Vector2(o.x,o.z));
     const mat=new G.MeshLambertMaterial();
     mat.onBeforeCompile=s=>{
       T.softLight(s);
-      Object.assign(s.uniforms,{lanterns:{value:lamps},lampTime:T.night,paint:{value:mask},nap:{value:brush},fibers:{value:T.pigment()}});
+      Object.assign(s.uniforms,{streets:{value:streets},hamlets:{value:T.wild.towns.map(b=>new G.Vector4(b.p.x,b.p.z,b.w/2,b.h/2))},wildGrass:{value:T.wild.regions.map(r=>new G.Color(r.grass).convertSRGBToLinear())},lanterns:{value:lamps},lampTime:T.night,paint:{value:mask},nap:{value:brush},fibers:{value:T.pigment()}});
       s.vertexShader='varying vec2 patchXZ;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n patchXZ=position.xz;');
-      s.fragmentShader='uniform sampler2D paint,nap,fibers; uniform float lampTime;uniform vec2 lanterns['+lamps.length+'];varying vec2 patchXZ;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+      s.fragmentShader='uniform sampler2D streets;uniform vec4 hamlets[8];uniform vec3 wildGrass[8];uniform sampler2D paint,nap,fibers; uniform float lampTime;uniform vec2 lanterns['+lamps.length+'];varying vec2 patchXZ;\n'+s.fragmentShader.replace('#include <map_fragment>',`
         vec2 p=patchXZ;
         vec4 field=texture2D(fibers,p*.064)-.5;
         vec4 tufts=texture2D(fibers,p*.43)-.5;
@@ -89,6 +131,39 @@
         float forest=smoothstep(6.,17.,p.x)*smoothstep(5.,15.,-p.y);
         grass=mix(grass,grass*vec3(.34,.77,1.61),forest);
         grass*=mix(vec3(1.),vec3(1.37,.91,.91),smoothstep(9.,18.,-p.x)*smoothstep(6.,17.,-p.y));
+        float openLand=smoothstep(-2.,5.,max(abs(p.x)-48.,abs(p.y)-32.));
+        if(openLand>0.){
+          float weight=smoothstep(35.,780.,length(p));
+          vec2 warped=p+weight*vec2(142.*sin(p.y*.0062)+62.*cos(p.x*.015-p.y*.022),
+            143.*sin(p.x*.0051)+55.*sin(p.y*.012+p.x*.024));
+          float zoneAngle=atan(warped.y,warped.x)*1.27323954+8.;
+          vec3 pasture=vec3(0.);
+          for(int i=0;i<8;i++){
+            float sectorGap=abs(mod(zoneAngle-float(i)+4.,8.)-4.);
+            pasture+=wildGrass[i]*(1.-smoothstep(.424,.576,sectorGap));
+          }
+          grass=mix(grass,pasture*(.61+v*.48),openLand);
+          vec2 lane=p-vec2(10.,3.);
+          lane+=smoothstep(51.,115.,length(p))*vec2(sin(p.y*.083)*5.+cos(p.y*.031)*12.,sin(p.x*.071)*6.+cos(p.x*.044)*11.);
+          vec2 gap=abs(mod(lane+55.,110.)-55.);
+          float track=(1.-smoothstep(.23,1.49,min(gap.x,gap.y)+.46*broad));
+          vec3 paths=vec3(track,0.,0.);
+          for(int i=0;i<8;i++){
+            vec2 delta=p-hamlets[i].xy;
+            vec2 edge=abs(delta)-hamlets[i].zw;
+            float street=1.-smoothstep(-2.,7.,max(edge.x,edge.y));
+            if(street>0.){
+              vec2 page=vec2(mod(float(i),4.),floor(float(i)/4.));
+              vec2 coord=(page+.5+(delta+tufts.rg*.3+dirt.gb*.06)/vec2(192.,144.))/vec2(4.,2.);
+              vec3 town=texture2D(streets,coord).rgb;
+              float plaza=1.-smoothstep(6.,12.,length(delta+vec2(0.,3.6)));
+              town.r=mix(town.r,.14+.23*smoothstep(-.2,.24,broad),plaza);
+              paths=mix(paths,town,street);
+              grass=mix(grass,wildGrass[i]*(.61+v*.48),street*.91);
+            }
+          }
+          mask=mix(mask,paths,openLand);
+        }
         // Two scales of broken brush marks, with broad sweeps between them.
         float under=texture2D(nap,(p.yx+.14*field.rg)*vec2(-.187,.223)).r-.5;
         grass*=1.+napColor*.47+under*.24+tufts.g*.19+dirt.b*.12;
@@ -158,6 +233,35 @@
             indices.push(m-10,n-10,m,m,n-10,n);
           }
         }
+      }
+    }
+    // Broken edge of the bakehouse apron. Stay on the shared level terrace.
+    // Separate deterministic variation keeps meadow seeds unchanged.
+    const stone=(x,z,w,d,i)=>{
+      const y=T.floor(x,z),h=.014+.004*sin(i*2.17);
+      const tone=shades[i%shades.length],base=xyz.length/3;
+      const corners=[[-1,-.72],[-1,.72],[-.83,1],[.83,1],[1,.72],[1,-.72],[.83,-1],[-.83,-1]];
+      for(let layer=0;layer<2;layer++){
+        for(let j=0;j<8;j++){
+          const [a,b]=corners[j],bevel=.022*layer;
+          const u=x+a*(w/2-bevel),v=z+b*(d/2-bevel);
+          const contact=Math.min(hypot(u+18,v-16.3),hypot(u+22.4,v-15));
+          const light=(layer?.94:.63)*(.67+.33*T.smooth(.29,1.22,contact))*(.945+.055*cos(i));
+          xyz.push(u,y+(layer?h:-.012),v);
+          rgb.push(tone.r*light,tone.g*light,tone.b*light);
+          normal.push(a*(layer?.019:.64),layer?1:.62,b*(layer?.019:.64));
+          const l=base+j,r=base+(j+1)%8;
+          if(!layer)indices.push(l,r,r+8,l,r+8,l+8);
+          else if(j>0&&j<7)indices.push(base+8,l+8,r+8);
+        }
+      }
+    };
+    for(let row=0;row<6;row++){
+      const count=[8,8,7,6,4,2][row];
+      const start=[0,0,1,1,3,4][row];
+      for(let j=start;j<start+count;j++){
+        const x=-22.81+j*.687-(row%2)*.309;
+        stone(x,14.96+row*.422,.677,.413,1+row*11+j);
       }
     }
     const geo=new G.BufferGeometry();

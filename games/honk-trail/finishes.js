@@ -35,9 +35,7 @@
   const wind={value:0},day={value:1},night={value:0};
   // Project the same openings through every layer of a crown, including
   // its closed interior. Trunks and fruit still cast solid shadows.
-  const focusXZ=new G.Vector2();
-  T.canopyFocus=p=>focusXZ.set(p.x,p.z);
-  let canopyDepth,orchard;
+  let canopyDepth;
   T.castCanopy=function(tree){
     if(!canopyDepth){
       canopyDepth=new G.MeshDepthMaterial({depthPacking:G.RGBADepthPacking});
@@ -59,34 +57,7 @@
         `);
       };
     }
-    // Bend low boughs away from the sightline. Keep the trunk, root
-    // flowers, collision shape and shadow fixed while the player passes.
-    tree.traverse(m=>{
-      if(!m.isMesh)return;
-      if(!orchard){
-        const base=m.material;
-        orchard=base.clone();
-        orchard.customProgramCacheKey=()=> 'orchard-clearance';
-        orchard.onBeforeCompile=(s,renderer)=>{
-          base.onBeforeCompile(s,renderer);
-          s.uniforms.playerXZ={value:focusXZ};
-          s.vertexShader='uniform vec2 playerXZ;\n'+s.vertexShader.replace('#include <project_vertex>',`
-            vec2 offsetXZ=modelMatrix[3].xz-playerXZ;
-            vec2 rightXZ=vec2(viewMatrix[0].x,viewMatrix[2].x);
-            float forward=dot(offsetXZ,vec2(-rightXZ.y,rightXZ.x));
-            float scaleXZ=length(modelMatrix[0].xyz);
-            float side=abs(dot(offsetXZ,rightXZ))/scaleXZ;
-            float rise=smoothstep(-2.65,1.18,forward)*(1.-smoothstep(1.25,3.22,side));
-            float bough=rise*smoothstep(.59,1.55,position.y);
-            transformed.y+=bough*max(.22,3.48-position.y*.65);
-            transformed.xz*=1.-.22*bough;
-            #include <project_vertex>
-          `);
-        };
-      }
-      m.material=orchard;
-      m.customDepthMaterial=canopyDepth;
-    });
+    tree.traverse(m=>{if(m.isMesh)m.customDepthMaterial=canopyDepth;});
   };
 
   // r149 PCFSoft uses 16 comparisons at a fixed radius. Estimate separation
@@ -303,7 +274,11 @@
         rgb[3*i+2]=c.b*(color?color.getZ(i):1);
       }
       geo.setAttribute('color',new G.BufferAttribute(rgb,3));
-      geo.setAttribute('finish',new G.BufferAttribute(new Float32Array(p.count).fill(family(m.material,m.name)),1));
+      const surface=family(m.material,m.name);
+      geo.setAttribute('finish',new G.BufferAttribute(new Float32Array(p.count).fill(surface),1));
+      // Broad leaves reserve U=3..5 for the vein shader. A fir's generated
+      // planar coordinates also cross that interval, but are not leaf UVs.
+      if(surface===6&&uv&&m.parent?.name==='TreeFir')uv.array.fill(0);
       if(!uv){
         const arr=new Float32Array(2*p.count);
         for(let i=0;i<p.count;i++){arr[i*2]=p.getX(i)+p.getZ(i)*.34;arr[i*2+1]=p.getY(i)+p.getZ(i)*.66;}
@@ -338,7 +313,7 @@
       if(!o.isMesh)return;
       if(o.name==='FountainWater'){o.material=pool();o.receiveShadow=true;return;}
       if(o.material!==paint)add(o.geometry,o);
-      o.material=/^(Tree|Hedge|Verge|Posy|GooseWing)/.test(o.name)?leaves:paint;
+      o.material=/^(Tree|Hedge|Verge|Posy|GooseWing|Rush|Lily)/.test(o.name)?leaves:paint;
       o.castShadow=!/^SpringJets/.test(o.name);o.receiveShadow=true;
       if(o.name.startsWith('GooseWing')){
         const {position,color}=o.geometry.attributes;

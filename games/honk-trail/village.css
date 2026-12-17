@@ -184,3 +184,64 @@ h2{color:var(--pine);font-size:24px;margin:0 0 14px}
   #content .quest:has(.sticker) strong{padding-left:31px;line-height:25px}
 }
 
+
+/* Leave the walking thumb and the playfield clear of device cutouts. */
+#start:disabled{min-width:174px;font-variant-numeric:tabular-nums}
+@media (pointer:coarse),(max-height:520px){
+  #play header{left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right))}
+  #play header button{width:44px;height:44px}
+  #play #cargo,#play #uses{left:max(10px,env(safe-area-inset-left))}
+  #play #cargo{top:calc(max(12px,env(safe-area-inset-top)) + 50px);height:40px}
+  #play #uses{top:calc(max(12px,env(safe-area-inset-top)) + 96px)}
+  #controls{right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom))}
+  #play #skill{height:44px;bottom:62px}
+  #stick.moving{opacity:.74}
+}
+@media(max-height:520px) and (orientation:landscape){
+  #notice{bottom:max(10px,env(safe-area-inset-bottom));max-width:38%;font-size:13px}
+  #intro{padding-left:max(4.7vw,env(safe-area-inset-left))}
+  #play #uses{max-width:35vw}
+}
+
+@media (orientation:landscape) and (max-height:520px) and (min-width:525px){
+  .panel:has(.atlas-spread){width:min(96vw,785px);padding:10px 16px 14px}
+  .panel:has(.atlas-spread) h2{font-size:25px;margin:0 0 8px}
+  .atlas-spread{display:grid;grid-template-columns:minmax(0,1fr) 204px;gap:12px;align-items:center}
+  .atlas-spread #map{width:min(100%,calc((89dvh - 96px)*1.4615));height:auto;margin:auto}
+  #places{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #places button{padding:0 4px;min-height:37px}
+  .atlas-spread+p{font-size:12px;margin:5px 0 0}
+}
+
+.panel:has(.journey){width:min(94vw,960px)}
+.journey{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:15px;align-items:center}
+#far-map{display:block;width:min(100%,calc((90dvh - 130px)*1.25));margin:auto;cursor:crosshair;border:3px solid #815837;border-radius:16px}
+.mapnote,#routes small{text-align:center;color:#5d583f;font-size:13px;margin:6px 0}
+#routes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#routes .way,#routes small{grid-column:span 2}
+#content #routes button{height:38px;font-size:14px;margin:0;padding:0 6px}
+#routes .lit{background:#ffe099}
+@media(max-width:760px) and (orientation:portrait){
+  .journey{display:block}
+  .panel:has(.journey) h2{font-size:22px}
+  #routes{gap:5px}
+  #content #routes button{height:30px;font-size:13px}
+}
+@media(max-height:480px) and (orientation:landscape){
+  .panel:has(.journey){padding:6px 10px}
+  .panel:has(.journey) h2{font-size:20px}
+  #content #routes button{height:27px;font-size:12px}
+  #routes{gap:4px}
+  #routes small,.mapnote{margin:0;font-size:11px}
+  #far-map{width:min(100%,calc((90dvh - 68px)*1.25))}
+}
+
+#content #routes .place{height:56px;display:flex;flex-direction:column;gap:2px;line-height:1.15;border-radius:14px}
+#routes .place small{margin:0;font-size:12px;color:#886039}
+.companions{grid-column:span 2;display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+#content #routes .companions button{height:28px;font-size:12px}
+@media(max-width:760px),(max-height:520px){
+  #content #routes .place{height:41px;font-size:13px}
+  #routes .place small{font-size:11px}
+}
+

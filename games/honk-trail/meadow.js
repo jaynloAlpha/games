@@ -60,6 +60,7 @@
     geo.setAttribute('color',new G.Float32BufferAttribute(col,3));
     geo.setIndex(idx);geo.computeVertexNormals();return geo;
   }
+  T.sprig=sprig;
   T.groundCover=function(scene,groups){
     const mat=new G.MeshLambertMaterial({vertexColors:true,side:G.DoubleSide});
     const temp=new G.Object3D(),cells=[];

@@ -3,7 +3,7 @@ import re, base64, html
 import sys
 root=Path(__file__).resolve().parents[2]
 g=root/'games/honk-trail'
-out=Path(sys.argv[1]) if len(sys.argv)>1 else Path('honk-valley-6.html')
+out=Path(sys.argv[1]) if len(sys.argv)>1 else Path('honk-valley-12.html')
 def read(path):
     return (g/path.split('?')[0]).read_text(encoding="utf8")
 def uri(path):

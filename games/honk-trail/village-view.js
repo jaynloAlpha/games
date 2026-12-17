@@ -2,12 +2,38 @@
   'use strict';
   T.bearing=-.236;
   const G=THREE, v=new G.Vector3();
-  async function view(canvas,game){
+  // Track root translation instead of neck direction or the last simulation
+  // substep. Integrate the moving target over dt so mixed frame times give
+  // the same offset at a steady gait. Never feed foot lift into the camera.
+  T.cameraFollow=function(){
+    let prevX,prevZ,trailX=0,trailZ=0,aheadX=0,aheadZ=0;
+    const aim={x:0,z:0,run:0};
+    return function(g,dt,narrow,riding){
+      const dx=g.x-prevX,dz=g.z-prevZ;
+      if(!dt||prevX===undefined||Math.hypot(dx,dz)>1+34*dt){
+        trailX=trailZ=aheadX=aheadZ=aim.run=0;
+      }else{
+        const k=-Math.expm1(-9.5*dt),lead=-Math.expm1(-5.5*dt);
+        trailX=(1-k)*trailX-dx*k/(9.5*dt);
+        trailZ=(1-k)*trailZ-dz*k/(9.5*dt);
+        const speed=Math.hypot(dx,dz)/dt;
+        const scale=riding?0:Math.min(1,6.35/Math.max(.01,speed))*(narrow?.102:.079)/dt;
+        aheadX+=(dx*scale-aheadX)*lead;
+        aheadZ+=(dz*scale-aheadZ)*lead;
+        aim.run+=((riding?0:T.smooth(4.15,6.35,speed))-aim.run)*lead;
+      }
+      prevX=g.x;prevZ=g.z;
+      aim.x=g.x+trailX+aheadX+.247;aim.z=g.z+trailZ+aheadZ-.91;
+      return aim;
+    };
+  };
+  async function view(canvas,game,progress){
     const low=matchMedia("(pointer:coarse)").matches||innerWidth<620;
     const renderer=new G.WebGLRenderer({canvas,antialias:!low,alpha:false,powerPreference:'high-performance'});
     renderer.outputEncoding=G.sRGBEncoding;
     renderer.shadowMap.enabled=true;renderer.shadowMap.type=G.PCFSoftShadowMap;
-    const scene=new G.Scene(),cam=new G.PerspectiveCamera(36,1,.1,145);
+    const scene=new G.Scene(),cam=new G.PerspectiveCamera(36,1,.1,230);
+    cam.layers.enable(2);
     scene.background=new G.Color(0xc6e2e4);
     scene.fog=new G.Fog(0xc6e2e4,14,43);
     const sun=new G.DirectionalLight(0xffefce,.83);
@@ -16,7 +42,7 @@
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.radius=2.8;sun.shadow.bias=-.00031;sun.shadow.normalBias=.018;
     const sky=new G.HemisphereLight(0xcde3ff,0xffd2b4,.75);scene.add(sun,sun.target,sky);
-    const glb=await new G.GLTFLoader().loadAsync('art/village.glb?v=19');
+    const glb=await new G.GLTFLoader().loadAsync('art/village.glb?v=21',progress);
     const library=glb.scene;T.palette(library);
     function spawn(name){
       const src=library.getObjectByName(name);
@@ -45,7 +71,7 @@
       return {head:get('Head'),tail:get('Tail'),feet:[0,1,2,3].map(j=>get('Foot'+j))};
     });
     const cameraProp=spawn('Camera'),mail=spawn('PropLetter'),hoe=spawn('Hoe');
-    const tools=[cameraProp,mail,hoe,...['Croissant','Posy','Bell','Nut','Trout','Cup','Kite'].map(spawn)];
+    const tools=[cameraProp,mail,hoe,...['RollingPin','Posy','Bell','Nut','Trout','Cup','Kite'].map(spawn)];
     const bell=spawn('Bell');bell.scale.setScalar(1.43);
     // The farmhouse pump and stone trough.
     function box(x,y,z,w,h,d,c){
@@ -109,14 +135,14 @@
     }
     function move(p){ring.position.set(p.x,T.floor(p.x,p.z)+.076,p.z);ring.visible=true;ringTime=.46;}
     const sin=Math.sin,cos=Math.cos;
-    const animateValley=T.valleyView(scene,game,spawn,actors,sun,sky,burst);
+    const animateValley=T.valleyView(scene,game,spawn,actors,sun,sky,burst,props);
     const pose=T.gander(game,hero,part,burst);
     let idle=0;
     function animate(dt){
       const t=game.time+idle,w=T.wet(g.x,g.z);
       pose(t,dt,w);
       accent(cues[0],active===tracked?null:active,t,0);accent(cues[1],tracked,t,1);
-      if(w&&!l.ride&&t-lastWake>(g.speed>.3?.31:1.36)){
+      if(w&&!l.ride&&!game.trip.flight&&t-lastWake>(g.speed>.3?.31:1.36)){
         const m=wakes.find(q=>!q.visible);
         if(m){m.visible=true;m.position.set(g.x,-.241,g.z);lastWake=m.userData.start=t;}
       }
@@ -145,6 +171,7 @@
         const tilt=watching?T.clamp(Math.atan2(sin(delta),cos(delta)),-.91,.91):
           (n.mode==='search'?.68:n.mode==='listen'?.41:.16)*sin(t*2.5+i);
         const mix=dt?1-Math.exp(-dt*12):1,face=get('Head');
+        const inspecting=n.examining;
         const recoil=sin(Math.PI*T.clamp((n.flinch||0)/.68,0,1));
         const chase=n.mode==='chase';
         actor.suspicion+=((searching?1:0)-actor.suspicion)*mix;
@@ -167,7 +194,7 @@
         chest.rotation.z=.064*stride;
         chest.position.y=.83+.032*Math.abs(stride)+.011*sin(2*t+i);
         face.rotation.y+=(tilt-face.rotation.y)*mix;
-        face.rotation.x+=((chase?-.185:searching?-.086:watching?.126:work?.012:-.105)-(shocked?.23:0)-face.rotation.x)*mix;
+        face.rotation.x+=((chase?-.185:inspecting?.47:searching?-.086:watching?.126:work?.012:-.105)-(shocked?.23:0)-face.rotation.x)*mix;
         face.rotation.z+=((n.mode==='listen'?.17:0)-face.rotation.z)*mix;
 
         for(const [side,tag] of [[-1,'L'],[1,'R']]){
@@ -181,7 +208,7 @@
           const arm=get('Arm'+tag);
           const reach=shocked?-1.74-.82*jump+.21*side:carry||bend?-1.24:work?
             (i===0?-1.79+.12*sin(1.9*t):-1.15+.17*sin(3*t+i)):
-            searching&&side===1?-2.27+sin(t*2.5+i)*.12:chase?-.84-side*stride*.71:-.12-side*stride*.53;
+            searching&&!inspecting&&side===1?-2.27+sin(t*2.5+i)*.12:chase?-.84-side*stride*.71:-.12-side*stride*.53;
           arm.rotation.x+=(reach-arm.rotation.x)*mix;
           arm.rotation.y+=(side*(work||carry?-.345:0)-arm.rotation.y)*mix;
           arm.rotation.z+=(side*(shocked?.47+.35*jump:searching&&side===1?.39:work||carry?-.106:chase?.28:.12)-arm.rotation.z)*mix;
@@ -191,10 +218,10 @@
         // The prop follows the midpoint between the two animated palms.
         hands.set(-.066,-.617,.11).applyMatrix4(left.matrixWorld);
         hands.lerp(v.set(.066,-.617,.11).applyMatrix4(right.matrixWorld),.5);
-        tool.visible=work&&(i!==1||items.letter.state==='home');
+        tool.visible=work&&(i!==3||n.index===0)&&(i!==1||items.letter.state==='home');
         if(tool.visible){
           tool.scale.setScalar(i>=3?.72:1);tool.position.copy(hands);
-          tool.position.y+=i===0?.088:i>=3?-.117:0;
+          tool.position.y+=i===0?.088:i>=4?-.117:0;
           tool.rotation.set(i===2?-.81+.33*sin(t*3):-.1,n.yaw,0,'YXZ');
         }
       });
@@ -251,7 +278,7 @@
         lamb.feet.forEach((foot,j)=>foot.rotation.x=q*(j<2?-.61:.53)*sin(t*13));
         sheepObj.rotation.y=.29*sin(t+i*2)+(1-i)*.44+q*(i-1)*1.42;
       }
-      animateValley(t,dt);
+      animateValley(t,dt,width,height,ratio);
       for(const {m,obj} of dark){const {x,y,z}=obj.position,h=T.floor(x,z);m.visible=obj.visible&&y<h+.39&&!T.wet(x,z);m.position.set(x,h+.028,z);}
       if(game.spray>0&&Math.random()<dt*14)burst(sites.pump,'blue',4);
       if(ring.visible){ringTime-=dt;ring.scale.setScalar(1+ringTime);ring.visible=ringTime>0;}
@@ -267,40 +294,67 @@
     let x=5,z=2,lookY=.75,half=6,zoom=1,width=1,height=1,ratio=low?1.15:1.5,slow=0,fast=0;
     const ray=new G.Raycaster(),mouse=new G.Vector2();
     function resize(){
-      width=canvas.clientWidth;height=canvas.clientHeight;
+      width=Math.max(1,canvas.clientWidth);height=Math.max(1,canvas.clientHeight);
       renderer.setPixelRatio(Math.min(devicePixelRatio||1,ratio));renderer.setSize(width,height,false);
     }
     resize();window.addEventListener('resize',resize);
+    let veil=0;
+    const follow=T.cameraFollow();
+    let altitude=0;
     function camera(dt,intro,cover){
       const aspect=width/height,narrow=aspect<.92;
-      const lead=intro?0:T.smooth(1.8,6,g.speed||0)*.71;
-      const fx=cover?7.86:intro?g.x-(narrow?-.35:1.98):g.x+.247+sin(g.yaw)*lead;
-      const fz=cover?3.66:intro?g.z-(narrow?1.47:1.99):g.z-.91+cos(g.yaw)*lead;
-      const target=cover?3.06:intro?(narrow?3.67/aspect:4.29):Math.max(3.94,3.36/aspect)*zoom;
-      const k=dt===0||intro?1:1-Math.exp(-dt*8.3);
-      x+=(fx-x)*k;z+=(fz-z)*k;half+=(target-half)*k;
-      const elev=intro?.339:(narrow?.69:.567)+.14*(zoom-1);
+      const aim=follow(g,intro?0:dt,narrow,l.ride);
+      x=cover?7.86:intro?g.x-(narrow?-.35:1.98):aim.x;
+      z=cover?3.66:intro?g.z-(narrow?1.47:1.99):aim.z;
+      const open=T.smooth(-6,18,T.wild.edge(g.x,g.z));
+      altitude+=((game.trip.flight?1:0)-altitude)*(dt?1-Math.exp(-dt*4.3):1);
+      const summit=T.wild.summits[T.wild.sector(g.x,g.z)];
+      const vista=(1-T.smooth(8,28,T.dist(g,summit)))*(1-altitude);
+      const village=game.trip.towns.view?.p;
+      const plaza=village?(1-T.smooth(6,15,Math.hypot(g.x-village.x,g.z-village.z+3.6)))*(1-altitude):0;
+      if(plaza&&!intro){
+        x+=(village.x-x)*(narrow?.61:.41)*plaza;
+        z+=(village.z-4.42-z)*.49*plaza;
+      }
+      const target=cover?3.06:intro?(narrow?3.67/aspect:4.29):Math.min(21,Math.max(3.94,(3.74+.22*aim.run)/aspect)*zoom+open*1.78+plaza*(narrow?3.75:.62)+altitude*6.21+vista*(summit.i===6?4.36:3.12));
+      const k=dt===0||intro?1:1-Math.exp(-dt*7);
+      half+=(target-half)*k;
+      const elev=intro?.339:(narrow?.69:.567)+.14*(zoom-1)+.087*altitude+.111*plaza;
       const yaw=intro?-.409:T.bearing;
-      lookY+=((intro?T.floor(g.x,g.z)+1.04:T.floor(g.x,g.z)+.75)-lookY)*k;
+      lookY+=((intro?T.floor(g.x,g.z)+1.04:T.floor(g.x,g.z)+.75+altitude*3.72+vista*(summit.i===6?3.71:2.92))-lookY)*k;
       const y=lookY;
       const distance=half/Math.tan(cam.fov*Math.PI/360);
       const r=distance*cos(elev);
       cam.aspect=aspect;cam.updateProjectionMatrix();
       cam.position.set(x+r*sin(yaw),y+distance*sin(elev),z+r*cos(yaw));
       cam.lookAt(x,y,z);cam.updateMatrixWorld();
-      scene.fog.near=distance+5.2;scene.fog.far=distance+36;
+      scene.fog.near=distance+5.2+open*6;scene.fog.far=distance+36+open*(low?14:32);
       // Snap the light in its own texel grid. Moving one metre at a time
       // made high-contrast leaf shadows crawl each time the camera followed.
-      const pitch=28/sun.shadow.mapSize.x;
+      const span=half*aspect>20?72:half*aspect>11?46:28;
+      const shadow=sun.shadow.camera;
+      if(shadow.right!==span*.5){
+        Object.assign(shadow,{left:-span*.5,right:span*.5,top:span*.5,bottom:-span*.5});
+        shadow.updateProjectionMatrix();
+      }
+      const pitch=span/sun.shadow.mapSize.x;
       const u=Math.round((10*x-15*z)/(Math.sqrt(325)*pitch))*pitch;
       const v=Math.round((15*x+10*z)*21/(Math.sqrt(325*766)*pitch))*pitch*Math.sqrt(766)/21;
       const sx=(10*u+15*v)/Math.sqrt(325),sz=(10*v-15*u)/Math.sqrt(325);
-      sun.position.set(sx-15,21,sz-10);sun.target.position.set(sx,0,sz);
-      land({x:g.x,z:g.z,yaw,elev},game.time+idle,Math.max(22,half*aspect+10));
+      const high=Math.round(open*lookY/pitch)*pitch;
+      sun.position.set(sx-15,21+high,sz-10);sun.target.position.set(sx,high,sz);
+      veil=land({x:g.x,z:g.z,yaw,elev},game.time+idle,Math.max(22,half*aspect+10));
     }
     function screen(p,h=0){
-      v.set(p.x,T.floor(p.x,p.z)+h,p.z).project(cam);
-      return {x:(v.x+1)*width/2,y:(1-v.y)*height/2,behind:v.z>1};
+      // A destination beyond the far plane is still ahead. Project a
+      // direction on the ground instead of reversing the clipped point.
+      if(T.dist(g,p)>52){
+        const dx=p.x-g.x,dz=p.z-g.z,c=cos(T.bearing),s=sin(T.bearing);
+        return {x:width/2+(dx*c-dz*s)*width,y:height/2+(dx*s+dz*c)*width*.72,behind:false};
+      }
+      v.set(p.x,T.floor(p.x,p.z)+h,p.z).applyMatrix4(cam.matrixWorldInverse);
+      const behind=v.z>=0;v.applyMatrix4(cam.projectionMatrix);
+      return {x:(v.x+1)*width/2,y:(1-v.y)*height/2,behind};
     }
     function ground(u,w){
       mouse.set(2*u/width-1,1-2*w/height);ray.setFromCamera(mouse,cam);
@@ -314,10 +368,10 @@
         const m=(lo+hi)*.5;p=ray.ray.at(m,v);
         if(p.y>T.floor(p.x,p.z))lo=m;else hi=m;
       }
-      return T.pos(T.clamp(p.x,-38,38),T.clamp(p.z,-26,26));
+      return T.pos(T.clamp(p.x,-T.wild.X,T.wild.X),T.clamp(p.z,-T.wild.Z,T.wild.Z));
     }
-    const daylight=T.daylight(renderer,scene,cam,sun,low);
-    function draw(){daylight(half/Math.tan(cam.fov*Math.PI/360),ratio>1);}
+    const daylight=T.daylight(renderer,scene,cam,sun,low,hero,sky);
+    function draw(){daylight(half/Math.tan(cam.fov*Math.PI/360),ratio>1,g.holding?props[g.holding.id]:null,veil);}
     function render(dt,intro,cover){
       if(intro)idle+=dt;
       if(!intro&&dt>0){

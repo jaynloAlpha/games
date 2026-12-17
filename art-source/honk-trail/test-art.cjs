@@ -2,7 +2,7 @@
 // Check Blender exports, terrain triangles, navigation and gameplay-driven poses.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const folder=path.join(__dirname,'../../games/honk-trail');
-for(const f of ['world','chapter','life','simulation','gander'])require(path.join(folder,f+'.js'));
+for(const f of ['world','wild','townships','chapter','life','districts','expedition','simulation','gander'])require(path.join(folder,f+'.js'));
 const T=globalThis.Trail,G=require(path.join(folder,'vendor/three-0.149.0.min.js'));
 const data=fs.readFileSync(path.join(folder,'art/village.glb'));
 const gltf=JSON.parse(data.toString('utf8',20,20+data.readUInt32LE(12)));
@@ -11,7 +11,9 @@ const game=T.newGame(),map=game.map;
 for(const {key} of game.npcs){
   for(const part of ['Eyes','BrowL','BrowR','Smile','Gasp','Head','Chest','ArmL','ArmR'])assert.ok(names.has(key+part),key+part);
 }
-for(const obj of ['SheepHead','SheepTail','BirdHead','BirdWingR','DogHead','RabbitHead','Hedge','Verge','Posy'])
+for(const obj of ['Cafe','Oven','HearthFire','BakingTray','Awning','Sunshade','Flour','Table','Plate',
+  'PastryCase','TopShelf','TeaStand','TimberPier','Boat','Nest','Rush','Rod','Lily','Trout',
+  'Croissant','Honey','Cup','Pie','SheepHead','SheepTail','BirdHead','BirdWingR','DogHead','RabbitHead','Hedge','Verge','Posy'])
   assert.ok(names.has(obj),obj);
 // Each tint and UV must have a value for every vertex before palette batching.
 for(const id of ['Tree0Root','Tree1Root','Hedge','Apple','Verge','Posy','Stall','Rail','Bench','Barn','Clock']){
@@ -156,3 +158,75 @@ assert.ok(Math.abs(span()-closed)<.05);
 if(process.argv[2])fs.writeFileSync(process.argv[2],trace.join('\n')+'\n');
 console.log('OK support samples',contact,'max slide per frame (m)',slip.toFixed(5),'dive and surface');
 
+
+// Stable walk with a waypoint every 11 cm, followed by a stop. Sample real
+// GLB joints, not the nominal rotation curves. The ducks are roaming on the lake.
+globalThis.THREE=G;
+for(const f of ['meadow','brook','village-view'])require(path.join(folder,f+'.js'));
+{
+  const s=T.newGame(),bird=s.goose;
+  Object.assign(bird,{x:4.9,z:6,yaw:Math.PI/2});
+  const poseBird=T.gander(s,hero,part,()=>{}),camera=T.cameraFollow();
+  const duck=s.life.animals.find(a=>a.key==='Duck');
+  const rows=['time_s,head_side_m,body_y_m,sole_y_m,duck_speed_m_s,duck_yaw_rad,duck_pan_rad,follow_offset_m'];
+  const sides=[];
+  let pan=0,speed=0,flips=0;
+  camera(bird,0,true,false);
+  for(let i=1;i<=720;i++){
+    if(i===1)bird.route=Array.from({length:68},(_,j)=>T.pos(4.9+(j+1)*.11,6));
+    s.tick(dt);poseBird(s.time,dt,false);
+    const aim=camera(bird,dt,true,false),side=bird.z-pt('Head').z;
+    const p=T.duckPose(duck,s.time);
+    if(i>=22&&i<=104){
+      assert.ok(Math.abs(bird.speed-4.12)<1e-5,'slowdown at waypoint');
+      assert.equal(aim.run,0);
+      sides.push(side);
+    }
+    if(i>60){
+      assert.ok(Math.abs(p.pan-pan)<.025,'duck head flicker');
+      assert.ok(Math.abs(duck.speed-speed)<.07,'duck stop/start jitter');
+      flips+=Number((speed>.12)!==(duck.speed>.12));
+    }
+    pan=p.pan;speed=duck.speed;
+    rows.push([s.time,side,pt('Body').y,pt('FootL',0,-.063).y,speed,duck.yaw,pan,aim.x-bird.x].map(x=>x.toFixed(6)).join(','));
+  }
+  const swing=Math.max(...sides)-Math.min(...sides);
+  assert.ok(swing>.035&&swing<.14,'head sway '+swing);
+  assert.ok(flips<12,'speed toggled '+flips+' times');
+  if(process.argv[3])fs.writeFileSync(process.argv[3],rows.join('\n')+'\n');
+  console.log('OK walk and glide, head travel (m)',swing.toFixed(4),'duck speed crossings',flips);
+}
+// Frame timing must not move the camera relative to a constant-speed subject.
+for(const narrow of [false,true]){
+  const offsets=[];
+  for(const rates of [[60],[30],[144],[24,90,50,60]]){
+    const camera=T.cameraFollow(),bird={x:0,z:0};
+    camera(bird,0,narrow,false);
+    let time=0;
+    for(let i=0;time<4;i++){
+      const dt=1/rates[i%rates.length];
+      time+=dt;bird.z+=4.12*dt;
+      const aim=camera(bird,dt,narrow,false);
+      if(time>2)offsets.push(aim.z-bird.z);
+    }
+  }
+  assert.ok(Math.max(...offsets)-Math.min(...offsets)<.0001);
+}
+// Verify that even an old save only feeds small, smoothly wrapping offsets
+// into the texture sampler. Repeat wrapping is periodic at every integer.
+{
+  const scene=new G.Scene(),draw=T.brook(scene,game,true),shader={uniforms:{},vertexShader:'',fragmentShader:''};
+  scene.getObjectByName('Creek surface').material.onBeforeCompile(shader);
+  for(const time of [0,342,1432,16205,99999999]){
+    const phase=t=>{
+      draw(g,t,22);
+      return ['waves','ripples','glints'].flatMap(key=>shader.uniforms[key].value.toArray());
+    };
+    const start=phase(time),end=phase(time+dt);
+    for(let i=0;i<start.length;i++){
+      const step=end[i]-start[i];
+      assert.ok(Math.abs(start[i])<1&&Math.abs(step-Math.round(step))<.001);
+    }
+  }
+}
+console.log('OK camera cadence and water offsets across save ages');

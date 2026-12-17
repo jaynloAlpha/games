@@ -116,7 +116,7 @@ def homestead(name):
                 m='rouge' if i%2 else 'milk'
                 block(b,m,u,-2.65,2.658,.462,1.19,.146,tilt=.346)
                 orb(b,m,u,-3.199,2.399,.231,.074,.202)
-            for j in range(4):orb(b,'loaf',-1.8+j*.513,-2.381,1.026,.221,.158,.145,-.143)
+            for j in range(2,4):orb(b,'loaf',-1.8+j*.513,-2.381,1.026,.221,.158,.145,-.143)
             # Oversized scored loaf, readable from the bridge.
             block(b,'eaves',0,-2.197,3.787,2.23,.268,.994,s=.13)
             orb(b,'loaf',0,-2.413,3.809,.924,.25,.382,-.12)

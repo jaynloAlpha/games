@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-for(const name of ['world','chapter','life','simulation'])require('../../games/honk-trail/'+name+'.js');
+for(const name of ['world','wild','townships','chapter','life','districts','expedition','simulation'])require('../../games/honk-trail/'+name+'.js');
 const T=globalThis.Trail;
 const dt=1/40;
 const campaignSecrets=new Set();
@@ -117,3 +117,109 @@ function interactions(){
 }
 interactions();
 
+
+// Exercise the bakehouse through the same actions as a map tap and the use key.
+{
+  const s=T.newGame(),{items,sites,life:l,goose:g}=s;
+  s.restore({...s.save(),x:-21.57,z:16.35,held:'apple'});
+  s.go(sites.oven,true);
+  s.tick(dt);
+  assert.equal(l.batch,items.apple);
+  assert.ok(l.stamps.has('chef'));
+  assert.ok(!s.actions().includes(items.apple),'cannot snatch a hot tray');
+  for(let i=0;i<90;i++)s.tick(dt);
+  assert.equal(l.batch,items.pie);
+  assert.equal(items.apple.state,'home');
+  assert.equal(items.pie.target,'oven');
+  assert.ok(s.actions().includes(items.pie));
+  assert.ok(T.dist(g,items.pie)<s.reach(items.pie));
+  s.use();s.tick(dt);
+  assert.equal(g.holding,items.pie);
+  assert.equal(l.batch,null);
+  s.go(sites.plates,true);
+  for(let i=0;i<80;i++)s.tick(dt);
+  assert.equal(items.pie.target,'plates');
+  assert.equal(s.save().held,undefined);
+}
+{
+  const s=T.newGame(),{items,sites,life:l}=s;
+  l.place(items.pie,sites.basket);
+  l.place(items.apple,sites.oven);
+  for(let i=0;i<80;i++)s.tick(dt);
+  assert.equal(items.pie.target,'basket','previously delivered pie stays put');
+  assert.equal(l.batch,items.apple);
+  assert.equal(items.apple.state,'placed');
+}
+{
+  const s=T.newGame(),{goose:g,life:l,sites}=s,baker=s.npcs[3];
+  Object.assign(g,{x:-19,z:17});
+  s.go(sites.flourBag,true);
+  let noticed=false;
+  for(let i=0;i<130;i++){
+    s.tick(dt);
+    if(baker.examining){
+      assert.ok(l.prints.some(p=>p.white&&p.t===baker.printAt&&T.dist(p,baker.last)<.001));
+      noticed=true;
+    }
+  }
+  assert.ok(s.done.has('flour'));
+  assert.ok(noticed,'baker notices white tracks');
+  assert.ok(T.dist(g,baker)>.9,'baker leaves room to turn');
+  assert.ok(l.prints.length>=4);
+  for(let i=1;i<l.prints.length;i++)assert.equal(l.prints[i].side,-l.prints[i-1].side);
+  for(let i=0;i<280;i++)s.tick(dt);
+  assert.equal(l.prints.length,0);
+  l.flour=4;
+  Object.assign(g,{x:T.stream(9),z:9});s.tick(dt);
+  assert.equal(l.flour,0);
+}
+console.log('OK oven delivery, no duplicate pie, alternating tracks, investigation and washing');
+
+// Birds startled during feeding must clear the tabletop before landing.
+{
+  const s=T.newGame(),{items,sites,life:l}=s;
+  const birds=l.animals.filter(a=>a.key==='Bird');
+  l.place(items.roll,sites.plates);
+  for(let i=0;i<80;i++)s.tick(dt);
+  assert.ok(s.done.has('cafeBirds'));
+  Object.assign(s.goose,{x:-18.43,z:18.4});
+  l.spread();
+  for(let i=0;i<20;i++)s.tick(dt);
+  assert.ok(birds.every(a=>a.altitude>1.55));
+  for(let i=0;i<680;i++)s.tick(dt);
+  assert.ok(birds.every(a=>a.altitude===0&&!s.map.blocked(a.x,a.z,true)));
+}
+console.log('OK birds take off, clear the table and land');
+
+// Check the moving hull, including a mid-lake dismount and an empty return.
+for(const jump of [false,true]){
+  const s=T.newGame(),{life:l,goose:g,sites:{boat,lily}}=s;
+  s.restore({...s.save(),x:2.31,z:21.32});
+  s.go(boat,true);
+  for(let i=0;i<405;i++){
+    s.tick(dt);
+    if(i===0)assert.ok(l.ride>0);
+    if(l.ride){
+      assert.equal(T.dist(g,boat),0);
+      assert.equal(g.yaw,boat.yaw);
+    }
+    if(jump&&i===135){
+      const pos=T.pos(boat.x,boat.z);
+      s.use();
+      assert.equal(l.ride,0);
+      assert.ok(T.wet(g.x,g.z)&&T.dist(g,boat)>1);
+      assert.equal(T.dist(boat,pos),0);
+    }
+    const c=Math.cos(boat.yaw),d=Math.sin(boat.yaw);
+    for(let k=0;k<28;k++){
+      const f=1.52*Math.cos(k*Math.PI/14),r=.86*Math.sin(k*Math.PI/14);
+      const edge=T.pos(boat.x+d*f+c*r,boat.z+c*f-d*r);
+      assert.ok(T.wet(edge.x,edge.z)&&T.dist(edge,lily)>.86);
+    }
+  }
+  assert.equal(s.done.has('boat'),!jump);
+  assert.equal(T.dist(boat,boat.home),0);
+  assert.equal(boat.remaining,0);
+  if(!jump)assert.ok(T.dock(g.x,g.z));
+}
+console.log('OK boat clearance, passenger, early dismount and return to pier');

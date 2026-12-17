@@ -1,5 +1,57 @@
 # 嘎嘎山道 · 美术工作流
 
+## 第十二版 · 聚落、溪岸和天气
+
+- [townships.js](../../games/honk-trail/townships.js) 给出八张路网。节点坐标相对原工坊，连线按十六进制节点编号读取。街巷、支路、门前位置和居民巡逻使用同一套坐标。建筑物周围留出平坦地基和坡度过渡，附近的原有野外活动、入口和水塘需留空。
+- [turf.js](../../games/honk-trail/turf.js) 把八张道路遮罩画进同一张纹理，游戏地形和街区地图都读取同一张路网。[highlands.js](../../games/honk-trail/highlands.js) 按距离复用原建筑，保留木料和砖石，按地区调整屋顶颜色。聚落外围的动物和居民只在附近更新。
+- [valley-view.js](../../games/honk-trail/valley-view.js) 进入彩虹天气时确定落点，持续期间保持世界坐标不变。雨丝按屏幕面积分配，萤火虫混合贴地和近景两层。对照 [竖屏](preview-v12-port.jpg)、[宽屏降雨](preview-v12-rain.jpg) 和 [夜间](preview-v12-dusk.jpg)。
+- [world.js](../../games/honk-trail/world.js) 和 [brook.js](../../games/honk-trail/brook.js) 共享泉潭岸线。南侧保留原湖航道，地形从溪边向村外缓慢升高。修改水岸后运行 `node art-source/honk-trail/test-valley.cjs` 检查船体边缘。
+- `node art-source/honk-trail/test-townships.cjs` 验证面积、144 栋建筑的地基、24 个沿街地点的实际移动和互动、存档回访、彩虹的世界坐标以及三个画幅下的粒子分布。
+
+## 第十一版 · 八方人家
+
+- [wild.js](../../games/honk-trail/wild.js) 记录聚落、地基和房屋碰撞，居民活动场地在抵达点以北约 3.7 米。程序生成的灌木和草需避开这里。浅滩用真实水深，冰湖的滑行范围与模型共用椭圆尺寸。
+- [districts.js](../../games/honk-trail/districts.js) 更新附近居民、动物和道具。[district-view.js](../../games/honk-trail/district-view.js) 复用 Blender 人物骨架和部分动物模型，补充矿灯帽、毛线帽、蜂群、白鹭和岩蜥，首次靠近时合并静态几何。步态跟随实际位移，回头、扇翅、摆尾和吃草单独控制。松针保留树冠配色，避开阔叶专用的叶脉 UV 区间。
+- [八区画面与玩法对照](../../games/honk-trail/README.md#第十一版--八方人家) 和 [竖屏取景](preview-v11-port.jpg) 来自游戏渲染。检查时从出生点落地，确认蜜蜂不会被装饰花丛混淆、只有两只可呼唤的小鸭、冰面无草、矿筐与轨道相连、松鼠藏身时仍能看见尾巴。
+- 在仓库根目录运行 `node art-source/honk-trail/test-districts.cjs`。用移动、嘎叫、轻步、潜水和互动逐段完成事件，再查错投、惊扰、读档、伙伴切换、居民引路和旧版远行进度。自动测试覆盖逻辑，动作和遮挡仍要看实机。
+
+## 第十版 · 从村口到八方灯火
+
+- [村口](preview-v10-east.jpg) 的热气球以旋转曲面拼出十二片布，吊篮和系绳分开建模。驿站用各地的主色。地表、树木复用已有材质和 Blender 模型，地标和互动道具在 [highlands.js](../../games/honk-trail/highlands.js) 中组合。
+- [红枫坞](preview-v10-maple.jpg)、[雪绒峰](preview-v10-snow.jpg) 和 [蓝花谷](preview-v10-star.jpg) 的树叶共用各自的顶点颜色，保留原模型的树干和明暗。用附近的飘叶、雪花和屋顶轮廓区分区域。靠近大灯时镜头拉开，让大鹅、入口和顶部标志同时入画。
+- 每块地形 32 米见方。村庄沿用 0.25 米网格，边界对齐野外 1 米采样。驿灯、推果区和大灯分别预留平整地面，检查时沿坡绕行一圈，留意拱门柱脚和花环。移动时回收远处地块，装饰物从对象池复用。
+- 在仓库根目录运行 `node art-source/honk-trail/test-wild.cjs` 检查远行。实机另查一次从村口点灯、飞往雪峰、按 F 激活风眼、点灯后回村和读档回访。竖屏看 [东坡驿](preview-v10-port.jpg)。
+
+## 第九版 · 桥下的水纹与步态
+
+[查看湖面实机图](preview-v9-inlet.jpg)
+
+- 在 `(-2.5, 22.67)` 面向木桥，比较存档第 0、342、1432 和 16205 秒。[brook.js](../../games/honk-trail/brook.js) 分别采样溪流与湖面的波纹、细浪和反光，最后按位置混色。两种流速若先混合再乘累计时间，会把桥下纹理拉成长条。
+- [simulation.js](../../games/honk-trail/simulation.js) 和 [gander.js](../../games/honk-trail/gander.js) 共用步长。腿按实际路程摆动，鹅颈略向身体侧摆的反方向倾斜。镜头按地面位移跟随。小鸭用速度和转弯幅度带动头部及划水，不再切换陆地动物的站立和行走姿势。动作参数按当前游戏镜头调整。
+- 在仓库根目录运行 `node art-source/honk-trail/test-art.cjs wings.csv motion.csv` 可导出每秒 60 帧的轨迹。检查第二个文件中第 0.36 至 1.74 秒的鹅头侧移、落脚和镜头位置，第 1 至 12 秒的小鸭速度与头部转角。另用地图走到码头，检查直行、停步、上下栈桥以及鸭群靠近面包、避开船头的过程。
+
+## 第八版 · 树下和湖畔
+
+![栈桥与渔夫](preview-v8-dusk.jpg)
+
+[树后展翅](preview-v8-tree.jpg) · [屋顶遮挡](preview-v8-cafe.jpg) · [灌木里探头](preview-v8-hide.jpg) · [船尾水纹](preview-v8-sail.jpg) · [芦苇鹅窝](preview-v8-nest.jpg)
+
+- [landscape.js](../../games/honk-trail/landscape.js) 把树、房屋、钟楼和路灯放在第 2 层。主相机同时看第 0 和第 2 层。新增高物时，记得让整个模型及其子节点使用同一层，保留原来的投影和碰撞。
+- [light.js](../../games/honk-trail/light.js) 用同一帧的姿势在第 1 层单独画鹅和叼着的物品。对比它们和主画面的深度，只在被遮挡的轮廓上描边。高物靠近时再画一小块第 0 层的地面，让脚下的路隐约可见。缺少深度纹理的旧设备只显示浅色剪影。
+- 横屏和竖屏各检查一次树后展翅和叼苹果，鹅的位置为 `(2.16, -6.34)`。在面包店后方 `(-19.52, 9.32)` 对照浅色屋檐。检查走出树荫后描边消失、灌木外的鹅头保持原色、潜入水中的部分没有描边。
+- [lakeside.py](lakeside.py) 随 [build-world.py](build-world.py) 构建。小船的原点在水线，船头朝 Blender 的负 Y 轴。调整座板时同步核对 [gander.js](../../games/honk-trail/gander.js) 的脚底高度。船和鹅共用 [world.js](../../games/honk-trail/world.js) 的起伏函数。栈桥顶高 0.14 米，移动桥桩后同步调整 [brook.js](../../games/honk-trail/brook.js) 的水纹位置。
+- [test-valley.cjs](test-valley.cjs) 沿航线逐帧取样船舷，检查船体和岸线、睡莲之间的间距，并验证完整乘船和中途下船两种结果。
+
+## 第七版 · 面包街
+
+![面包街](preview-v7-loaf.jpg)
+
+[烤炉和出炉托盘](preview-v7-oven.jpg) · [餐桌和展翅](preview-v7-plates.jpg)
+
+- [bakery.py](bakery.py) 由 [build-world.py](build-world.py) 在店面和材质库就绪后执行。它把门窗、灯和陈列架合入 Cafe，单独导出炉火、托盘、棚布和餐盘，供游戏做动画。更改柜台或木桶高度后，同步检查 [chapter.js](../../games/honk-trail/chapter.js) 的 `foodStands` 和 [life.js](../../games/honk-trail/life.js) 的高架取物高度。
+- 到面包街核对炉口、橱窗、石铺地接缝和柜台。先试叼可颂，再烤苹果，检查果派从货架转移到托盘时只出现一份。展翅时留意盘子先越过桌缘再落地，蓝鸟落地后能继续走动。
+- 用 [test-valley.cjs](test-valley.cjs) 回归取派和脚印。渲染预览由游戏画布导出，固定鹅的位置和动作时刻，隐藏界面。全景机位在 `(-19.68, 18.33)`，烤炉在 `(-21.5, 16.57)`，展翅在 `(-18.52, 18.41)`。两个近景均用 0.71 倍视野。
+
 ## 第六版 · 树影和居民表情
 
 ![广场](preview-v6-town.jpg)
@@ -68,7 +120,7 @@ node art-source/honk-trail/test-world.cjs
 
 - [build-world.py](build-world.py) 沿用 [build-scene.py](build-scene.py) 的几何工具，以及大鹅躯干、信箱和信。不运行旧场景的总装。
 - [village.blend](village.blend) 以模型库的形式排列可编辑部件，导出到 [village.glb](../../games/honk-trail/art/village.glb)。组件使用米制尺寸，Blender 中 Z 向上、正面朝负 Y，导出后正面朝正 Z。居民的手脚和头部有独立枢轴。
-- 最终地图由 Three.js 组装。改建筑时一并核对 world.js 中的位置和碰撞体、simulation.js 中的站点和作息、landscape.js 中的道路以及 village-view.js 中的动态附件。静态植被复用同一份几何体。近处高物遮住玩家时隐藏上部，保留阴影。
+- 最终地图由 Three.js 组装。改建筑时一并核对 world.js 中的位置和碰撞体、simulation.js 中的站点和作息、landscape.js 中的道路以及 village-view.js 中的动态附件。静态植被复用同一份几何体。第八版起，遮挡玩家的高物保留完整外形和投影，详见页首。
 - 开放的路面和草地用来衬托角色。默认视野避免连续店面，围墙、树和农具在路边成小组。完整建筑分散到外圈。镜头有轻微水平偏角，透视视野 36°，键盘和摇杆按相机方向换算。
 - 封面使用 `/games/honk-trail/index.html?cover=1` 的 1280 × 720 游戏画面。农庄预览使用谷仓门外的常规镜头。预览只导出 WebGL 层。
 - 经典版保留下面的独立工作流。山谷版的开发说明和按键见 [README](../../games/honk-trail/README.md)。

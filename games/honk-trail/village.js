@@ -14,7 +14,9 @@
     $('book').animate([{transform:'rotate(0)'},{transform:'rotate(-19deg) scale(1.3)'},{transform:'rotate(11deg)'},{transform:'rotate(0)'}],{duration:560});
     $('book').classList.add('unread');
   }
-  function event(kind,p,value){
+  function event(kind,p,value,amount){
+    if(kind==='field'){tip(p,value||2.2);return;}
+    if(kind==='atlas'){worldAtlas();return;}
     if(kind==='base'){collection(true);return;}
     if(kind==='save'){save();return;}
     if(kind==='secret'){mark();sound.stamp();save();return;}
@@ -23,7 +25,7 @@
       if(game.done.size===4)showPhoto('第一张山谷明信片');
     }
     if(kind==='complete')showPhoto('七区通关 · 山谷捣蛋大师');
-    if(kind==='burst')view.burst(p,value);
+    if(kind==='burst')view.burst(p,value,amount);
     if(kind==='sound')sound[p]?.(p==='honk'?g.streak:undefined);
     if(kind==='move')view.move(p);
     // Limit unsolicited text to instructions that have no visible equivalent yet.
@@ -127,8 +129,187 @@
     });
   }
   $('book').onclick=()=>{$('book').classList.remove('unread');journal(game.tracked?T.jobs.find(j=>j[0]===game.tracked)[5]:T.area(g));};
+  const W=T.wild,trip=game.trip;
+  let relief;
+  function worldAtlas(stories=false){
+    const towns=trip.towns,events=towns.all.reduce((n,s)=>n+s.stage,0);
+    const count=W.summits.filter(p=>trip.lit.has(p.id)).length;
+    const ports=W.ports.filter(p=>trip.lit.has(p.id)).length;
+    const focus=trip.next(g.x,g.z,245)||W.summits.filter(p=>!trip.lit.has(p.id)).sort((a,b)=>T.dist(a,g)-T.dist(b,g))[0];
+    panel(stories?'八方人家　'+events+' / 16':'八方灯火　'+count+' / 8','<div class="journey"><div><canvas id="far-map" width="1000" height="800" aria-label="点星标寻灯，点亮后可以飞回"></canvas>'+
+      '<div class="mapnote">白点是你　 ✦ 山顶大灯　 ⌂ 聚落　 · 沿途驿站</div></div><div id="routes"></div></div>');
+    const c=$('far-map').getContext('2d'),menu=$('routes');
+    const px=x=>500+x/5,pz=z=>400+z/5;
+    if(!relief){
+      relief=document.createElement('canvas');relief.width=400;relief.height=320;
+      const r=relief.getContext('2d'),img=r.createImageData(400,320);
+      let last=0;
+      for(let j=0;j<320;j++)for(let i=0;i<400;i++){
+        const x=i*12.5-2500,z=j*12.5-2000,h=W.height(x,z),k=(j*400+i)*4;
+        const angle=W.bearing(x,z),mix=T.smooth(.24,.76,angle%1);
+        const left=W.regions[Math.floor(angle)%8].grass,right=W.regions[(Math.floor(angle)+1)%8].grass;
+        const a=.82+T.clamp((h-last)*.038,-.14,.16)+.002*h;
+        last=h;
+        for(let n=0;n<3;n++){
+          const channel=rgb=>(rgb>>(16-8*n))&255;
+          const tint=h<-.27?channel(0x72b4bc):channel(left)*(1-mix)+channel(right)*mix;
+          img.data[k+n]=tint*a+[35,33,23][n];
+        }
+        img.data[k+3]=255;
+      }
+      r.putImageData(img,0,0);
+    }
+    c.drawImage(relief,0,0,1000,800);
+    function dot(p,r,col,border){
+      c.beginPath();c.arc(px(p.x),pz(p.z),r,0,Math.PI*2);c.fillStyle=col;c.fill();
+      if(border){c.strokeStyle=border;c.lineWidth=3;c.stroke();}
+    }
+    if(trip.pin){
+      c.strokeStyle='#fff4c1';c.setLineDash([8,8]);c.lineWidth=4;
+      c.beginPath();c.moveTo(px(g.x),pz(g.z));c.lineTo(px(trip.pin.x),pz(trip.pin.z));c.stroke();c.setLineDash([]);
+      dot(trip.pin,12,'#ef873a','#fff');
+    }
+    for(const p of W.ports)if(p.kind==='lamp'){
+      const lit=trip.lit.has(p.id);
+      dot(p,lit?8:4,lit?'#ffc83c':'#465443',lit?'#593a29':null);
+    }
+    c.textAlign='center';c.lineJoin='round';
+    for(const r of W.regions){
+      const p=W.summits[r.i],x=px(p.x),y=pz(p.z),ok=trip.lit.has(p.id);
+      dot(p,22,ok?'#ffc83a':'#275645','#fff2c7');
+      c.font='bold 34px sans-serif';c.fillStyle=ok?'#883d1c':'#fff5ba';c.fillText('✦',x,y+12);
+      const u=T.clamp(x,78,922),v=y+(y>700?-35:54);
+      c.font='bold 29px "Microsoft YaHei", sans-serif';c.lineWidth=7;c.strokeStyle='#fff0ce';
+      c.strokeText(r.name,u,v);c.fillStyle='#2e493e';c.fillText(r.name,u,v);
+    }
+    for(const p of W.havens){
+      const s=towns.all[p.i],x=px(p.x),y=pz(p.z);
+      dot(p,stories?19:12,s.stage===2?'#f9c756':s.stage?'#318274':'#a44e34','#fff4cf');
+      c.fillStyle='#fff8dd';c.beginPath();c.moveTo(x-10,y-1);c.lineTo(x,y-11);c.lineTo(x+10,y-1);c.fill();c.fillRect(x-7,y-1,14,8);
+    }
+    dot(W.home,13,'#d96036','#fff0ca');dot(g,10,'white','#193e3a');
+    function travel(p){
+      if(L.ride){close();tip('先在码头下船');return;}
+      if(trip.tow)trip.release();
+      close();
+      if(trip.jump(p))return;
+      trip.aim(p);
+      if(p.kind==='summit')tip(p.label+' · '+W.regions[p.i].gift+'　'+Math.round(T.dist(g,p))+' 米',2.75);
+    }
+    function button(label,fn,cls=''){
+      const b=document.createElement('button');b.textContent=label;b.className=cls;b.onclick=fn;menu.append(b);return b;
+    }
+    if(stories){
+      for(const s of towns.all){
+        const {p,stage}=s;
+        const b=button('',()=>travel(p),stage===2?'lit place':'place');
+        const job=document.createElement('small');
+        job.textContent=stage===2?p.story[4]+' · 已结伴':p.story[2+stage];
+        b.append(p.label+' '+stage+'/2',job);
+        b.title=W.regions[s.i].name+' · '+p.story.slice(0,2).map(a=>a[1]).join('与');
+      }
+      const note=document.createElement('small');
+      note.innerText='第一段完成可飞回，第二段解锁同行伙伴。';
+      menu.append(note);
+      const pals=towns.all.filter(s=>s.stage===2);
+      if(pals.length){
+        const row=document.createElement('div');row.className='companions';menu.append(row);
+        for(const s of pals){
+          const choice=button((towns.buddy===s.i?'✓ ':'')+s.p.story[4],()=>{towns.select(s.i);worldAtlas(true);},towns.buddy===s.i?'gold':'');
+          row.append(choice);
+        }
+      }
+      button('八方灯火',()=>worldAtlas());button('回石泉广场',()=>travel(W.home));
+    }else{
+    button('八方人家　'+events+'/16',()=>worldAtlas(true),'way');
+    if(focus)button('循羽 · '+focus.label,()=>travel(focus),'gold way');
+    for(const r of W.regions){
+      const p=W.summits[r.i],ok=trip.lit.has(p.id);
+      const b=button((ok?'◆ ':'◇ ')+p.label,()=>travel(p),ok?'lit':'');
+      b.title=r.name+' · '+r.gift+' · '+r.benefit;
+    }
+    const note=document.createElement('small');
+    note.innerText='已点亮 '+ports+' 座驿灯　拾取 '+trip.plumes.size+' 枚风羽　穿环 '+trip.chains+' 组\n点地图出发，点亮后可直接飞回。';
+    menu.append(note);
+    button('回石泉广场',()=>travel(W.home));button('七区地图',villageAtlas);
+    }
+    $('far-map').onclick=ev=>{
+      const rect=$('far-map').getBoundingClientRect();
+      const q=T.pos(((ev.clientX-rect.left)/rect.width-.5)*5000,((ev.clientY-rect.top)/rect.height-.5)*4000);
+      const closest=list=>list.reduce((a,p)=>T.dist(p,q)<T.dist(a,q)?p:a);
+      const dest=closest(W.summits),near=closest([...W.ports,...W.havens,W.home]);
+      travel(T.dist(dest,q)<164?dest:T.dist(near,q)<71?near:q);
+    };
+  }
+  function streets(b){
+    const todo=[b.p,...b.stops],r=W.regions[b.i];
+    const total=b.stops.filter(p=>trip.lit.has(p.id)).length;
+    panel(r.name+' · 街区地图','<div class="journey"><div><canvas id="far-map" width="950" height="712" aria-label="点街道步行，点地标到访"></canvas><div class="mapnote">白点是你　 橙点是居民　 金色地标可以飞回</div></div><div id="routes"></div></div>');
+    const sheet=$('far-map'),c=sheet.getContext('2d'),menu=$('routes');
+    const scale=Math.min(856/b.w,618/b.h);
+    const x=u=>475+(u-b.p.x)*scale,y=v=>356+(v-b.p.z)*scale;
+    const dot=(p,r,fill,stroke)=>{
+      c.beginPath();c.arc(x(p.x),y(p.z),r,0,Math.PI*2);c.fillStyle=fill;c.fill();
+      if(stroke){c.strokeStyle=stroke;c.lineWidth=3;c.stroke();}
+    };
+    c.fillStyle='#'+r.grass.toString(16).padStart(6,'0');c.fillRect(0,0,950,712);
+    c.lineCap='round';
+    for(const [thick,col] of [[4,'#928454'],[3.34,'#f4d495']]){
+      c.lineWidth=scale*thick;c.strokeStyle=col;
+      for(const {u,v,dx,dz} of b.lines){
+        c.beginPath();c.moveTo(x(u),y(v));c.lineTo(x(u+dx),y(v+dz));c.stroke();
+      }
+    }
+    for(const q of b.ponds.concat(b.i===2?[{x:b.p.x,z:b.p.z-4.6,w:5.86,h:4.23}]:[])){
+      c.fillStyle='#529faf';c.beginPath();c.ellipse(x(q.x),y(q.z),q.w*scale,q.h*scale,0,0,2*Math.PI);c.fill();
+    }
+    for(const q of b.trees)dot(q,1.59*scale,'#3f7751');
+    for(const q of b.houses){
+      c.save();c.translate(x(q.x),y(q.z));c.rotate(-q.yaw);c.scale(scale,scale);
+      c.fillStyle='#97593c';c.fillRect(-q.w,-q.d,2*q.w,2*q.d);
+      c.fillStyle='#c98242';c.fillRect(-q.w,-q.d,2*q.w,q.d);c.restore();
+    }
+    for(const q of trip.towns.streets[b.i].neighbours)dot(q,6,'#ff9555','#964329');
+    const button=(label,fn,cls='')=>{
+      const el=document.createElement('button');el.className=cls;el.textContent=label;
+      el.onclick=fn;menu.append(el);
+    };
+    function walk(p){
+      if(L.ride){close();tip('先下船');return;}
+      close();trip.release();
+      if(p.field){if(!trip.jump(p))trip.aim(p);}
+      else game.go(p);
+    }
+    c.textAlign='center';c.textBaseline='middle';c.font='bold 23px Pen,Microsoft YaHei,sans-serif';
+    for(const q of todo){
+      const lit=trip.lit.has(q.id);
+      dot(q,16,lit?'#ffcc48':'#fdf0c5','#734732');
+      c.lineWidth=6;c.strokeStyle='#fff1ce';c.fillStyle='#533929';
+      c.strokeText(q.label,x(q.x),y(q.z)-34);c.fillText(q.label,x(q.x),y(q.z)-34);
+      button(q.label,()=>walk(q),lit?'lit':'');
+    }
+    dot(g,10,'white','#214832');
+    const note=document.createElement('small');note.textContent=b.w+' × '+b.h+' 米　沿街发现 '+total+' / 3';menu.append(note);
+    button('八方人家',()=>worldAtlas(true),'gold');button('远行地图',()=>worldAtlas());
+    button('回石泉广场',()=>walk(W.home),'way');
+    sheet.onclick=ev=>{
+      const rect=sheet.getBoundingClientRect();
+      const cursor=T.pos(b.p.x+((ev.clientX-rect.left)/rect.width*950-475)/scale,
+        b.p.z+((ev.clientY-rect.top)/rect.height*712-356)/scale);
+      walk(todo.find(o=>T.dist(o,cursor)<5.21)||cursor);
+    };
+  }
   function atlas(){
-    panel('山谷地图','<canvas id="map" width="912" height="624" aria-label="点地图上的目的地行走"></canvas><div id="places"></div><p>白点是你，橘点是居民，黄点是追踪目标。也可以点地图走动。</p>');
+    const b=W.inTown(g.x,g.z);
+    if(b&&!trip.flight)streets(b);
+    else if(W.edge(g.x,g.z)>0||trip.flight)worldAtlas();
+    else villageAtlas();
+  }
+  function villageAtlas(){
+    panel('山谷地图','<div class="atlas-spread"><canvas id="map" width="912" height="624" aria-label="点地图上的目的地行走"></canvas><div id="places"><button id="homes" class="gold">八方人家</button><button id="further">远行地图</button><button id="launch">乘风出村</button></div></div><p>白点是你，橘点是居民，黄点是追踪目标。也可以点地图走动。</p>');
+    $('homes').onclick=()=>worldAtlas(true);
+    $('further').onclick=()=>worldAtlas();
+    $('launch').onclick=()=>{close();trip.aim(W.home);};
     const map=$('map'),c=map.getContext('2d');
     c.scale(12,12);c.translate(38,26);c.fillStyle='#accc75';c.fillRect(-38,-26,76,52);
     function spot(x,z,r,color){
@@ -161,7 +342,7 @@
   }
   $('atlas').onclick=atlas;
   $('settings').onclick=()=>{
-    panel('山谷小贴士','<p>点地面走路，点目标互动。白色微光提示附近的物品，金色光点指向手册中选定的目标。<br>手指在左半屏拖动，推到底就能跑。按住展翅再嘎叫，可以吓退面前的人。水中点同一键潜水。</p><p>方向键或 WASD 移动，Shift 冲刺，X 切换轻步，E 互动，空格嘎叫。F 展翅或潜水，C 查看手中物品的用途，M 地图，Q 手册。滚轮或双指缩放。</p><p>'+L.period+' · '+L.weather+'　已探索 '+L.seen.size+'/7 区　·　'+(canSave?'本机自动存档':'仅本次有效')+'</p><button id="restart">重新开始</button><button class="gold" id="back">继续玩</button>');
+    panel('山谷小贴士','<p>点地面走路，点目标互动。白色微光提示附近的物品，金色光点指向手册中选定的目标。<br>手指在左半屏拖动，推到底就能跑。按住展翅再嘎叫，可以吓退面前的人。水中点同一键潜水。</p><p>在地图选「八方人家」拜访聚落。到达后按 M 看本地街巷，沿街有三处新发现。完成第一段就能飞回，完成第二段可带伙伴去野外。按 E 或点「线索」听居民提示。</p><p>广场旁的热气球带你乘风出村。野外按 F 起飞或收翅，跟金羽走，靠近按 E 互动。飞行时在金环旁嘎叫可以加速。沿途按 E 探索，完成后点箭头续程。M 可切换远行地图，点亮的驿站能直接飞回。</p><p>方向键或 WASD 移动，Shift 冲刺，X 切换轻步，E 互动，空格嘎叫。F 展翅或潜水，C 查看手中物品的用途，M 地图，Q 手册。滚轮或双指缩放。</p><p>'+L.period+' · '+L.weather+'　已探索 '+L.seen.size+'/7 区　·　'+(canSave?'本机自动存档':'仅本次有效')+'</p><button id="restart">重新开始</button><button class="gold" id="back">继续玩</button>');
     $('restart').onclick=()=>{panel('重开这次探险？','<p>此浏览器的任务、秘密印章和收藏会清空。</p><button id="again">确定重开</button><button id="cancel">取消</button>');$('again').onclick=()=>{resetting=true;try{localStorage.removeItem(saveKey);}catch{}location.reload();};$('cancel').onclick=close;};
     $('back').onclick=close;
   };
@@ -196,10 +377,12 @@
   window.addEventListener('keyup',e=>{if(e.code==='KeyF')L.brace(false);keys.delete(e.code);input();});
   const pad=$('stick'),canvas=$('valley');
   function drag(e){
-    const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2;
-    const l=Math.hypot(x,z),k=Math.min(r.width*.33/(l||1),1);
+    // Movement stays relative to first contact even when the circle has to
+    // move inwards to fit a corner of the screen.
+    const start=touch.get(e.pointerId),x=e.clientX-start.x,z=e.clientY-start.z;
+    const l=Math.hypot(x,z),w=pad.offsetWidth,k=Math.min(w*.33/(l||1),1);
     pad.firstElementChild.style.transform='translate('+x*k+'px,'+z*k+'px)';
-    stick=l>6?{x:x/l,z:z/l,run:l>r.width*.32}:null;input();
+    stick=l>6?{x:x/l,z:z/l,run:l>w*.32}:null;input();
   }
   let dragId=null;
   function stopStick(){
@@ -222,7 +405,7 @@
     if(!playing||paused||e.button!==0)return;
     $('uses').hidden=true;canvas.setPointerCapture(e.pointerId);
     touch.set(e.pointerId,{x:e.clientX,z:e.clientY});
-    if(touch.size===2){stopStick();pinch=T.dist(...touch.values());}
+    if(touch.size===2){stopStick();pinch=Math.max(1,T.dist(...touch.values()));}
   };
   canvas.onpointermove=e=>{
     if(!playing||paused)return;
@@ -231,23 +414,31 @@
     if(pinch!==null){
       if(touch.size===2){
         touch.set(e.pointerId,{x:e.clientX,z:e.clientY});
-        const l=T.dist(...touch.values());view.scale(pinch/Math.max(1,l));pinch=l;
+        const l=Math.max(1,T.dist(...touch.values()));view.scale(pinch/l);pinch=l;
       }return;
     }
-    if(dragId===null&&down.x<innerWidth*.56&&Math.hypot(e.clientX-down.x,e.clientY-down.z)>10){
+    if(Math.hypot(e.clientX-down.x,e.clientY-down.z)>10)down.moved=true;
+    if(dragId===null&&down.x<innerWidth*.56&&down.moved){
       dragId=e.pointerId;pad.classList.add('moving');
-      put(pad,down.x-pad.offsetWidth*.5,down.z-pad.offsetHeight*.5);
+      put(pad,T.clamp(down.x-pad.offsetWidth*.5,8,innerWidth-pad.offsetWidth-8),
+        T.clamp(down.z-pad.offsetHeight*.5,8,innerHeight-pad.offsetHeight-8));
     }
     if(dragId===e.pointerId)drag(e);
   };
   canvas.onpointerleave=()=>{hover=null;};
-  canvas.onpointercancel=()=>{stopStick();touch.clear();pinch=null;};
+  canvas.onlostpointercapture=canvas.onpointercancel=e=>{
+    if(!touch.delete(e.pointerId))return;
+    if(e.pointerId===dragId)stopStick();
+    if(!touch.size)pinch=null;
+  };
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)release();});
   canvas.onpointerup=e=>{
     const down=touch.get(e.pointerId);touch.delete(e.pointerId);
     if(e.pointerId===dragId){stopStick();return;}
     if(pinch!==null){if(!touch.size)pinch=null;return;}
-    if(!down||!playing||paused)return;
+    if(!down||down.moved||!playing||paused)return;
     const nearest=nearbyAt(e);
+    if(nearest&&trip.divert(nearest))return;
     if(nearest)game.go(nearest,true);else game.go(view.ground(e.clientX,e.clientY));
   };
   canvas.onwheel=e=>{if(playing&&!paused){e.preventDefault();view.scale(e.deltaY>0?1.12:.89);}};
@@ -276,7 +467,7 @@
   $('honk').onclick=()=>game.honk();$('use').onclick=()=>game.use();
   $('mute').innerHTML=sound.isMuted()?icons.soundOff:icons.soundOn;
   $('mute').onclick=()=>{sound.toggle();$('mute').innerHTML=sound.isMuted()?icons.soundOff:icons.soundOn;};
-  $('pointer').onclick=()=>{if(goal)game.go(goal,game.actions().includes(goal));};
+  $('pointer').onclick=()=>{if(goal?.field)trip.aim(goal);else if(goal)game.go(goal,game.actions().includes(goal));};
 
   function put(el,x,y){
     el.style.left=Math.round(x)+'px';el.style.top=Math.round(y)+'px';
@@ -289,15 +480,20 @@
       if(held){$('cargo').innerHTML=icons[held.id]||held.label;$('cargo').title=held.label+' · 用途 C';}
     }
     const close=game.nearest(list,target);
-    label('skill',T.wet(g.x,g.z)&&!L.ride?'潜水':L.braced?'威慑':'展翅');
+    label('skill',trip.flight?'收翅':trip.inside&&!trip.tow&&!g.holding&&!T.wet(g.x,g.z)?'借风':T.wet(g.x,g.z)&&!L.ride?'潜水':L.braced?'威慑':'展翅');
+    if(wing.getAttribute('aria-label')!==wing.textContent){
+      wing.setAttribute('aria-label',wing.textContent);
+      wing.title=trip.flight?'收翅落地':trip.inside?'借风飞行，F 收翅':'按住展翅，嘎叫威慑';
+    }
     wing.classList.toggle('spread',L.braced);
-    const commands={keep:'收集',call:'嘎！',flap:'展翅',duck:'钻过',step:'踩踏',push:'推动',base:'布置',ride:'乘船',open:'开门',ring:'摇铃',dive:'潜水'};
-    label('use',L.ride?'下船':!g.holding&&close?.verb?commands[close.verb]:close?.id==='gate'?'开门':g.holding?(close?'交付':'放下'):close?(close.model?'叼起':close.id==='pump'?'开水':'嘎！'):'叼起');
-    $('use').classList.toggle('on',!!close||!!g.holding);
+    const commands={stop:close?.task==='use'?'动手':'线索',haven:'拜访',nectar:'线索',leaves:'拾信',reed:'线索',wool:'线索',amber:'敲矿',cone:'拾果',frost:'线索',moth:'线索',stars:trip.aligned?'嘎！':'对星',launch:'乘风',summit:'点灯',lamp:'点灯',nest:'寻蛋',echo:'回声',ball:'推果',fan:'扇风',cart:'拉车',spring:'起飞',chime:'摇铃',pond:'捞珠',keep:'收集',call:'嘎！',flap:'展翅',duck:'钻过',step:'踩踏',push:'推动',base:'布置',ride:'乘船',open:'开门',ring:'摇铃',dive:'潜水'};
+    const local=trip.towns.active;
+    label('use',close?.local?close.word:local&&local.stage<2?'线索':trip.detour?commands[trip.detour.kind]:trip.tow?'松绳':close?.field&&trip.post(close)&&trip.lit.has(close.id)?'地图':L.ride?'下船':!g.holding&&close?.verb?commands[close.verb]:close?.id==='gate'?'开门':g.holding?(close?'交付':'放下'):close?(close.model?'叼起':close.id==='pump'?'开水':'嘎！'):trip.inside&&trip.guide?'循羽':'叼起');
+    $('use').classList.toggle('on',!!close||!!g.holding||!!trip.tow||!!trip.detour);
     if(game.time>noticeUntil)$('notice').hidden=true;
     const hot=hover&&list.includes(hover)&&T.dist(g,hover)<9?hover:null;
     // Only mark the actual interaction or a deliberate hover.
-    const near=hot||close;
+    const near=hot||trip.detour||close;
     goal=target||(g.holding?list.filter(p=>p.id!=='gate'&&T.dist(g,p)<6).sort((a,b)=>T.dist(g,a)-T.dist(g,b))[0]:null);
     view.hint(near,goal);
     const arrow=$('pointer');arrow.hidden=!target;
@@ -308,12 +504,15 @@
       const edge=k<1;
       arrow.classList.toggle('edge',edge);
       // Let taps through to the world when an action button covers this location.
-      const behindPanel=dx*k>w/2-236&&dy*k>h/2-158;
+      const behindPanel=dx*k>w/2-226&&dy*k>h/2-146;
       arrow.hidden=behindPanel&&!edge;
-      if(behindPanel&&edge){put(arrow,w-42,h-178);}
+      if(behindPanel&&edge){
+        if(Math.abs(dy)>Math.abs(dx))put(arrow,Math.max(44,w-236),h-65);
+        else put(arrow,w-44,Math.max(74,h-166));
+      }
       else put(arrow,w/2+dx*k,h/2+dy*k);
       arrow.style.setProperty('--dir',Math.atan2(dy,dx)+'rad');
-      arrow.setAttribute('aria-label','前往'+(target.label||'花丛'));
+      arrow.setAttribute('aria-label','前往'+(target.label||(trip.pin?'目的地':'花丛')));
     }
   }
   $('start').onclick=()=>{
@@ -322,20 +521,30 @@
     if(!canSave)tip('浏览器无法保存进度');
   };
   async function boot(){
-    view=await T.view(canvas,game);
+    // Reuse the invitation button. GLTFLoader reports bytes from the same
+    // request that supplies the scene, including when Content-Length is absent.
+    const start=$('start');
+    view=await T.view(canvas,game,e=>{
+      const amount=e.total>0?Math.min(100,Math.floor(100*e.loaded/e.total))+'%':(e.loaded/1048576).toFixed(1)+' MB';
+      label('start',e.total&&e.loaded>=e.total?'正在布置山谷…':'正在进山 · '+amount);
+    });
     if(cover)$('intro').hidden=true;
-    $('start').disabled=false;$('start').textContent=restored?'继续冒险 · '+game.done.size+'/'+T.jobs.length:'进山捣蛋';
+    view.render(0,true,cover);
+    start.disabled=false;start.textContent=restored?'继续冒险 · '+(trip.lit.size?T.zone(g):game.done.size+'/'+T.jobs.length):'进山捣蛋';
     let last=performance.now();
     function frame(now){
       requestAnimationFrame(frame);
       let dt=Math.min(.12,(now-last)*.001);last=now;
       if(paused||document.hidden)return;
       if(playing){
-        for(let t=dt;t>0;t-=1/40)game.tick(Math.min(t,1/40));
+        // Use equal substeps so a tiny remainder cannot decide the pose
+        // and follow speed of the entire displayed frame.
+        const steps=Math.ceil(dt*40);
+        for(let i=0;i<steps;i++)game.tick(dt/steps);
         const j=Math.floor(g.stride/Math.PI);
         if(j!==stepIndex){
           stepIndex=j;
-          if(!quiet)sound.step(j%2,T.wet(g.x,g.z)||L.rain>.4?'water':T.bridge(g.x,g.z)||T.dock(g.x,g.z)?'wood':T.dist(g,game.sites.spring)<3.8?'stone':'grass');
+          if(!quiet&&!trip.flight)sound.step(j%2,T.wet(g.x,g.z)||L.rain>.4?'water':T.bridge(g.x,g.z)||T.dock(g.x,g.z)?'wood':T.dist(g,game.sites.spring)<3.8?'stone':'grass');
         }
         const beat=Math.floor(game.time*3.6);
         if(beat!==lastBeat){lastBeat=beat;sound.music(T.area(g),beat,game.npcs.some(n=>n.mode==='chase'),L.rain>.4);}

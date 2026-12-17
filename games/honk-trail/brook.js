@@ -54,7 +54,10 @@
       s.vertexShader=shared+s.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\ncreekUV=uv; creekPoint=position;');
       s.fragmentShader=shared+'uniform sampler2D creekTile;\n'+
-        Object.keys(uniforms).map(n=>'uniform '+(uniforms[n].value.isTexture?'sampler2D':'float')+' '+n+';\n').join('')+
+        Object.entries(uniforms).map(([n,{value:v}])=>{
+          if(Array.isArray(v))return 'uniform vec4 '+n+'['+v.length+'];\n';
+          return 'uniform '+(v.isTexture?'sampler2D':v.isVector4?'vec4':'float')+' '+n+';\n';
+        }).join('')+
         s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+fragment);
     };
     return m;
@@ -63,7 +66,7 @@
   // Signed-distance stamps follow the stream in local coordinates. Ripples bend
   // around the actual line where each rock or piling intersects the surface.
   function contours(){
-    const w=128,h=1024,pixels=new Uint8Array(w*h*4).fill(255);
+    const w=384,h=1024,pixels=new Uint8Array(w*h*4).fill(255);
     const texture=new G.DataTexture(pixels,w,h);
     texture.magFilter=texture.minFilter=G.LinearFilter;
     // Green stores sky visibility. The underside of the span and its
@@ -78,9 +81,9 @@
       const a=max(0,floor((z-rz-.6)*16+512)),b=min(h,Math.ceil((z+rz+.6)*16+512));
       for(let j=a;j<b;j++){
         const v=(j+.5-512)/16,mid=T.stream(v);
-        const left=max(0,floor((x-mid-rx-.6)*16+64)),right=min(w,Math.ceil((x-mid+rx+.6)*16+64));
+        const left=max(0,floor((x-mid-rx-.6)*16+w/2)),right=min(w,Math.ceil((x-mid+rx+.6)*16+w/2));
         for(let k=left;k<right;k++){
-          const dx=(mid+(k+.5-64)/16-x)/rx,dz=(v-z)/rz;
+          const dx=(mid+(k+.5-w/2)/16-x)/rx,dz=(v-z)/rz;
           const norm=square?Math.pow(dx**4+dz**4,.25):hypot(dx,dz);
           const dist=(norm-1)*min(rx,rz);
           const i=4*(j*w+k);
@@ -90,7 +93,18 @@
     }
     return {stamp,texture};
   }
-  function water(scene,tile,clock,shore,daylight){
+  // Each pair scrolls rigidly in its own current. Blending UV velocities
+  // would stretch the inlet by the difference in speeds times the save age.
+  function currents(){
+    const waves={value:new G.Vector4()},ripples={value:new G.Vector4()},glints={value:new G.Vector4()};
+    return {waves,ripples,glints,advance(t){
+      // Wrap the offsets of the repeating tile before converting to GPU floats.
+      waves.value.set(.013*t%1,-.046*t%1,.018*t%1,-.008*t%1);
+      ripples.value.set(.046*.36*t%1,-.013*.36*t%1,.008*.36*t%1,-.018*.36*t%1);
+      glints.value.set(.013*.49*t%1,-.046*.49*t%1,.018*.49*t%1,-.008*.49*t%1);
+    }};
+  }
+  function water(scene,tile,clock,shore,daylight,boat,cruise,sunset,school,flow){
     // The surface is level. Keep triangles only along the channel and lake,
     // with a lip under the terrain to cover its finer tessellation at the bend.
     const geo=new G.PlaneGeometry(26,68,52,136);
@@ -99,9 +113,9 @@
     const deep=tint(0x236664),pale=tint(0x7db693),c=new G.Color();
     for(let i=0;i<p.count;i++){
       const x=p.getX(i),z=p.getZ(i),u=x-T.stream(z);
-      const depth=max(2.27-abs(u),.36+(1-T.lake(x,z))*5.6);
+      const depth=max(2.27-abs(u),.36+(1-T.lake(x,z))*5.6,abs(z)>23?.22-T.springBank(x,z):-10);
       c.copy(pale).lerp(deep,T.smooth(-.1,1.72,depth));
-      colors.push(c.r,c.g,c.b);uv.setXY(i,.5+u/8,depth);
+      colors.push(c.r,c.g,c.b);uv.setXY(i,.5+u/24,depth);
     }
     const indices=[],original=geo.index.array;
     for(let i=0;i<original.length;i+=3){
@@ -114,9 +128,11 @@
     const mat=painted('water',tile,`
       vec2 q=creekPoint.xz;
       float t=creekTime;
-      vec2 flow=vec2(.013,-.046)*t;
-      vec4 a=texture2D(creekTile,q*vec2(.13,.21)+flow);
-      vec4 b=texture2D(creekTile,q*vec2(.211,.37)-flow.yx*.36+.09*(a.r-.5));
+      float lake=smoothstep(16.25,20.65,q.y+.27*abs(q.x+3.94)+.21*sin(q.x*1.4));
+      vec2 first=q*vec2(.13,.21);
+      vec4 a=mix(texture2D(creekTile,first+waves.xy),texture2D(creekTile,first+waves.zw),lake);
+      vec2 second=q*vec2(.211,.37)+.09*(a.r-.5);
+      vec4 b=mix(texture2D(creekTile,second+ripples.xy),texture2D(creekTile,second+ripples.zw),lake);
       vec2 wobble=vec2(a.r-.5,b.r-.5);
       vec4 bed=texture2D(creekTile,q*.216+.153*wobble);
       vec2 bank=texture2D(creekShore,vec2(creekUV.x,.5+q.y/64.)).rg;
@@ -135,7 +151,27 @@
       float swash=1.-smoothstep(.01,.034,abs(creekUV.y-.076+.16*wobble.y));
       foam+=.54*swash*smoothstep(.46,.72,a.r);
       // Short, wind-stretched patches of sky and gold break up the reflection.
-      vec4 sparkle=texture2D(creekTile,q*vec2(.223,1.38)+wobble*.21+flow*.49);
+      vec2 reflection=q*vec2(.223,1.38)+wobble*.21;
+      vec4 sparkle=mix(texture2D(creekTile,reflection+glints.xy),texture2D(creekTile,reflection+glints.zw),lake);
+      // Sway the tapered tails below the ripples. The school follows the
+      // simulation, including the bread crumbs the player drops upstream.
+      if(q.y>14.){
+        for(int i=0;i<${school.value.length};i++){
+          vec4 fish=school[i];
+          vec2 p=q-fish.xy+.155*wobble;
+          if(dot(p,p)>.39)continue;
+          float v=dot(p,fish.zw);
+          float u=dot(p,vec2(fish.w,-fish.z));
+          u+=sin(t*7.6+float(i)*2.14+v*4.)*.11*smoothstep(.02,.46,-v);
+          float body=length(vec2(u*(7.9-4.7*v),v*2.69));
+          float back=1.-smoothstep(.77,1.12,body);
+          float tail=(1.-smoothstep(.0,.035,abs(u)+.63*(v+.257)))*smoothstep(-.51,-.43,v-abs(u)*.47);
+          float fin=1.-smoothstep(.0,.045,abs(u)*.41+abs(v-.11+.58*abs(u))-.074);
+          float scale=1.-smoothstep(.01,.05,abs(u+.04)+abs(v-.076)*.167);
+          base*=1.-(.58*back+.31*tail+.21*fin);
+          base+=vec3(.08,.113,.071)*back*scale;
+        }
+      }
       float light=smoothstep(.48,.78,.52*a.r+.31*b.r+.17*bed.r)*sky*creekDay;
       float fleck=smoothstep(.54,.88,sparkle.r+.23*sparkle.b);
       vec3 sun=mix(vec3(.59,.86,1.),vec3(1.88,.91,.186),smoothstep(.35,.57,bed.r));
@@ -144,8 +180,35 @@
       float sparkleEdge=smoothstep(.78,.99,shimmer)*smoothstep(.42,.69,a.b);
       base+=sun*light*(.047+fleck*fleck*(.29+1.32*a.b)+.63*sparkleEdge);
       base+=vec3(.014,.059,.044)*sky*smoothstep(.48,.77,b.b);
+      if(lake>.0){
+        // The wooden landing blocks skylight. The same waterline mask marks
+        // its piles, the mossy shelves and the little foam collars.
+        vec2 shoalXY=abs(q-vec2(3.75,21.32)+wobble*.22)-vec2(1.62,.81);
+        float pier=1.-smoothstep(.0,.51,length(max(shoalXY,vec2(.0))));
+        float facing=1.-smoothstep(0.,.72,abs(q.x-3.5-wobble.y*.78));
+        vec2 local=q-boatXZ.xy;
+        float fore=dot(local,boatXZ.zw),across=abs(dot(local,vec2(boatXZ.w,-boatXZ.z)));
+        float hull=length(vec2(across*1.56,fore*.783));
+        float flap=sin(t*3.21-fore*4.6+wobble.y*2.36);
+        float lip=abs(hull-1.09-.051*flap-.069*wobble.x);
+        float bow=(1.-smoothstep(.009,.056,lip))*smoothstep(.24,.59,b.r);
+        float train=across-.646+fore*.398+.097*wobble.y+.065*flap;
+        float wake=1.-smoothstep(.01,.102,abs(train));
+        wake+=.48*(1.-smoothstep(.01,.081,abs(train+.229)));
+        wake*=cruise*(1.-smoothstep(.1,3.3,-fore))*smoothstep(.28,1.18,-fore)*(.45+.55*flap);
+        float sparkleLane=1.-smoothstep(.0,1.74,abs(q.x+1.64+wobble.x*2.97+.27*(q.y-20.)));
+        vec3 waterBlue=base*vec3(.81,1.02,1.25)+vec3(.003,.043,.092)*(1.-shoal);
+        waterBlue+=vec3(.014,.092,.056)*shoal;
+        waterBlue+=(.053+.16*fleck)*vec3(.96,.59,.27)*facing;
+        waterBlue+=vec3(1.,.431,.106)*sunset*(.029+sparkleLane*(.16+.97*fleck*fleck+.19*shimmer));
+        waterBlue*=1.-.67*pier;
+        waterBlue*=mix(.51,1.,smoothstep(.74,1.34,hull));
+        base=mix(base,waterBlue,lake);
+        foam+=lake*(bow*.72+wake*.83);
+      }
       diffuseColor.rgb=mix(max(base,vec3(.004)),vec3(.78,.959,.924)*(.44+.56*sky),min(1.,foam));
-    `,{creekTime:clock,creekDay:daylight,creekShore:{value:shore.texture}});
+    `,{creekTime:clock,creekDay:daylight,boatXZ:boat,cruise,sunset,school,creekShore:{value:shore.texture},
+       waves:flow.waves,ripples:flow.ripples,glints:flow.glints});
     const mesh=new G.Mesh(geo,mat);mesh.name='Creek surface';mesh.receiveShadow=true;scene.add(mesh);
   }
 
@@ -386,6 +449,44 @@
       }
       const bank=b.mesh(material);bank.name='Slate and meadow bank';scene.add(bank);
     }
+    const apron=batch();
+    // Small groups follow the lake's ellipse. Keep open water at the dock,
+    // river mouth, nest, lilies and the outside bend of the boat's course.
+    for(const [start,count] of [[.08,4],[.98,6],[1.91,5],[2.67,4],[3.59,6],[4.21,3],[5.27,5],[5.79,2]]){
+      for(let i=0;i<count;i++){
+        const a=start+i*.075,c=cos(a),s=sin(a);
+        const x=-4+8.45*c,z=22.56+4.72*s;
+        if(Math.abs(T.stream(z)-x)<2.36||hypot(x+12.1,z-22)<2.12)continue;
+        const large=i===1||i===count-2;
+        const w=large?.384+.22*rand():.128+.155*rand();
+        stone(apron,x,z,w,w*(.71+.28*rand()),large?.31+.142*rand():.117+.084*rand(),large);
+        if(i%2===0){
+          const u=x+.54*c,v=z+.359*s;
+          tuft(apron,u,max(level,T.land(u,v))-.042,v,.446+.23*rand());
+          if(v<26)bloom(apron,u+.23,v+.12,rand()>.5?0:2,a*4,.33,.081);
+        }
+      }
+    }
+    // Mossy source rocks lead into the water, breaking the straight end
+    // of the channel without sealing off the shore to a swimming goose.
+    for(const side of [-1,1]){
+      const cx=T.stream(27*side)-.28*side;
+      for(let i=-7;i<=7;i++){
+        const a=i*.215+.043*sin(4*i);
+        let r=2;
+        while(r<4&&T.springBank(cx+r*sin(a)/.86,side*(27.16+r*cos(a)))<.19)r+=.039;
+        const x=cx+r*sin(a)/.86,z=side*(27.16+r*cos(a));
+        if(i!==-4&&i!==3){
+          const w=.37+.38*rand();
+          stone(apron,x,z,w,.81*w,.28+w*.62,true);
+        }
+        for(let j=0;j<4;j++){
+          const u=x+sin(a)*.49+.31*sin(j*2.41),v=z+side*cos(a)*.32+.34*cos(j*2.41);
+          tuft(apron,u,T.land(u,v)-.061,v,.39+.39*rand());
+        }
+      }
+    }
+    const fringe=apron.mesh(material);fringe.name='Lake ledges';scene.add(fringe);
   }
   T.brook=function(scene,game,mobile){
     let seed=14399;
@@ -393,11 +494,25 @@
     const tile=paintTile(rand),shore=contours(),clock={value:0},daylight={value:1};
     bridges(scene,tile,shore,rand);
     banks(scene,tile,shore,rand,mobile);
-    water(scene,tile,clock,shore,daylight);
+    for(const x of [2.243,3.613,4.954])for(const z of [20.533,22.107])shore.stamp(x,z,.119,.119);
+    const boat={value:new G.Vector4()},cruise={value:0},sunset={value:0};
+    const fish=game.life.animals.filter(a=>a.key==='Minnow');
+    const school={value:fish.map(()=>new G.Vector4())};
+    const flow=currents();
+    water(scene,tile,clock,shore,daylight,boat,cruise,sunset,school,flow);
     return function update(p,time,range){
-      clock.value=time;
+      clock.value=time;flow.advance(time);
       if(game.life){
         const {clock:t,rain}=game.life;
+        for(let i=0;i<fish.length;i++){
+          const a=fish[i];
+          school.value[i].set(a.x,a.z,sin(a.yaw),cos(a.yaw));
+        }
+        const d=game.sites.boat;
+        boat.value.set(d.x,d.z,sin(d.yaw||0),cos(d.yaw||0));
+        const remaining=d.remaining||game.life.ride;
+        cruise.value=T.smooth(0,.72,remaining)*(1-T.smooth(9.39,10,remaining));
+        sunset.value=T.smooth(241,331,t)*(1-T.smooth(361,397,t))*(1-rain);
         daylight.value=(1-.94*T.smooth(328,395,t)*(1-T.smooth(465,480,t)))*(1-.91*rain);
       }
     };

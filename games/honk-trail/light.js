@@ -1,16 +1,54 @@
 // Filter contact shadows separately so only nearby surfaces share a shadow.
 // The diary, click coordinates, silhouettes and sprite overlays stay in the same camera.
 (function(T,G){
-  T.daylight=function(renderer,scene,cam,sun,low){
-    const direct=()=>renderer.render(scene,cam);
-    if(!renderer.capabilities.isWebGL2)return direct;
+  T.daylight=function(renderer,scene,cam,sun,low,hero,sky){
+    // A camera crop sees the very same animated meshes as the main camera.
+    // Only the goose and the item in its beak are in layer 1, never its shadow.
+    const portrait=cam.clone(),center=new G.Vector3();
+    let carried=null;
+    const include=m=>m.layers.enable(1),exclude=m=>m.layers.disable(1);
+    hero.traverse(include);include(sun);include(sky);
+    function subject(item){
+      if(item===carried)return;
+      if(carried)carried.traverse(exclude);
+      if(item)item.traverse(include);
+      carried=item;
+    }
+    function renderCrop(target,material=null){
+      const old=renderer.shadowMap.autoUpdate,clear=renderer.autoClear,bg=scene.background;
+      const override=scene.overrideMaterial,alpha=renderer.getClearAlpha();
+      try{
+        renderer.shadowMap.autoUpdate=false;
+        renderer.autoClear=!!target;scene.background=null;scene.overrideMaterial=material;
+        if(target)renderer.setClearAlpha(0);
+        renderer.setRenderTarget(target);renderer.render(scene,portrait);
+      }finally{
+        renderer.autoClear=clear;scene.background=bg;scene.overrideMaterial=override;
+        renderer.setClearAlpha(alpha);renderer.shadowMap.autoUpdate=old;
+      }
+    }
+    if(!renderer.capabilities.isWebGL2&&!renderer.extensions.has('WEBGL_depth_texture')){
+      // Older WebGL 1 hardware can still show a light silhouette behind scenery.
+      const wash=new G.MeshBasicMaterial({color:0xffe4ae,transparent:true,opacity:.21,
+        depthFunc:G.GreaterDepth,depthWrite:false});
+      return (focus,quality,item)=>{
+        subject(item);renderer.render(scene,cam);
+        portrait.copy(cam);portrait.layers.set(1);
+        if(hero.position.y>-.35)renderCrop(null,wash);
+      };
+    }
+    const cut=new G.WebGLRenderTarget(1,1,{depthTexture:new G.DepthTexture(1,1,G.UnsignedIntType)});
+
+    const path=new G.WebGLRenderTarget(low?144:240,low?144:240,{depthTexture:new G.DepthTexture(1,1,G.UnsignedIntType)});
     const buffer=new G.WebGLRenderTarget(1,1,{depthTexture:new G.DepthTexture(1,1,G.UnsignedIntType)});
     buffer.samples=low?0:Math.min(4,renderer.capabilities.maxSamples);
     const shadow=new G.WebGLRenderTarget(1,1,{depthBuffer:false,magFilter:G.NearestFilter,minFilter:G.NearestFilter});
     const size=new G.Vector2(),lens=new G.Vector2();
     const shadeScene=new G.Scene(),final=new G.Scene(),ortho=new G.OrthographicCamera(-1,1,1,-1,.1,4);
     ortho.position.z=1;
-    const uniforms={ambient:{value:shadow.texture},texel:{value:new G.Vector2()},plate:{value:buffer.texture},distanceMap:{value:buffer.depthTexture},
+    const uniforms={birdZ:{value:0},trailColor:{value:path.texture},trailDepth:{value:path.depthTexture},veil:{value:0},
+      birdDepth:{value:cut.depthTexture},birdColor:{value:cut.texture},crop:{value:new G.Vector4()},
+      worldY:{value:new G.Vector4()},stroke:{value:2},ambient:{value:shadow.texture},texel:{value:new G.Vector2()},plate:{value:buffer.texture},distanceMap:{value:buffer.depthTexture},
       lens:{value:lens},clip:{value:new G.Vector2(cam.near,cam.far)},pixel:{value:new G.Vector2()},
       intensity:{value:1},detail:{value:1},focus:{value:10}};
     const vertexShader=`varying vec2 vTex;
@@ -62,6 +100,56 @@
     });
     const mat=new G.ShaderMaterial({
       vertexShader,uniforms,depthTest:false,depthWrite:false,fragmentShader:shared+`
+        uniform sampler2D birdDepth,birdColor;
+        uniform vec4 crop,worldY;
+        uniform sampler2D trailColor,trailDepth;
+        uniform float stroke,veil,birdZ;
+        float coverage(vec2 uv){
+          // Bilinear alpha gives the stroke a soft subpixel edge at all zoom levels.
+          return texture2D(birdColor,uv).a;
+        }
+        vec3 uncover(vec3 base,float frontZ){
+          vec2 uv=(vTex-crop.xy)*crop.zw+.5;
+          if(any(greaterThan(abs(uv-.5),vec2(.499))))return base;
+          float d=texture2D(birdDepth,uv).x;
+          float z=clip.y*clip.x/(clip.y-(clip.y-clip.x)*d);
+          float mask=1.-step(.99999,d);
+          // The tiny depth bias ignores coincident feathers, shadows and MSAA edges.
+          float behind=smoothstep(.043,.23,z-frontZ);
+          // Only at a real overlap, softly transmit some of the path around
+          // the player. Never accumulate opacity per leaf, wall or roof tile.
+          if(veil>.005&&mask<.5){
+            float t=texture2D(trailDepth,uv).r;
+            float pathZ=clip.y*clip.x/(clip.y-(clip.y-clip.x)*t);
+            float weight=.255*veil*(1.-smoothstep(.12,.46,length(uv-.5)));
+            weight*=smoothstep(.16,.83,pathZ-frontZ)*(1.-step(.99999,t));
+            weight*=1.-smoothstep(birdZ-.32,birdZ+.85,frontZ);
+            return mix(base,texture2D(trailColor,uv).rgb,weight);
+          }
+          if(mask*behind<.001)return base;
+          vec3 ray=vec3((vTex*2.-1.)*lens,-1.);
+          float y=worldY.w+dot(ray,worldY.xyz)*z;
+          // A dive should hide the submerged part of the animal.
+          behind*=smoothstep(-.28,-.21,y);
+          vec2 r=stroke*pixel*crop.zw;
+          vec2 s=r*.7071;
+          float ring=min(min(coverage(uv+vec2(r.x,0.)),coverage(uv-vec2(r.x,0.))),
+                         min(coverage(uv+vec2(0.,r.y)),coverage(uv-vec2(0.,r.y))));
+          ring=min(ring,min(min(coverage(uv+s),coverage(uv-s)),
+                            min(coverage(uv+vec2(s.x,-s.y)),coverage(uv+vec2(-s.x,s.y)))));
+          float inner=min(min(coverage(uv+vec2(r.x*.58,0.)),coverage(uv-vec2(r.x*.58,0.))),
+                          min(coverage(uv+vec2(0.,r.y*.58)),coverage(uv-vec2(0.,r.y*.58))));
+          vec4 subject=texture2D(birdColor,uv);
+          vec3 plumage=subject.rgb/max(.01,subject.a);
+          // Soften bright roof seams within the silhouette without bleaching
+          // dark leaves or changing the uncovered side of a feather.
+          vec3 scenery=base/(1.+.98*base);
+          vec3 through=mix(scenery,plumage*.95+vec3(.045,.032,.015),.47);
+          // Two tones stay legible on both pale walls and dark trees. Outline only
+          // the outer silhouette, never the borders of individual feathers.
+          vec3 ink=mix(vec3(1.,.877,.53),vec3(.034,.093,.076),inner);
+          return mix(base,mix(through,ink,.90*(1.-ring)),behind*smoothstep(.13,.88,subject.a));
+        }
         uniform sampler2D ambient;
         uniform vec2 texel;
         float filtered(float depth){
@@ -100,13 +188,13 @@
           vec3 excess=max(color-.835,vec3(0.));
           color=min(color,vec3(.835))+excess/(1.+2.98*excess);
           color*=1.-smoothstep(.34,.77,dist)*.196;
-          gl_FragColor=vec4(max(color,vec3(.0)),1.);
+          gl_FragColor=vec4(uncover(max(color,vec3(.0)),-p.z),1.);
           #include <encodings_fragment>
         }`
     });
     const quad=new G.PlaneGeometry(2,2);
     final.add(new G.Mesh(quad,mat));shadeScene.add(new G.Mesh(quad,occlusion));
-    return function draw(focus,quality){
+    return function draw(focus,quality,item,veil){
       renderer.getDrawingBufferSize(size);
       if(!size.x||!size.y)return;
       const scale=low?.45:.61;
@@ -120,6 +208,27 @@
       uniforms.detail.value=quality?low?7:14:6;
       uniforms.focus.value=focus;
       renderer.setRenderTarget(buffer);renderer.render(scene,cam);
+      subject(item);
+      portrait.copy(cam);portrait.layers.set(1);
+      center.copy(hero.position);center.y+=.87;
+      center.applyMatrix4(cam.matrixWorldInverse);
+      uniforms.birdZ.value=-center.z;
+      const span=Math.max(64,16*Math.ceil(size.y*2.48/(16*tan*Math.max(1,-center.z-1.65))));
+      center.applyMatrix4(cam.projectionMatrix);
+      const cx=Math.round((center.x+1)*size.x*.5)/size.x;
+      const cy=Math.round((center.y+1)*size.y*.5)/size.y;
+      const sx=size.x/span,sy=size.y/span;
+      uniforms.crop.value.set(cx,cy,sx,sy);
+      const e=portrait.projectionMatrix.elements;
+      e[0]*=sx;e[5]*=sy;e[8]=(e[8]+2*cx-1)*sx;e[9]=(e[9]+2*cy-1)*sy;
+      portrait.projectionMatrixInverse.copy(portrait.projectionMatrix).invert();
+      const y=cam.matrixWorld.elements;
+      uniforms.worldY.value.set(y[1],y[5],y[9],y[13]);
+      uniforms.stroke.value=T.clamp(size.y/(focus*tan)*.018,2.25,5.2);
+      const edge=low?288:576;
+      cut.setSize(edge,edge);renderCrop(cut);
+      uniforms.veil.value=veil;
+      if(veil>.005){portrait.layers.set(0);renderCrop(path);}
       renderer.setRenderTarget(shadow);renderer.render(shadeScene,ortho);
       renderer.setRenderTarget(null);renderer.render(final,ortho);
     };

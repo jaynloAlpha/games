@@ -86,19 +86,24 @@
     road([[-19.07,14.59],[-19.34,16.82],[-19,18]],1.53);
     road([[-15.4,-18.12],[-15.4,-16.8],[-15,-13.82]],1.22);
     road([[-18.9,-5.2],[-18,-3],[-17,1.8]],1.52);
-    // Mountain paths, a band of trees and an undulating ridge frame the walkable world.
+    road([[37,4],[44,3],[49,3]],1.91);road([[-37,1],[-42,3],[-49,3]],1.91);
+    road([[9,-15],[9,-23],[10,-33]],1.65);road([[10,17],[13,24],[10,33]],1.65);
+    // Match the one-metre border samples of the surrounding hills.
     const geom=new G.PlaneGeometry(96,68,384,272);geom.rotateX(-Math.PI/2);
     const p=geom.attributes.position;
     for(let i=0;i<p.count;i++){
-      const x=p.getX(i),z=p.getZ(i),edge=Math.max(Math.abs(x)-38,Math.abs(z)-26,0);
-      p.setY(i,T.land(x,z)+edge*(.54+.21*Math.cos(x*.79+z*.62)));
+      const x=p.getX(i),z=p.getZ(i);
+      let y=T.land(x,z);
+      if(Math.abs(x)===48)y=T.land(x,Math.floor(z))*(1-z+Math.floor(z))+T.land(x,Math.ceil(z))*(z-Math.floor(z));
+      if(Math.abs(z)===32)y=T.land(Math.floor(x),z)*(1-x+Math.floor(x))+T.land(Math.ceil(x),z)*(x-Math.floor(x));
+      p.setY(i,y);
     }
     geom.computeVertexNormals();
     // Share boundary normals and vertex buffers. Only upload a distinct
     // index list per terrain tile so the camera can cull the rest of the valley.
     const surface=terrain.material(),grid=geom.index.array;
-    for(let z=0;z<272;z+=48)for(let x=0;x<384;x+=48){
-      const tile=new G.BufferGeometry(),rows=Math.min(48,272-z);
+    for(let z=8;z<264;z+=48)for(let x=0;x<384;x+=48){
+      const tile=new G.BufferGeometry(),rows=Math.min(48,264-z);
       const ids=new Uint32Array(rows*48*6),box=new G.Box3(),pt=new G.Vector3();
       for(let j=0;j<rows;j++){
         const off=((z+j)*384+x)*6;
@@ -119,15 +124,9 @@
       });
       b.castShadow=shadow;b.receiveShadow=true;b.frustumCulled=false;scene.add(b);return b;
     }
-    const wood=[],stones=[],grass=[],flowers=[],reeds=[];
-    for(let k=0;k<12;k++)wood.push([2.21+.28*k,.042,21.32,.267,.19,1.77,0,k%2?0xd29a5b:0xcd8a54]);
-    for(const x of [2.23,4.6])for(const z of [20.55,22.09])wood.push([x,0,z,.16,1.38,.16,0,0x885134]);
-    for(let i=0;i<83;i++){
-      const a=i*2.4,r=1.012+rand()*.033,x=-4+8.45*r*Math.cos(a),z=22.56+4.72*r*Math.sin(a);
-      if(T.dock(x,z)||T.wet(x,z)||Math.abs(x-T.stream(z))<2.24||z>26)continue;
-      if(i%3)stones.push([x,T.land(x,z),z,.198+rand()*.21,.147,.214,rand()*6,0xb5ac8c]);
-      else reeds.push([x,z,.84+rand()*.41,a]);
-    }
+    const stones=[],grass=[],flowers=[],reeds=[];
+    const deck=spawn('TimberPier');
+    deck.position.set(3.75,T.floor(3.75,21.32),21.32);
     function meadow(x,z){
       if(T.lake(x,z)<1.06||Math.abs(x-T.stream(z))<2.4||Math.hypot(x-9,z-2)<3.8||map.blocked(x,z,false,.15))return false;
       for(const [ps,w] of roads)for(let i=1;i<ps.length;i++){
@@ -146,53 +145,28 @@
       (i%9===0?flowers:grass).push([x,z,.57+.47*rand(),rand()*6.28]);
       if(i%39===0)stones.push([x,y+.015,z,.26,.157,.225,rand()*6,0xb2a88a]);
     }
-    for(let i=0;i<72;i++){
-      const x=i%2?-38.87:38.87,z=-26+i*.744;
-      for(const [u,v] of [[x,z],[z*1.47,Math.sign(x)*26.86]])
-        stones.push([u,T.land(u,v)+.34,v,1.1,.52+rand()*1.6,1.06,rand(),i%2?0x889271:0x668154]);
-    }
-    batch(T.roundBlock(1,1,1,.066),wood);
     batch(T.pebble(),stones);
     const drawTurf=terrain.seed(meadow,grass,flowers);
     const drawGrass=T.groundCover(scene,[grass,flowers,reeds]);
-    // A single cut on the camera side avoids stacking translucent leaves.
-    // The original opaque meshes still cast their full shadows.
-    const cutaways=new Map();
-    function cutaway(mat,tree){
-      if(!cutaways.has(mat))cutaways.set(mat,{});
-      const cache=cutaways.get(mat),key=tree?'trunk-'+mat.id:'foundation';
-      if(!cache[key]){
-        const m=mat.clone();
-        m.customProgramCacheKey=()=>key;
-        m.onBeforeCompile=(shader,renderer)=>{
-          mat.onBeforeCompile(shader,renderer);
-          shader.vertexShader='varying float localHeight;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-            '#include <begin_vertex>\n localHeight=position.y;');
-          shader.fragmentShader='varying float localHeight;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
-            '#include <clipping_planes_fragment>\n if('+(tree?'localHeight>1.23 || (localHeight>.72 && vSurface>5.5)':'localHeight>.45')+') discard;');
-        };
-        cache[key]=m;
-      }
-      return cache[key];
-    }
     const fixed=[];let rotor;
     for(const o of map.decor){
       const m=spawn(o.model);if(o.model==="Mill")rotor=m.getObjectByName("Rotor");m.scale.multiplyScalar(o.size);m.rotation.y=o.yaw;
       m.position.set(o.x,T.floor(o.x,o.z)+o.offset,o.z);
-      const tall=['Cafe','Cottage','Barn','Clock','Mill','TreeFir','Tree1Root','Tree0Root'].includes(o.model);
       if(o.model==='Hedge'){
         m.scale.y*=1+.091*Math.cos(o.x);m.rotation.y+=.179*Math.sin(o.x);
       }
       if(o.model==='Lantern')T.lamp(m);
       const orchard=/^Tree[01]Root$/.test(o.model);
       if(orchard)T.castCanopy(m);
-      fixed.push({o,m,tall,orchard,base:m.scale.y,bend:0,speed:0});
+      // Layer 2 stays fully opaque in the main camera, including its shadows.
+      const tall=/^(Tree|Cafe|Cottage|Barn|Mill|Clock|Lantern)/.test(o.model);
+      if(tall)m.traverse(q=>q.layers.set(2));
+      fixed.push({o,m,orchard,tall,base:m.scale.y,bend:0,speed:0});
     }
-    const loose=litter(scene,mobile);
+    const loose=litter(scene,mobile),hills=T.highlands(scene,game,spawn,mobile,surface);
     let prev=0,wasCalling=false;
     return function update(p,time,range){
       const dt=T.clamp(time-prev,0,.05);prev=time;
-      T.canopyFocus(p);
       drawGrass(p,Math.min(range,mobile?10:15));
       if(rotor)rotor.rotation.z+=Math.min(.1,time-(rotor.userData.last??time))*(game.life.active('wind')?2.31:.42);
       if(rotor)rotor.userData.last=time;
@@ -200,13 +174,23 @@
       drawTurf(p,time);
       const calling=game.goose.honk>0,call=calling&&!wasCalling;
       wasCalling=calling;
+      deck.visible=Math.abs(p.x-3.75)<range+3&&Math.abs(p.z-21.32)<range+3;
+      let veil=hills(p,time,range);
+      const u=Math.cos(p.yaw),v=Math.sin(p.yaw);
       for(const plant of fixed){
         const {o,m,tall}=plant;
         const dx=Math.abs(p.x-o.x),dz=o.z-p.z;
         m.visible=dx<range+6&&Math.abs(dz)<range+8;
         if(!m.visible)continue;
+        if(tall){
+          const side=Math.abs((o.x-p.x)*u-dz*v),along=(o.x-p.x)*v+dz*u;
+          const radius=o.model==='Lantern'?.42:o.model.startsWith('Tree')?2.47*o.size:3.54;
+          const weight=(1-T.smooth(radius+.29,radius+2.5,side))*T.smooth(-1.32,.48,along)
+                      *(1-T.smooth(8.4,12,along));
+          veil=Math.max(veil,weight);
+        }
         if(plant.orchard){
-          if(call&&T.dist(o,game.goose)<2.93*o.size&&!m.userData.faded){
+          if(call&&T.dist(o,game.goose)<2.93*o.size){
             plant.shaken=time;
             loose.shake(o,time,true);
           }
@@ -232,22 +216,10 @@
           m.rotation.z=.016*Math.sin(time*1.7+o.x)+bend*T.clamp((g.x-o.x)*.21,-.16,.16);
           m.rotation.x=bend*T.clamp((o.z-g.z)*.14,-.13,.13);
         }
-        if(m.userData.glow)m.userData.glow.visible=!m.userData.faded&&game.life.clock>328&&dx<14&&Math.abs(dz)<14;
-        if(!tall&&o.model!=='Lantern')continue;
-        const tree=o.model.startsWith('Tree');
-        const side=(o.x-p.x)*Math.cos(p.yaw)-dz*Math.sin(p.yaw);
-        const front=(o.x-p.x)*Math.sin(p.yaw)+dz*Math.cos(p.yaw);
-        const fade=o.model==='Lantern'?Math.abs(side)<.91&&front>0&&front<3.55/Math.tan(p.elev)+1:Math.abs(side)<(tree?2.77*o.size:o.model==='Clock'?1.88:3.62)&&front>1.14&&front<(tree?5.9*o.size:8.5)/Math.tan(p.elev)+1;
-        if(fade!==!!m.userData.faded){
-          m.userData.faded=fade;
-          m.traverse(q=>{
-            if(!q.isMesh)return;
-            q.userData.solid??=q.material;
-            q.material=fade?cutaway(q.userData.solid,tree):q.userData.solid;
-          });
-        }
+        if(m.userData.glow)m.userData.glow.visible=game.life.clock>328&&dx<14&&Math.abs(dz)<14;
       }
       loose.draw(time);
+      return veil;
     };
   }
   T.landscape=landscape;

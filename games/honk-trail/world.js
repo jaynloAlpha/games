@@ -10,7 +10,21 @@
   function bridge(x,z){ return crossings.some(v=>Math.abs(z-v)<1.33 && Math.abs(x-stream(v))<3.65); }
   function lake(x,z){return Math.hypot((x+4)/8.45,(z-22.56)/4.72);}
   function dock(x,z){return Math.hypot(x+12.1,z-22)<1.52||x>=2.1&&x<=5.4&&Math.abs(z-21.32)<.86;}
-  function wet(x,z){return !dock(x,z)&&!bridge(x,z)&&(Math.abs(x-stream(z))<1.91||lake(x,z)<1);}
+  // The creek widens into two pools before the survey-grid transition.
+  // Signed distance is shared by the ground, water mesh and swim test.
+  function springBank(x,z){
+    const a=Math.abs(z),sign=z<0?-1:1;
+    const u=x-stream(27*sign)+.28*sign,v=a-27.16;
+    const angle=Math.atan2(v,u);
+    const pond=Math.hypot(.86*u,v)-2.97-.21*Math.sin(3*angle)-.16*Math.cos(5*angle);
+    const throat=Math.max(Math.abs(x-stream(z))-2.2,a-27.4);
+    return Math.min(throat,pond);
+  }
+  function wet(x,z){
+    if(Math.abs(z)>32||Math.abs(x)>48)return land(x,z)<-.27;
+    if(Math.abs(z)>24&&Math.abs(x-stream(z))<6.2)return land(x,z)<-.27;
+    return !dock(x,z)&&!bridge(x,z)&&(Math.abs(x-stream(z))<1.91||lake(x,z)<1);
+  }
   function natural(x,z){
     const d=Math.min(Math.abs(x-stream(z)),1.91+(lake(x,z)-1)*5.6);
     const high=3.4*smooth(8,18,-z)+2.7*smooth(21,31,-x)+2.1*smooth(19,30,x)
@@ -42,8 +56,25 @@
     const dx=x-o.x,dz=z-o.z;
     return Math.abs(dx*o.c-dz*o.s)<o.w+margin && Math.abs(dz*o.c+dx*o.s)<o.d+margin;
   }
+  function shoulder(x,z,raw){
+    const a=Math.abs(z);
+    if(a>=45||a<=24||Math.abs(x)>22)return raw;
+    // Take the union of the inlet and the lake, retaining the full boat channel.
+    const d=z>0?Math.min(springBank(x,z),(lake(x,z)-1)*5.6):springBank(x,z);
+    // Extend the bank beyond the old 32 m boundary to avoid a steep wall.
+    const span=1.58+11.74*smooth(25,31,a);
+    const bed=-.91+1.14*smooth(-.87,.68,d);
+    return raw+(bed-raw)*smooth(24,26,a)*(1-smooth(.47,span,d));
+  }
   function land(x,z){
-    const raw=natural(x,z);
+    const w=root.Trail.wild,edge=w.edge(x,z);
+    if(edge>=6)return shoulder(x,z,w.height(x,z));
+    if(edge>0){
+      const base=natural(x,z);
+      const rim=base+(w.height(x,z)-base)*smooth(0,6,edge);
+      return shoulder(x,z,rim);
+    }
+    const raw=shoulder(x,z,natural(x,z));
     for(const o of pads){
       const dx=x-o.x,dz=z-o.z;
       if(Math.abs(dx)>8||Math.abs(dz)>8)continue;
@@ -60,10 +91,12 @@
     return wet(x,z)?-.265:land(x,z);
   }
   function zone(p){
+    if(root.Trail.wild.edge(p.x,p.z)>0)return root.Trail.wild.regions[root.Trail.wild.sector(p.x,p.z)].name;
     if(Math.abs(p.x-stream(p.z))<2.99&&p.z<17.1) return '溪谷木桥';
     return root.Trail.areas[root.Trail.area(p)][0];
   }
   function world(){
+    const W=root.Trail.wild;
     const decor=[], solids=[], hides=[], cells=new Map();
     function add(model,x,z,size=1,yaw=0,offset=0){decor.push({model,x,z,size,yaw,offset});}
     function box(x,z,w,d,opaque=true,kind='',yaw=0){
@@ -131,7 +164,16 @@
     for(const x of [-22,-20,-18]){add('Rail',x,-20.2);box(x,-20.2,2,.15,false);}
     const lock=box(23,18.8,1.95,.2,false,'lock');
     for(const x of [21,25]){add('Rail',x,18.8);box(x,18.8,2,.16,false);}
-    for(const [x,z,w,d] of [[-22.4,15,1.44,.8],[-17,18.1,1.5,.86],[17.6,-18,2.3,1.99],[20.7,-17.2,.85,.81],[22.04,15.3,.42,.45]])box(x,z,w,d,false);
+    for(const [x,z] of [[-17.06,14.61],[-23.67,15.17]])solid('Planter',x,z,.69,.69,.91,.19,false);
+    add('Verge',-16.51,14.61,.92,.26);
+    add('Verge',-23.94,15.56,.86,-.41);
+    // Keep the bakery aisle open while respecting the worktop and tea stands.
+    for(const [id,,,x,z] of root.Trail.cargo){
+      const stand=root.Trail.foodStands[id];
+      if(stand)box(x,z,stand[2],stand[3],false);
+    }
+    box(-20.1,17,.45,.4,false);
+    for(const [x,z,w,d] of [[-22.4,15.26,1.57,1.29],[-17,18.1,1.46,1.46],[17.6,-18,2.3,1.99],[20.7,-17.2,.85,.81],[22.04,15.3,.42,.45]])box(x,z,w,d,false);
     for(const [x,z] of [[-24.5,14.8],[23,14.8],[-12.1,-19.7],[12,-17],[8.8,21.8]])add('Lantern',x,z);
     for(const [x,z] of [[14,-19],[20,-21],[25,-15],[11,-12],[22,-10],[26,-20]])tree(x,z,1.18);
     
@@ -153,13 +195,18 @@
       const x=rnd()*84-42,z=rnd()*60-30;
       if(lake(x,z)<1.25||(z>10&&x>-26&&x<27)||(z< -10&&x>-25&&x<26&&z>-22))continue;
       if((x>-24&&x<20&&z>-11&&z<11)||Math.abs(x-stream(z))<4 || (x<-23&&z>-11&&z<9)) continue;
+      if((Math.abs(z-3)<3.6&&Math.abs(x)>33)||(Math.abs(x-10)<4.3&&Math.abs(z)>21))continue;
       if(crossings.some(v=>Math.abs(z-v)<1.83)|| Math.abs(Math.abs(x)-14)<1.52||Math.abs(x-8)<1.65)continue;
       if(decor.some(o=>Math.hypot(o.x-x,o.z-z)<(['Cottage','Barn','Cafe'].includes(o.model)?5.6:3.3)))continue;
       tree(x,z,.82+rnd()*.82,i%6===0);
     }
-    function hidden(p){return hides.some(h=>dist(h,p)<.95);}
+    function hidden(p){
+      if(W.edge(p.x,p.z)<8)return hides.some(h=>dist(h,p)<.95);
+      return W.cell(W.ix(p.x),W.iz(p.z)).props.some(o=>o.model==='Hedge'&&dist(o,p)<.89*o.size);
+    }
     function blocked(x,z,human=false,margin=.31){
-      if(Math.abs(x)>38||Math.abs(z)>26|| (human&&wet(x,z)))return true;
+      if(!W.inside(x,z)||(human&&wet(x,z)))return true;
+      if(W.edge(x,z)>6)return W.solid(x,z,margin);
       const list=cells.get(Math.floor(x)*128+Math.floor(z));
       if(!list)return false;
       return list.some(o=>!o.open && inside(o,x,z,margin));
@@ -168,6 +215,7 @@
       const n=Math.ceil(dist(a,b)/.18);
       for(let i=1;i<n;i++){
         const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n;
+        if(W.edge(x,z)>6){if(W.solid(x,z,0))return false;continue;}
         const list=cells.get(Math.floor(x)*128+Math.floor(z));
         if(list&&list.some(o=>o.opaque&&!(o.kind==='basin'&&b.target==='spring')&&inside(o,x,z)))return false;
       }
@@ -180,11 +228,14 @@
     }
     // Grid A* with a binary heap. Shortcuts and manual movement use identical bounds.
     const width=153, count=width*105;
-    const index=p=>Math.round((p.z+26)*2)*width+Math.round((p.x+38)*2);
-    const point=k=>pos(k%width*.5-38,Math.floor(k/width)*.5-26);
+    // Search one sliding half-metre grid. A long journey never allocates a
+    // full-world A* grid. Local detours can go outside the old village bounds.
+    let ox=0,oz=0;
+    const index=p=>Math.round((p.z-oz+26)*2)*width+Math.round((p.x-ox+38)*2);
+    const point=k=>pos(k%width*.5-38+ox,Math.floor(k/width)*.5-26+oz);
     function near(p,human,from){
       let best,score=Infinity;
-      const q=point(index(pos(clamp(p.x,-38,38),clamp(p.z,-26,26))));
+      const q=pos(Math.round(clamp(p.x,-W.X,W.X)*2)/2,Math.round(clamp(p.z,-W.Z,W.Z)*2)/2);
       for(let r=0;r<=14;r++){
         for(let u=-r;u<=r;u++)for(let v=-r;v<=r;v++){
           if(Math.max(Math.abs(u),Math.abs(v))!==r)continue;
@@ -197,7 +248,8 @@
       }
       return best;
     }
-    function path(a,b,human=false){
+    function segment(a,b,human){
+      ox=Math.round(a.x+b.x)*.5;oz=Math.round(a.z+b.z)*.5;
       if(clear(a,b,human))return [pos(b.x,b.z)];
       const first=near(a,human),last=near(b,human,a);
       if(!first||!last)return [];
@@ -231,7 +283,7 @@
         for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
           if(!i&&!j)continue;
           const q=pos(p.x+i*.5,p.z+j*.5),l=k+i+j*width;
-          if(done[l]||blocked(q.x,q.z,human))continue;
+          if(l<0||l>=count||done[l]||k%width+i<0||k%width+i>=width||blocked(q.x,q.z,human))continue;
           const c=cost[k]+(i&&j?1.414:1);
           if(cost[l]<=c||!clear(p,q,human))continue;
           cost[l]=c;prev[l]=k;push(l,c+2*dist(q,last));
@@ -249,8 +301,28 @@
       }
       return result;
     }
+    function path(a,b,human=false){
+      if(!Number.isFinite(b.x+b.z))return [];
+      const goal=pos(clamp(b.x,-W.X,W.X),clamp(b.z,-W.Z,W.Z));
+      const n=Math.max(1,Math.ceil(dist(a,goal)/32));
+      if(n===1)return segment(a,goal,human);
+      // Residents investigate locally and return to their own district.
+      if(human&&n>3)return [];
+      const route=[];
+      for(let i=1;i<=n;i++){
+        const end=pos(a.x+(goal.x-a.x)*i/n,a.z+(goal.z-a.z)*i/n);
+        const from=route.at(-1)||a;
+        const stop=i<n&&blocked(end.x,end.z,human)?near(end,human,from):end;
+        if(!stop)return [];
+        const leg=segment(from,stop,human);
+        if(!leg.length)return [];
+        route.push(...leg);
+      }
+      return route;
+    }
     return {decor,solids,hides,gate,fold,lock,blocked,clear,hidden,sight,path,near};
   }
-  root.Trail={pads,inside,world,clamp,dist,pos,lake,dock,stream,crossings,bridge,wet,floor,land,zone,smooth};
+  function boatBob(t){return .029*Math.sin(2.69*t)+.011*Math.sin(4.11*t+.41);}
+  root.Trail={boatBob,pads,inside,world,clamp,dist,pos,lake,dock,stream,springBank,crossings,bridge,wet,floor,land,zone,smooth};
 })(globalThis);
 

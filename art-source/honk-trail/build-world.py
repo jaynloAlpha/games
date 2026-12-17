@@ -476,8 +476,14 @@ farm_details()
 runpy.run_path(str(folder / 'residents.py'),init_globals=globals())
 runpy.run_path(str(folder / 'landmarks.py'),init_globals=globals())
 
-for script in ('plaza.py','wardrobe.py','fronts.py','textures.py'):
-    runpy.run_path(str(folder / script),init_globals=globals())
+market = runpy.run_path(str(folder/'plaza.py'),init_globals=globals())
+runpy.run_path(str(folder/'wardrobe.py'),init_globals=globals())
+fronts = runpy.run_path(str(folder/'fronts.py'),init_globals=globals())
+runpy.run_path(str(folder/'bakery.py'),init_globals=dict(globals(),fit=fronts['fit'],
+    circle=market['circle'],tube=market['tube'],turn=market['turn']))
+runpy.run_path(str(folder/'lakeside.py'),init_globals=dict(globals(),
+    circle=market['circle'],tube=market['tube'],turn=market['turn']))
+runpy.run_path(str(folder/'textures.py'),init_globals=globals())
 
 # Lay the editable source out as a contact sheet. Runtime places the root of each prefab.
 for i,obj in enumerate(o for o in kit['col'].objects if o.parent is None):

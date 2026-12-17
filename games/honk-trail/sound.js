@@ -161,6 +161,9 @@
     hiss: function(){noiseBurst({dur:.56,f0:4200,f1:1800,vol:.115,attack:.055});},
     wings: function(){noiseBurst({dur:.32,f0:860,f1:190,vol:.14});},
     clatter: function(){[990,586,1340].forEach((f,i)=>tone({f0:f,vol:.09,dur:.22,delay:.085*i}));},
+    petal0: function(){tone({f0:392,vol:.19,dur:.58});},
+    petal1: function(){tone({f0:493.88,vol:.19,dur:.58});},
+    petal2: function(){tone({f0:587.33,vol:.19,dur:.58});},
     chime: function(){[660,990,1320].forEach((f,i)=>tone({f0:f,vol:.11,dur:.85,delay:.08*i}));},
     echo: function(){for(let i=1;i<=2;i++)tone({f0:350,f1:225,dur:.34,vol:.16/i,delay:.48*i,type:'triangle'});},
     music: function(area,beat,chase,rain){
