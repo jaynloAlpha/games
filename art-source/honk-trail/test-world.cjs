@@ -50,6 +50,25 @@ for (const [id] of T.jobs.slice(0,12)) {
   console.error('OK',id);
 }
 
+// A map destination follows the travelling hat but stops short of taking it.
+{
+  const s=T.newGame();
+  Object.assign(s.goose,{x:-13,z:12});
+  const hat=s.items.hat,start={x:hat.x,z:hat.z};
+  s.go(hat,false);
+  until(s,()=>!s.goose.route.length&&T.dist(s.goose,hat)<s.reach(hat),'approach moving hat');
+  assert.ok(T.dist(hat,start)>1,'traveller must have moved during the approach');
+  s.track('hat');
+  for(let i=0;i<1.2/dt;i++){
+    s.tick(dt);
+    assert.ok(!s.goose.holding);
+    assert.equal(s.nearest(),hat,'give the player time to react');
+  }
+  s.use();
+  assert.equal(s.goose.holding,hat);
+  console.error('OK follow moving map target and wait for input');
+}
+
 // Sweep towards the crop in quiet mode, with the farmer facing towards/away.
 for(const sign of [-1,1]){
   const s=T.newGame(), farmer=s.npcs[2];

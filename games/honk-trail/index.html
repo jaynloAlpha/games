@@ -2,10 +2,10 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="release" content="19.0.0-98647e5a209f">
+  <meta name="release" content="20.0.0-c9e401e33cbb">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <title>嘎嘎山道 · 洞天回响</title>
-  <link rel="stylesheet" href="village.css?v=ae0a0a44a8d37f78">
+  <link rel="stylesheet" href="village.css?v=49d36063aea2b23f">
 </head>
 <body>
 <main id="app">
@@ -20,16 +20,15 @@
   </section>
   <div id="play" hidden>
     <header>
-      <button id="atlas" aria-label="打开地图"><svg viewBox="0 0 32 32"><path d="M3 7l8-3 10 3 8-3v21l-8 3-10-3-8 3zM11 4v21M21 7v21"/></svg></button>
-      <button id="book" aria-label="捣蛋手册" title="捣蛋手册 Q"><svg viewBox="0 0 32 32"><rect x="5" y="3" width="23" height="26" rx="4"/><path d="M11 3v26m4-14 3 3 6-7"/></svg></button>
-      <div class="spacer"></div>
-      <button id="mute" aria-label="声音开关"></button>
-      <button id="settings" aria-label="帮助和重开">?</button>
+      <button id="atlas" aria-label="打开地图" title="地图 M" data-icon="map"></button>
+      <button id="book" aria-label="捣蛋手册" title="手册 Q" data-icon="book"></button>
+      <button id="settings" aria-label="设置与操作" title="设置 Esc" data-icon="gear"></button>
     </header>
     <button id="cargo" hidden aria-label="物品用途" title="物品用途 C"></button>
     <div id="uses" hidden></div>
     <div id="notice" role="status" hidden></div>
 
+    <div id="cue" hidden aria-hidden="true"></div>
     <div id="stick" aria-label="拖动行走，推到底奔跑"><span></span></div>
     <div id="controls">
       <button id="nip" data-key="R" hidden>啄</button>
@@ -40,10 +39,20 @@
     </div>
   </div>
   <section id="overlay" hidden>
-    <article class="card panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
-      <button id="close" aria-label="关闭">×</button>
+    <article class="card panel" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+      <div class="bar">
+        <nav aria-label="旅行手册">
+          <button data-icon="map" data-pane="map" title="地图 M">地图</button>
+          <button data-icon="book" data-pane="book" title="手册 Q">手册</button>
+          <button data-icon="leaf" data-pane="album" title="珍藏 B">珍藏</button>
+          <button data-icon="gear" data-pane="settings">设置</button>
+        </nav>
+        <button id="close" aria-label="关闭" title="回到游戏 Esc" data-icon="close"></button>
+      </div>
+      <div class="sheet">
       <h2 id="panel-title"></h2>
       <div id="content"></div>
+      </div>
     </article>
   </section>
 </main>
@@ -67,7 +76,7 @@
 <script src="roofs.js?v=cc5cbe243efa8f68"></script>
 <script src="caves.js?v=b2c0136585e55d8e"></script>
 <script src="ecology.js?v=6c1497145a48ac87"></script>
-<script src="simulation.js?v=2f02c95ec8591efe"></script>
+<script src="simulation.js?v=e04c796a918b76ac"></script>
 <script src="meadow.js?v=249630f49550a449"></script>
 <script src="finishes.js?v=03ca39a190aef149"></script>
 <script src="brook.js?v=8a1e44470b61298e"></script>
@@ -82,7 +91,9 @@
 <script src="gander.js?v=f20303966b87b068"></script>
 <script src="light.js?v=85ab7f3ead84e8d0"></script>
 <script src="cave-view.js?v=3bcc3aecf81bc9c4"></script>
-<script src="village-view.js?v=137c952ade9eb036"></script>
-<script src="village.js?v=c0a269d3ecd82aea"></script>
+<script src="village-view.js?v=6cdd5ac6e891695a"></script>
+<script src="field-ui.js?v=31c5de425f1a33b0"></script>
+<script src="atlas-art.js?v=4c1a8ea0fe487907"></script>
+<script src="village.js?v=a2c3f3b9cc4882e1"></script>
 </body>
 </html>

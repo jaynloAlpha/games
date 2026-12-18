@@ -51,7 +51,7 @@
     site('straw','稻草人',-18.35,.16,2.25);site('pump','水泵',-16.95,1.31,.96,1.65);
     site('gate','木门',-8.8,2,1.23,1.62);site('tree','苹果树',-10.17,5.77,1.68,2.64);
     const done=new Set();
-    let time=0,pending=null,tracked=null,gateTime=0,spray=0,bell=0,scatter=0;
+    let time=0,pending=null,actOnArrival=false,tracked=null,gateTime=0,spray=0,bell=0,scatter=0;
     let noise=null,manual=null,shy=false,fast=false;
     function complete(id){
       if(done.has(id)||!jobs.some(j=>j[0]===id))return;
@@ -258,7 +258,11 @@
         if(!path.length)send('field',cave.hint(),2.5);
         return;
       }
-      trip.prepare(p);life.interrupt();pending=interact?p:null;goose.stuck=0;
+      trip.prepare(p);life.interrupt();goose.stuck=0;
+      // On the map, the traveller may walk away before we reach his hat.
+      // Reuse the moving target path, leaving the actual theft to the player.
+      pending=interact||p===items.hat?p:null;
+      actOnArrival=interact;
       goose.route=trip.flight||trip.roof.on?[pos(p.x,p.z)]:map.path(goose,p);
       goose.nextPlan=time+.35;goose.until=time+40+dist(goose,p)/3;
       send('move',p);
@@ -287,7 +291,17 @@
       else if(manual)move(goose,manual.x,manual.z,dt,speed);
       else if(pending&&time>goose.until){pending=null;goose.route=[];}
       else if(pending&&dist(goose,pending)<reach(pending)){
-        const t=pending;pending=null;goose.route=[];goose.yaw=angle(goose,t);action(t);
+        const t=pending;
+        goose.route=[];
+        if(actOnArrival){
+          pending=null;goose.yaw=angle(goose,t);action(t);
+        }else{
+          // Keep pace briefly. Stopping on the very first frame in range
+          // made the prompt disappear before the player could press E.
+          goose.until=Math.min(goose.until,time+3);
+          const pace=Math.min(speed,Math.max(0,(dist(goose,t)-.98)*9));
+          move(goose,t.x-goose.x,t.z-goose.z,dt,pace);
+        }
       }else{
         if(pending&&time>goose.nextPlan&&(!goose.route.length||pending.id==='hat')){
           goose.route=map.path(goose,pending);goose.nextPlan=time+.42;

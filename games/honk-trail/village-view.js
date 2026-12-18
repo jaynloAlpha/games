@@ -310,7 +310,9 @@
 
     let x=5,z=2,lookY=.75,half=6,zoom=1,width=1,height=1,ratio=low?1.15:1.5,slow=0,fast=0;
     const ray=new G.Raycaster(),mouse=new G.Vector2();
+    let needsDraw=false;
     function resize(){
+      needsDraw=true;
       width=Math.max(1,canvas.clientWidth);height=Math.max(1,canvas.clientHeight);
       const pixels=Math.sqrt((low?2250000:4800000)/(width*height));
       renderer.setPixelRatio(Math.min(devicePixelRatio||1,ratio,pixels));renderer.setSize(width,height,false);
@@ -429,6 +431,7 @@
       clipped.length=0;
     }
     function render(dt,intro,cover){
+      needsDraw=false;
       if(cave.active){
         const t=game.time+cave.clock;
         pose(t,dt,!!l.dive);grotto.draw(t,dt,width/height,zoom);return;
@@ -510,7 +513,7 @@
       return stamps.get(id);
     }
     function scale(f){zoom=T.clamp(zoom*f,.71,1.83);}
-    return {render,screen,ground,burst,move,scale,postcard,hint,stamp};
+    return {render,screen,ground,burst,move,scale,postcard,hint,stamp,redraw(){if(needsDraw)render(0,false,false);},resetCamera(){zoom=1;T.bearing=0;}};
   }
   T.view=view;
 })(globalThis.Trail);

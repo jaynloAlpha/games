@@ -1,0 +1,81 @@
+// Run from any directory with node test-ui.cjs. No browser globals required.
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const Trail={};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../games/honk-trail/field-ui.js'),'utf8'),{Trail});
+const {gestures,action}=Trail.fieldUI;
+const touch=(pointerId,clientX,clientY=90,timeStamp=0)=>({pointerId,clientX,clientY,timeStamp,button:0,pointerType:'touch'});
+const pad=gestures();
+// One steering thumb can remain down while the other is lifted and replaced.
+assert.ok(pad.start(touch(0,80),380));
+assert.equal(pad.move(touch(0,87)),undefined);
+assert.equal(pad.move(touch(0,100)).dx,20);
+assert.ok(pad.start(touch(1,290),380));
+assert.equal(pad.move(touch(1,320)).turn,-30);
+assert.ok(!pad.start(touch(2,300),380));
+assert.ok(!pad.zooming);
+const turnEnd=pad.end(touch(1,320));
+assert.ok(!turnEnd.stop&&!turnEnd.tap);
+assert.equal(pad.move(touch(0,130)).dx,50);
+assert.ok(pad.end(touch(0,130),true).stop);
+assert.ok(!pad.end(touch(0,130)).tap);
+// Turn first, then walk, then lose focus while both thumbs are held.
+pad.start(touch(1,620),812);
+assert.equal(pad.move(touch(1,590)).turn,30);
+pad.start(touch(2,140),812);
+assert.equal(pad.move(touch(2,140,52)).dy,-38);
+pad.reset();
+assert.equal(pad.move(touch(1,510)),undefined);
+assert.ok(!pad.end(touch(2,140)).tap);
+// A pinch must consume both lifts and never send the goose to a random place.
+pad.start(touch(1,100),380);pad.start(touch(2,200),380);
+assert.ok(pad.zooming);
+assert.equal(pad.move(touch(2,300)).scale,.5);
+assert.equal(pad.move(touch(2,200)).scale,2);
+assert.ok(!pad.end(touch(2,200)).tap);
+assert.equal(pad.move(touch(1,90)),undefined);
+assert.ok(!pad.end(touch(1,100)).tap);
+assert.ok(!pad.zooming);
+for(const [elapsed,cancel,tap] of [[100,false,true],[640,false,false],[95,true,false]]){
+  pad.start(touch(1,60),375);
+  assert.equal(pad.end(touch(1,62,92,elapsed),cancel).tap,tap);
+}
+const mouse={...touch(3,140),pointerType:'mouse',button:2};
+pad.start(mouse,1440);assert.ok(!pad.end(mouse).tap);
+pad.start(mouse,1440);assert.equal(pad.move({...mouse,clientX:155}).turn,-15);pad.end(mouse);
+pad.start({...mouse,button:0},1440);
+assert.equal(pad.move({...mouse,button:0,clientX:146}).dx,6);
+assert.ok(pad.end(mouse).stop);
+// The E and R labels should reflect the same priority as simulation.use().
+const trip={road:{},towns:{},roof:{},post:p=>p.id==='post',lit:new Set(['post'])};
+const game={trip,life:{},goose:{},cave:{}};
+const peck={p:{},type:'person',word:'咬裤脚'},hat={model:'Hat'};
+assert.equal(action(game).word,undefined);
+assert.equal(action(game,null,peck).word,peck.word);
+assert.equal(action(game,hat,peck).word,'叼起');
+assert.equal(action(game,hat,peck).extra,peck.word);
+assert.equal(action(game,hat,{type:'item',p:hat,word:'叼起'}).extra,null);
+game.goose.holding=hat;
+assert.equal(action(game).word,'放下');
+assert.equal(action(game,{id:'gate'}).word,'开门');
+assert.equal(action(game,{id:'box'}).word,'交付');
+game.goose.holding=null;
+assert.equal(action(game,{id:'post',field:true}).word,'地图');
+trip.inside=true;trip.pin={};game.goose.route=[{x:100,z:100}];
+assert.equal(action(game).word,undefined);
+game.goose.route=[];
+assert.equal(action(game).word,'续程');
+trip.road.current={};
+assert.equal(action(game,null,peck).word,'线索');
+assert.equal(action(game,{word:'敲钟'},peck).word,'敲钟');
+trip.detour={label:'关口'};
+assert.ok(action(game,hat).detour);
+game.goose.minnow={};
+assert.equal(action(game,null,{word:'喂猫'}).word,'喂猫');
+assert.equal(action(game).extra,'吃鱼');
+trip.roof.on=true;
+assert.equal(action(game).word,'起飞');
+game.cave.active={};
+assert.equal(action(game,{word:'拉绳'}).word,'拉绳');
+assert.equal(action(game).word,'线索');
+console.log('UI gestures, cancel/hold, concurrent camera, contextual action priorities OK');
