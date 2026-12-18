@@ -117,8 +117,8 @@
     mat.onBeforeCompile=s=>{
       T.softLight(s);
       Object.assign(s.uniforms,{roadPlot:plot,streets:{value:streets},hamlets:{value:T.wild.towns.map(b=>new G.Vector4(b.p.x,b.p.z,b.w/2,b.h/2))},wildGrass:{value:T.wild.regions.map(r=>new G.Color(r.grass).convertSRGBToLinear())},lanterns:{value:lamps},lampTime:T.night,paint:{value:mask},nap:{value:brush},fibers:{value:T.pigment()}});
-      s.vertexShader='varying vec2 patchXZ;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n patchXZ=position.xz;');
-      s.fragmentShader='uniform vec3 roadPlot;uniform sampler2D streets;uniform vec4 hamlets[8];uniform vec3 wildGrass[8];uniform sampler2D paint,nap,fibers; uniform float lampTime;uniform vec2 lanterns['+lamps.length+'];varying vec2 patchXZ;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+      s.vertexShader='varying vec2 hillside;varying vec2 patchXZ;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n patchXZ=position.xz;hillside=vec2(position.y,normal.y);');
+      s.fragmentShader='uniform vec3 roadPlot;uniform sampler2D streets;uniform vec4 hamlets[8];uniform vec3 wildGrass[8];uniform sampler2D paint,nap,fibers; uniform float lampTime;uniform vec2 lanterns['+lamps.length+'];varying vec2 hillside;varying vec2 patchXZ;\n'+s.fragmentShader.replace('#include <map_fragment>',`
         vec2 p=patchXZ;
         vec4 field=texture2D(fibers,p*.064)-.5;
         vec4 tufts=texture2D(fibers,p*.43)-.5;
@@ -183,6 +183,12 @@
         earth*=1.+dirt.b*.31+tufts.b*.25-rut*.086-.42*chips;
         earth+=vec3(.17,.112,.048)*smoothstep(.21,.37,dirt.b);
         vec3 ground=mix(grass,earth,trail)*(1.-fringe*.086*worn);
+        float bluff=(1.-smoothstep(.65,.886,hillside.y+.094*broad))*openLand*smoothstep(1.,5.,hillside.x);
+        vec3 cliff=mix(vec3(.198,.15,.133),vec3(.42,.339,.249),v);
+        cliff*=.86+.13*sin(hillside.x*3.4+field.r*4.+p.y*.25)+.28*dirt.r;
+        ground=mix(ground,cliff,bluff*(1.-trail*.74));
+        float frost=smoothstep(37.,52.,hillside.x+5.*broad)*smoothstep(.62,.93,hillside.y);
+        ground=mix(ground,vec3(.71,.818,.853)*(1.+field.g*.164),frost*openLand);
         // Paint a worn approach and an irregular verge under each small
         // work site. The snowy track compresses to blue instead of brown.
         vec2 q=p-roadPlot.xy;

@@ -3,20 +3,22 @@ import re, base64, html
 import sys
 root=Path(__file__).resolve().parents[2]
 g=root/'games/honk-trail'
-out=Path(sys.argv[1]) if len(sys.argv)>1 else Path('honk-valley-14.html')
+out=Path(sys.argv[1]) if len(sys.argv)>1 else Path('honk-valley-17.html')
 def read(path):
     return (g/path.split('?')[0]).read_text(encoding="utf8")
 def uri(path):
     path=path.split('?')[0]
-    mime={'glb':'model/gltf-binary','jpg':'image/jpeg','png':'image/png','woff2':'font/woff2'}[path.split('.')[-1]]
+    mime={'wav':'audio/wav','glb':'model/gltf-binary','jpg':'image/jpeg','png':'image/png','woff2':'font/woff2'}[path.split('.')[-1]]
     return 'data:'+mime+';base64,'+base64.b64encode((g/path).read_bytes()).decode()
 page=read('index.html')
 css=re.sub('url\\("([^"]+)"\\)',lambda m: 'url("'+uri(m[1])+'")', read('village.css'))
 page=re.sub('<link rel="stylesheet"[^>]+>',lambda m:'<style>'+css+'</style>',page)
 def inline(m):
     data=read(m[1])
+    if m[1].startswith("sound.js"):
+        data=re.sub(r'art/honk\.wav\?v=[0-9a-f]+',lambda m:uri('art/honk.wav'),data)
     if m[1].startswith("village-view.js"):
-        data=re.sub(r'art/village\.glb\?v=\d+',lambda m:uri('art/village.glb'),data)
+        data=re.sub(r'art/village\.glb\?v=[0-9a-f]+',lambda m:uri('art/village.glb'),data)
     return '<script>\n'+data.replace('</script','<\\/script')+'\n</script>'
 page=re.sub('<script src="([^"]+)"(?: defer)?></script>',inline,page)
 

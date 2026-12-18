@@ -1,5 +1,5 @@
-@font-face{font-family:Brush;src:url("assets/fonts/MaShanZheng.woff2")}
-@font-face{font-family:Pen;src:url("assets/fonts/LXGWWenKai.woff2")}
+@font-face{font-family:Brush;src:url("assets/fonts/MaShanZheng.woff2?v=5dc77dda17b8784a")}
+@font-face{font-family:Pen;src:url("assets/fonts/LXGWWenKai.woff2?v=e323bd4d11e7ee66")}
 :root{--ink:#233b3f;--cream:#fffaeb;--pine:#246255;--brick:#a64926;--edge:2px solid var(--ink)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 [hidden]{display:none!important}
@@ -7,7 +7,7 @@ body{margin:0;overflow:hidden;color:var(--ink);font-family:"Microsoft YaHei",san
 #app,#valley,#intro,#play,#overlay,.paper{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
 #app{touch-action:none;isolation:isolate}
 #valley{cursor:pointer}
-.paper{pointer-events:none;background:url("assets/grain.png"),radial-gradient(ellipse at center,transparent 45%,#233b3f63);mix-blend-mode:multiply;opacity:.19}
+.paper{pointer-events:none;background:url("assets/grain.png?v=703a18b6f601a2c3"),radial-gradient(ellipse at center,transparent 45%,#233b3f63);mix-blend-mode:multiply;opacity:.19}
 #intro,#overlay{display:flex;align-items:center;justify-content:center;background:#0e353963;padding:16px}
 #overlay{z-index:10}
 #intro{justify-content:start;padding:4.7vw;background:linear-gradient(90deg,#172f3840,transparent 66%)}
@@ -40,8 +40,6 @@ header svg{width:24px;height:24px}
 #quiet.on,#use.on{background:var(--pine);color:var(--cream)}
 #stick{pointer-events:auto;position:absolute;bottom:24px;left:24px;width:126px;height:126px;background:#15363252;border:2px solid #fffbed9c;box-shadow:inset 0 0 0 8px #fffbef23;border-radius:100%;display:grid;place-items:center;touch-action:none}
 #stick span{width:55px;height:55px;background:#fff7decc;border:var(--edge);border-radius:100%;box-shadow:0 3px #203430ad}
-#pointer{position:absolute;transform:translate(-50%,-50%)}
-#pointer{height:38px;padding:0 10px;font-size:13px;z-index:2}
 .panel{width:min(650px,96vw);max-height:93dvh;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;padding:19px 22px 24px}
 #close{position:absolute;right:14px;top:12px;width:33px;height:33px}
 h2{color:var(--pine);font-size:24px;margin:0 0 14px}
@@ -121,9 +119,6 @@ h2{color:var(--pine);font-size:24px;margin:0 0 14px}
 #book svg{display:block}
 #mute svg{filter:brightness(0) invert(1)}
 #book.unread:after{content:"";position:absolute;right:1px;top:1px;border-radius:50%;width:9px;height:9px;background:#ffbd33;border:2px solid var(--cream)}
-#play #pointer{width:48px;height:48px;transform:translate(-50%,-50%);box-shadow:none;padding:0;background:none;border:0;backdrop-filter:none}
-#pointer.edge:before{content:"";width:25px;height:27px;clip-path:polygon(0 0,100% 50%,0 100%,22% 50%);background:#ffcf49;transform:rotate(var(--dir))}
-#pointer.edge{filter:drop-shadow(0 1px 2px #734624)}
 #stick{visibility:hidden;pointer-events:none;bottom:auto;left:0;top:0;background:#274c4729;border:1.5px solid #fffad89c;box-shadow:none}
 #stick.moving{visibility:visible}
 #stick span{border:0}
@@ -245,3 +240,99 @@ h2{color:var(--pine);font-size:24px;margin:0 0 14px}
   #routes .place small{font-size:11px}
 }
 
+
+/* Keep the browser's selection, callout and rubber band off the playfield.
+   Scrolling a long handbook page remains a native one-finger gesture. */
+html,body,#app,#app *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+html,body{width:100%;height:100%;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#app{position:fixed;touch-action:manipulation;height:100dvh;--left:max(12px,env(safe-area-inset-left));--right:max(12px,env(safe-area-inset-right));--top:max(10px,env(safe-area-inset-top));--bottom:max(14px,env(safe-area-inset-bottom))}
+#app ::selection{background:transparent}
+#valley,#play,#controls,#play button{touch-action:none}
+#app header{left:var(--left);right:var(--right);top:var(--top)}
+#overlay{padding:var(--top) var(--right) var(--bottom) var(--left)}
+#overlay .panel{max-width:100%;max-height:100%;overflow:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.panel h2{margin-top:0;padding:0 34px;overflow-wrap:anywhere}
+#overlay .panel #close{z-index:4}
+#content #routes button{min-width:0;height:auto;min-height:39px;white-space:normal;line-height:1.2;padding:5px 6px}
+#content #routes .place{min-height:50px}
+#app #controls{bottom:calc(var(--bottom) + 4px);right:calc(var(--right) + 6px)}
+#app.touch #controls{opacity:.92}
+#app.touch #play header button{height:44px;width:44px}
+#app.touch #controls button{min-height:46px;min-width:46px}
+#app.touch #play #skill{bottom:69px;left:14px}
+#app.touch #play #use{min-width:58px;min-height:58px}
+#app.touch #controls:active{opacity:1}
+#app.touch #notice{top:calc(var(--top) + 54px);bottom:auto;max-width:74%;font-size:14px;line-height:1.5}
+#app.touch #play:has(#cargo:not([hidden])) #notice{top:calc(var(--top) + 102px)}
+#app.touch #play #uses{max-height:48%;overflow-y:auto;touch-action:pan-y}
+#app.touch #play #uses button{touch-action:pan-y}
+@media(min-width:740px) and (min-height:521px){
+  #app.touch #controls{gap:14px;bottom:calc(var(--bottom) + 17px);right:calc(var(--right) + 18px)}
+  #app.touch #play #skill{bottom:78px;left:26px;height:54px}
+  #app.touch #play #honk{width:84px;height:84px}
+  #app.touch #play #use{width:68px;height:68px;font-size:17px}
+  #app.touch #play #quiet{width:52px;height:52px}
+  #app.touch #stick{width:146px;height:146px}
+}
+@media(pointer:fine) and (min-width:740px){
+  #app:not(.touch) #play #controls{gap:6px;opacity:.76;display:flex;align-items:center}
+  #app:not(.touch) #play #controls button{display:inline-flex;position:static;width:auto;min-width:68px;height:36px;gap:7px;border:1px solid #f7f3ce66;border-radius:14px;font:600 14px Pen,sans-serif;padding:0 10px}
+  #app:not(.touch) #play #controls button::before{content:attr(data-key);display:inline-grid;place-items:center;min-width:17px;height:18px;border-radius:5px;padding:0 2px;font:600 12px system-ui;border:1px solid currentColor;opacity:.82}
+  #app:not(.touch) #play #controls:hover{opacity:1}
+  #app:not(.touch) #play.keyboard #controls:not(:hover){opacity:0}
+  #app:not(.touch) #play.keyboard #controls:has(#use.on):not(:hover){opacity:1}
+  #app:not(.touch) #play.keyboard #controls:not(:hover) button:not(#use):not(#nip){display:none}
+  #app:not(.touch) #play #notice{bottom:auto;top:calc(var(--top) + 5px);max-width:min(48%,560px)}
+}
+.shelves,.keepsakes,.leaves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.shelves{margin:12px 0 5px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.wild-album{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#content .wild-album button{display:flex;justify-content:flex-start;text-align:left;white-space:normal;padding:9px 8px;height:auto;min-height:88px;border:1px solid #ceb894;border-radius:14px;background:#fcf7df;box-shadow:0 2px #ceb894;opacity:1}
+#content .wild-album button.unknown{background:#ede4cc;color:#655b46}
+.wild-album img{width:65px;flex:none}
+.wild-album .unknown img{filter:brightness(.08) sepia(1);opacity:.5}
+.wild-album small{display:block;font-size:12px;line-height:1.46;font-weight:500;margin-top:4px}
+@media(max-width:590px){.wild-album{grid-template-columns:1fr}#app #content .shelves button{font-size:12px;white-space:normal;padding:0 2px;line-height:1.16}}
+#content .leaves button{white-space:normal;min-height:44px;height:auto;font-size:14px;padding:8px 4px}
+#content .shelves button{font-size:14px;min-width:0;margin:0;padding:0 3px}
+#content .shelves button.selected{background:#26594a;color:#fff6dc}
+.keepsakes>div,.leaves>div{border:1px solid #d8c596;background:#f5ecd1;border-radius:13px;overflow:hidden}
+.keepsakes>div{border-left:4px solid var(--dye);display:flex;justify-content:space-between;align-items:stretch}
+#content .keepsakes button{background:transparent;border:0;box-shadow:none;margin:0;min-height:50px;height:auto;white-space:normal;padding:4px 6px;line-height:1.4;font-size:14px}
+#content .keepsakes button:first-child{flex:1;text-align:left;justify-content:start}
+#content .keepsakes button:hover:not(:disabled){background:#f5db8b;border-radius:8px}
+#content .keepsakes .locked{color:#7b705a;font-size:12px;cursor:default}
+#content .keepsakes .have{color:#256257}
+#content .keepsakes .worn{background:#ffda7c;border-radius:10px}
+.leaves>div{text-align:left;padding:10px 13px}
+.leaves strong{font-size:16px}
+.leaves span{display:block;line-height:1.67}
+.leaves .known{color:#14644b;font-weight:700}
+.leaves .missing{color:#726048}
+@media(max-width:560px){
+  .keepsakes,.leaves{grid-template-columns:1fr}
+  #overlay .panel{padding:13px 10px 17px}
+  .panel h2{font-size:23px;letter-spacing:1px}
+  #content .shelves button{font-size:13px}
+  #app #play #controls{right:var(--right)}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #app.touch #notice{top:auto;bottom:var(--bottom);max-width:39%;font-size:12px}
+  #app.touch #play #skill{bottom:63px;left:17px}
+  .journey{grid-template-columns:minmax(0,1fr) minmax(245px,44%);align-items:start}
+  .journey>div:first-child{position:sticky;top:0}
+  #content #routes button{min-height:36px}
+  .panel h2{font-size:22px}
+  #app.touch #play #uses{width:36vw}
+}
+@media(max-width:378px){
+  #content .tabs button{font-size:12px;padding-inline:6px}
+  #app .invitation h1{font-size:14vw}
+}
+
+#mixer{display:grid;gap:5px;margin:10px 0 14px}
+#mixer label{display:flex;align-items:center;justify-content:space-between;font-size:15px}
+#mixer input{width:63%;min-height:32px;accent-color:var(--pine);touch-action:pan-y}
+#app #play #nip{position:absolute;bottom:76px;right:3px;height:44px;min-width:65px;padding:0 12px;font-size:14px;background:#fdf2c8;white-space:nowrap}
+#app #play #controls #nip[hidden]{display:none}
+@media(min-width:740px) and (min-height:521px){#app.touch #play #nip{bottom:86px;height:54px}}

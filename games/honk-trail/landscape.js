@@ -161,6 +161,9 @@
       // Layer 2 stays fully opaque in the main camera, including its shadows.
       const tall=/^(Tree|Cafe|Cottage|Barn|Mill|Clock|Lantern)/.test(o.model);
       if(tall)m.traverse(q=>q.layers.set(2));
+      if(!orchard&&o.model!=='Hedge'&&o.model!=='Mill'){
+        m.updateMatrixWorld(true);m.userData.fixedWorld=true;
+      }
       fixed.push({o,m,orchard,tall,base:m.scale.y,bend:0,speed:0});
     }
     const loose=litter(scene,mobile),hills=T.highlands(scene,game,spawn,mobile,surface,part);
@@ -190,10 +193,12 @@
           veil=Math.max(veil,weight);
         }
         if(plant.orchard){
-          if(call&&T.dist(o,game.goose)<2.93*o.size){
+          const tap=game.trip.road.tree===o&&game.trip.road.impact>.4;
+          if((tap&&!plant.tapped)||call&&T.dist(o,game.goose)<2.93*o.size){
             plant.shaken=time;
             loose.shake(o,time,true);
           }
+          plant.tapped=tap;
           if(plant.shaken!==undefined){
             const age=time-plant.shaken;
             m.rotation.z=.043*Math.sin(17*age)*Math.exp(-4.7*age);

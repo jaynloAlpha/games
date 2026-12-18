@@ -4,10 +4,12 @@
   const {sin,cos,hypot,abs,max,min,PI}=Math,{dist,pos,clamp}=T,W=T.wild;
   T.expedition=function(g,l,map,send,go,oven){
     const lit=new Set(),plumes=new Set(),visited=new Set();
-    const e={lit,plumes,visited,flight:false,wind:0,pin:null,region:-1,guide:null,companion:0,
+    const e={lit,plumes,visited,flight:false,wind:0,pin:null,region:-1,
       detour:null,returnTo:null,near:[],floats:[],tracks:[],inside:false,rings:[],streak:0,surge:0,chains:0};
     const towns=e.towns=T.districts(g,l,e,send,go);
     const road=e.road=T.roads(g,l,e,send,reward,oven);
+    const explore=e.explore=T.explore(g,l,e,send,go);
+    const fauna=e.fauna=T.wildlife.create(g,l,e,send);
     const routeSite=p=>!p.scenery&&p.kind!=='spring';
     const has=i=>lit.has(W.summits[i].id);
     const crown=p=>p.kind==='summit',post=p=>p.kind==='lamp'||crown(p);
@@ -48,17 +50,17 @@
       const ring=e.rings[0];if(!ring)return false;
       const d=dist(g,ring);
       if(!taught&&d<55){
-        taught=true;notify('金环旁嘎一声 · 跟鸟群抄近路');
+        taught=true;notify('金环旁嘎一声 · 借风穿环');
       }
       if(call&&d<60&&!course.banked){
         course.banked=true;g.route=[...e.rings,pos(p.x,p.z)];
-        e.companion=5;send('sound','chirp');return true;
+        send('sound','chirp');return true;
       }
       if(d<2.41){
         e.rings.shift();e.streak++;send('burst', {...ring,h:4.91},'gold',10);
         send('sound',e.streak===3?'chime':'pick');
         if(e.streak===3){
-          e.surge=6.2;e.chains++;e.wind=max(e.wind,14);
+          e.surge=has(1)?9.2:6.2;e.chains++;e.wind=max(e.wind,14);
           if(e.chains===1)notify('三环连穿 · 疾风加速');
           send('save');
         }
@@ -84,7 +86,7 @@
     function prepare(p){
       arrival=null;
       if(e.pin&&p!==e.pin)e.pin=null;
-      if(dist(g,p)>72&&(W.edge(g.x,g.z)>0||W.edge(p.x,p.z)>0))e.flight=true;
+      if(dist(g,p)>(p.relic?122:72)&&(W.edge(g.x,g.z)>0||W.edge(p.x,p.z)>0))e.flight=true;
       courseTo(p);
     }
     function divert(p){
@@ -99,7 +101,7 @@
       // Approaching a locked beacon ends at the trial. Leave its solution
       // to the player, even when the whole flight was automatic.
       if(post(p)||p.haven||p.stop)e.returnTo=null;
-      if(p.kind==='riddle'||p.haven||p.stop){e.pin=p;go(p,false);arrival=p;return;}
+      if(p.relic||p.kind==='riddle'||p.haven||p.stop){e.pin=p;go(p,false);arrival=p;return;}
       if(crown(p)&&!lit.has(trial(p).id)){
         const q=trial(p);e.pin=q;
         go(q,false);arrival=q;
@@ -118,7 +120,7 @@
     function reward(p){
       if(lit.has(p.id)){notify(p.label+' · 再次解开');return;}
       lit.add(p.id);e.pin=null;e.recent=p.kind;
-      e.wind=max(e.wind,(post(p)?42:24)+(has(3)?10:0));e.companion=11;
+      e.wind=max(e.wind,(post(p)?42:24)+(has(3)?10:0));
       send('sound',post(p)?'chime':'happy');send('burst',p,'gold',16);
       let label=p.label+' · 顺风';
       if(p.stop)label=p.label+' · 已可从街区地图飞回';
@@ -128,7 +130,7 @@
       if(p.id.startsWith('field-trial')){e.pin=W.summits[p.i];label='灯芯亮了 · 前往'+e.pin.label;}
       if(e.returnTo&&!e.pin){
         e.pin=e.returnTo;e.returnTo=null;
-        label+=' · 点箭头续程';
+        label+=' · 打开地图续程';
       }
       notify(label);send('save');
     }
@@ -175,7 +177,7 @@
     }
     function actions(list){
       if(refX===undefined||hypot(g.x-refX,g.z-refZ)>18)refresh();
-      road.actions(list);
+      road.actions(list);explore.actions(list);
       if(towns.active)list.push(...towns.active.targets);
       for(const p of e.near){
         if(p.scenery||road.current?.p===p)continue;
@@ -190,7 +192,7 @@
       if(call&&currents(true))return;
       if(e.flight&&call)return;
       if(e.flight&&!call){const pin=e.pin;go(pos(g.x,g.z));land();e.pin=pin;return;}
-      if(road.skill(call))return;
+      if(road.skill(call)||explore.skill(call))return;
       for(const p of e.near){
         if(p.scenery||dist(g,p)>p.range+.25||lit.has(p.id))continue;
         if(p.stop&&p.task===(call?'call':'wing')){visitStop(p,p.task);return;}
@@ -201,7 +203,6 @@
       if(!call&&W.edge(g.x,g.z)>0&&!T.wet(g.x,g.z)&&!g.holding){
         e.flight=true;e.still=0;send('sound','wings');
       }
-      if(call&&e.inside){e.companion=9;send('sound','chirp');}
     }
     function speed(base){
       if(e.flight)return (e.surge>0?42:e.wind>0||W.summits.every(q=>lit.has(q.id))?27:18)+(has(6)?5:0);
@@ -209,10 +210,10 @@
       if(T.wet(g.x,g.z)&&has(2))return base*1.67;
       return base*(1+(e.wind>0?.37:0)+(has(4)?.21:0)+(has(5)&&g.quiet?.6:0));
     }
-    function update(dt){
+    function update(dt,time){
       age+=dt;e.surge=max(0,e.surge-dt);
       if(e.flight)currents();
-      e.wind=max(0,e.wind-dt);e.companion=max(0,e.companion-dt);
+      e.wind=max(0,e.wind-dt);
       if(refX===undefined||hypot(g.x-refX,g.z-refZ)>14)refresh();
       const edge=W.edge(g.x,g.z);
       e.inside=edge>0;
@@ -230,7 +231,7 @@
         arrival=null;
       }
       if(e.pin&&!e.pin.field&&dist(g,e.pin)<.35)e.pin=null;
-      road.tick(dt);
+      road.tick(dt);explore.tick(dt,time);fauna.tick(dt,time);
       const now=T.wet(g.x,g.z);
       if(now!==wet&&!e.flight&&!l.ride&&age-lastSplash>.28){
         lastSplash=age;send('burst',g,'blue',min(24,6+floorSpeed()));send('sound','splash');
@@ -242,9 +243,9 @@
       }
       while(e.tracks.length&&age-e.tracks[0].t>3.6)e.tracks.shift();
       e.age=age;towns.tick(dt);
-      if(edge< -14){e.guide=e.pin;return;}
+      if(edge< -14)return;
       if(localStop&&dist(g,localStop)>6)localStop=null;
-      let focus=null,cost=Infinity,sideCost=Infinity;
+      let sideCost=Infinity;
       e.detour=null;
       for(const p of e.near){
         const d=dist(g,p);
@@ -257,11 +258,6 @@
             !crown(p)&&!p.id.startsWith('field-trial')&&!g.holding){
           e.detour=p;sideCost=value;
         }
-        if(value<cost){focus=p;cost=value;}
-      }
-      e.guide=road.current?null:e.pin||(towns.active&&towns.active.stage<2?towns.active.focus:focus||next(g.x,g.z,215));
-      if(!e.guide&&!road.current&&!towns.active&&e.inside){
-        e.guide=W.riddles.filter(o=>!lit.has(o.id)).sort((a,b)=>dist(g,a)-dist(g,b))[0];
       }
       for(const p of e.floats){
         if(plumes.has(p.id)||dist(g,p)>(has(7)?4.2:1.68))continue;
@@ -272,14 +268,14 @@
       }
       function floorSpeed(){return Math.floor((g.speed||0)*2.4);}
     }
-    function save(){return {towns:towns.save(),chains:e.chains,pin:e.pin?.id||null,resume:e.returnTo?.id||null,lit:[...lit],plumes:[...plumes],visited:[...visited]};}
+    function save(){return {fauna:[...fauna.seen],finds:explore.save(),towns:towns.save(),chains:e.chains,pin:e.pin?.id||null,resume:e.returnTo?.id||null,lit:[...lit],plumes:[...plumes],visited:[...visited]};}
     function restore(data){
       if(!data)return;
       e.pin=W.index.get(data.pin)||null;e.returnTo=W.index.get(data.resume)||null;
       if(e.returnTo?.scenery)e.returnTo=null;
       if(Number.isSafeInteger(data.chains)&&data.chains>0)e.chains=data.chains;
       for(const key of Array.isArray(data.lit)?data.lit:[])if(W.index.has(key))lit.add(key);
-      towns.restore(data.towns);
+      towns.restore(data.towns);explore.restore(data.finds);fauna.restore(data.fauna);
       if(e.pin&&(e.pin.scenery||lit.has(e.pin.id)))e.pin=null;
       for(const key of Array.isArray(data.plumes)?data.plumes:[])if(typeof key==='string'&&/^f-?\d{1,6}$/.test(key))plumes.add(key);
       for(const i of Array.isArray(data.visited)?data.visited:[])if(Number.isInteger(i)&&W.regions[i])visited.add(i);

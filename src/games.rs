@@ -1,6 +1,6 @@
 use axum::{
     body::Body,
-    extract::{Path, State},
+    extract::{Path, RawQuery, State},
     http::{header, HeaderMap, StatusCode},
     response::{IntoResponse, Redirect, Response},
 };
@@ -25,6 +25,7 @@ pub async fn root_redirect(Path(slug): Path<String>) -> Redirect {
 pub async fn file(
     State(state): State<AppState>,
     Path((slug, path)): Path<(String, String)>,
+    RawQuery(query): RawQuery,
     headers: HeaderMap,
 ) -> AppResult<Response> {
     if path.contains('\\') {
@@ -59,7 +60,9 @@ pub async fn file(
         canonical
     };
 
-    let cache = if [".html", ".htm", ".js", ".mjs", ".css"]
+    let cache = if fingerprinted(&slug, &relative, query.as_deref()) {
+        "public, max-age=31536000, immutable"
+    } else if [".html", ".htm", ".js", ".mjs", ".css"]
         .iter()
         .any(|extension| relative.ends_with(extension))
     {
@@ -68,6 +71,19 @@ pub async fn file(
         "public, max-age=3600"
     };
     assets::serve_game_file(target, &headers, cache).await
+}
+
+// honk-trail/release.py stamps these URLs with 64 bits of SHA-256.
+// Keep the entry point and worker revalidatable on HTTP as well.
+fn fingerprinted(slug: &str, file: &str, query: Option<&str>) -> bool {
+    slug == "honk-trail"
+        && file != "sw.js"
+        && [".js", ".css", ".woff2", ".glb", ".wav", ".png"]
+            .iter()
+            .any(|suffix| file.ends_with(suffix))
+        && query
+            .and_then(|q| q.strip_prefix("v="))
+            .is_some_and(|key| key.len() == 16 && key.bytes().all(|c| c.is_ascii_hexdigit()))
 }
 
 pub async fn cover(
@@ -88,4 +104,21 @@ pub async fn favicon() -> Response {
         Body::empty(),
     )
         .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fingerprinted;
+
+    #[test]
+    fn immutable_only_for_release_assets() {
+        let hash = Some("v=0123456789abcdef");
+        assert!(fingerprinted("honk-trail", "art/village.glb", hash));
+        assert!(fingerprinted("honk-trail", "village.js", hash));
+        assert!(!fingerprinted("honk-trail", "index.html", hash));
+        assert!(!fingerprinted("honk-trail", "sw.js", hash));
+        assert!(!fingerprinted("honk-trail", "world.js", Some("v=29")));
+        assert!(!fingerprinted("honk-trail", "world.js", None));
+        assert!(!fingerprinted("other", "village.js", hash));
+    }
 }

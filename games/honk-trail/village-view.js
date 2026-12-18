@@ -42,10 +42,12 @@
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.radius=2.8;sun.shadow.bias=-.00031;sun.shadow.normalBias=.018;
     const sky=new G.HemisphereLight(0xcde3ff,0xffd2b4,.75);scene.add(sun,sun.target,sky);
-    const glb=await new G.GLTFLoader().loadAsync('art/village.glb?v=22',progress);
+    const glb=await new G.GLTFLoader().loadAsync('art/village.glb?v=edd19fd82b0965b7',progress);
     const library=glb.scene;T.palette(library);
+    const models=new Map();
+    library.traverse(node=>{if(node.name&&!models.has(node.name))models.set(node.name,node);});
     function spawn(name){
-      const src=library.getObjectByName(name);
+      const src=models.get(name);
       if(!src){const m=T.accessory(name);if(!m)throw new Error('Missing model '+name);scene.add(m);return m;}
       const o=src.clone();o.position.set(0,0,0);scene.add(o);return o;
     }
@@ -63,11 +65,14 @@
     });
     const props=Object.fromEntries(Object.values(items).map(it=>[it.id,spawn(it.model)]));
     props.letter.scale.multiplyScalar(1.4);props.hat.scale.setScalar(1.38);props.apple.scale.setScalar(1.25);
+    const catchModel=spawn('Trout');catchModel.scale.multiplyScalar(.86);
     const gate=spawn('Rail');
     const birds=[],sheep=[];
-    for(let i=0;i<3;i++){birds.push(spawn('Bird'));sheep.push(spawn('Sheep'));}
-    const flockParts=[...birds,...sheep].map((m,i)=>{
-      const get=k=>m.getObjectByName((i<3?'Bird':'Sheep')+k);
+    for(const id of T.wildlife.square){
+      const bird=T.liveAnimal(id);scene.add(bird);birds.push(bird);sheep.push(spawn('Sheep'));
+    }
+    const flockParts=sheep.map(m=>{
+      const get=k=>m.getObjectByName('Sheep'+k);
       return {head:get('Head'),tail:get('Tail'),feet:[0,1,2,3].map(j=>get('Foot'+j))};
     });
     const cameraProp=spawn('Camera'),mail=spawn('PropLetter'),hoe=spawn('Hoe');
@@ -136,11 +141,16 @@
     function move(p){ring.position.set(p.x,T.floor(p.x,p.z)+.076,p.z);ring.visible=true;ringTime=.46;}
     const sin=Math.sin,cos=Math.cos;
     const animateValley=T.valleyView(scene,game,spawn,actors,sun,sky,burst,props);
-    const pose=T.gander(game,hero,part,burst);
+    const pose=T.gander(game,hero,part,burst),fauna=T.faunaView(scene,game,low);
     let idle=0;
     function animate(dt){
       const t=game.time+idle,w=T.wet(g.x,g.z);
-      pose(t,dt,w);
+      pose(t,dt,w);fauna(t);
+      catchModel.visible=!!g.minnow;
+      if(g.minnow){
+        catchModel.position.set(0,-.067,.595).applyMatrix4(head.matrixWorld);
+        catchModel.rotation.set(.159*sin(t*17),hero.rotation.y,.29*sin(t*13),'YXZ');
+      }
       accent(cues[0],active===tracked?null:active,t,0);accent(cues[1],tracked,t,1);
       if(w&&!l.ride&&!game.trip.flight&&t-lastWake>(g.speed>.3?.31:1.36)){
         const m=wakes.find(q=>!q.visible);
@@ -213,12 +223,12 @@
           arm.rotation.y+=(side*(work||carry?-.345:0)-arm.rotation.y)*mix;
           arm.rotation.z+=(side*(shocked?.47+.35*jump:searching&&side===1?.39:work||carry?-.106:chase?.28:.12)-arm.rotation.z)*mix;
         }
-        obj.updateMatrixWorld(true);
+        obj.updateMatrixWorld(true);obj.userData.posed=true;
 
         // The prop follows the midpoint between the two animated palms.
         hands.set(-.066,-.617,.11).applyMatrix4(left.matrixWorld);
         hands.lerp(v.set(.066,-.617,.11).applyMatrix4(right.matrixWorld),.5);
-        tool.visible=work&&(i!==3||n.index===0)&&(i!==1||items.letter.state==='home');
+        tool.visible=work&&!shocked&&(i!==3||n.index===0)&&(i!==1||items.letter.state==='home');
         if(tool.visible){
           tool.scale.setScalar(i>=3?.72:1);tool.position.copy(hands);
           tool.position.y+=i===0?.088:i>=4?-.117:0;
@@ -262,16 +272,16 @@
       bell.position.set(9.3,2.55,-6.84);bell.rotation.z=sin(t*18)*game.bell*.22;
       for(let i=0;i<3;i++){
         const a=2.094*i+.61;
-        const u=birds[i],fed=items.bread.target==='birds';
-        u.position.set(sites.birds.x+cos(a)*(fed?.394:.679),Math.abs(sin(t*5+i))*.084,sites.birds.z+sin(a)*.49);
-        u.rotation.y=T.angle(u.position,sites.birds);
+        const u=birds[i],fed=items.bread.target==='birds',b=game.trip.fauna.plaza[i];
+        const radius=(fed?.472:.688)+b.lift*.893;
+        const hop=Math.max(0,sin(t*(4.91+i*.63)+i))**2;
+        u.position.set(sites.birds.x+cos(a)*radius,.11*hop+b.lift*(1.47+i*.29),sites.birds.z+sin(a)*radius*.83);
+        u.rotation.y=T.angle(u.position,sites.birds)+Math.PI*b.away;
         const peck=Math.max(0,sin((fed?6:3)*t+2*i))**5;
-        flockParts[i].head.rotation.set(.76*peck,.26*sin(t*3+i),0);
-        flockParts[i].tail.rotation.x=-.24*peck;
-        for(const tag of ['L','R'])u.getObjectByName('BirdWing'+tag).rotation.z=(tag==='L'?-1:1)*(-.82+.28*sin(t*11+i));
+        T.animalPose(u,t+i*.4,b.air,peck*(1-b.air),b.call<.67?Math.sin(b.call*4.68):0);
         const sheepObj=sheep[i],q=Math.min(1,game.scatter)*Math.min(1,(4.4-game.scatter)*1.75);
         sheepObj.position.set(sites.flock.x+(i-1)*(1.24+.66*q),q*.36*Math.abs(sin(9*t+i)),sites.flock.z+(i===1?-.61:.42)-q*(1+i*.26));
-        const lamb=flockParts[i+3],graze=(1-q)*Math.max(0,sin(t*1.14+i*1.7));
+        const lamb=flockParts[i],graze=(1-q)*Math.max(0,sin(t*1.14+i*1.7));
         lamb.head.rotation.set(graze*.97-.263*q,.29*sin(t*1.42+i),.072*cos(t*2+i));
         lamb.head.position.y=.602-.24*graze;
         lamb.tail.rotation.y=.48*sin(t*4+i);
@@ -295,9 +305,12 @@
     const ray=new G.Raycaster(),mouse=new G.Vector2();
     function resize(){
       width=Math.max(1,canvas.clientWidth);height=Math.max(1,canvas.clientHeight);
-      renderer.setPixelRatio(Math.min(devicePixelRatio||1,ratio));renderer.setSize(width,height,false);
+      const pixels=Math.sqrt((low?2250000:4800000)/(width*height));
+      renderer.setPixelRatio(Math.min(devicePixelRatio||1,ratio,pixels));renderer.setSize(width,height,false);
     }
     resize();window.addEventListener('resize',resize);
+    window.visualViewport?.addEventListener('resize',resize);
+    if(typeof ResizeObserver!=='undefined')new ResizeObserver(resize).observe(canvas);
     let veil=0;
     const follow=T.cameraFollow();
     let altitude=0;
@@ -309,11 +322,12 @@
       const open=T.smooth(-6,18,T.wild.edge(g.x,g.z));
       altitude+=((game.trip.flight?1:0)-altitude)*(dt?1-Math.exp(-dt*4.3):1);
       const summit=T.wild.summits[T.wild.sector(g.x,g.z)];
-      const clearing=game.trip.near.find(q=>q.kind==='riddle'&&T.dist(g,q)<10);
-      const survey=clearing&&!intro?(1-T.smooth(3.3,10,T.dist(g,clearing)))*(1-altitude):0;
+      const relic=T.wild.relics.find(q=>T.dist(g,q)<13);
+      const clearing=relic||game.trip.near.find(q=>q.kind==='riddle'&&T.dist(g,q)<10);
+      const survey=clearing&&!intro?(1-T.smooth(relic?4.75:3.3,relic?13:10,T.dist(g,clearing)))*(1-altitude):0;
       if(survey){
         x+=(clearing.x-x)*survey*(narrow?.82:.56);
-        z+=(clearing.z-z)*survey*.56;
+        z+=(clearing.z-z-(relic?2.14:0))*survey*.56;
       }
       const vista=(1-T.smooth(8,28,T.dist(g,summit)))*(1-altitude)*(1-survey);
       const village=game.trip.towns.view?.p;
@@ -323,12 +337,24 @@
         z+=(village.z-4.42-z)*.49*plaza;
       }
       const normal=cover?3.06:intro?(narrow?3.67/aspect:4.29):Math.min(21,Math.max(3.94,(3.74+.22*aim.run)/aspect)*zoom+open*1.78+plaza*(narrow?3.75:.62)+altitude*6.21+vista*(summit.i===6?4.36:3.12));
-      const target=normal+(Math.max(narrow?4.65/aspect:4.17,normal*.79)-normal)*survey;
+      const sceneWidth=relic?6.36:4.94;
+      const panorama=game.trip.explore.panorama;
+      const overlook=smoothView(panorama);
+      function smoothView(t){return T.smooth(0,.91,t)*T.smooth(6.4,5.18,t);}
+      const framing=sceneWidth/(narrow?aspect:1);
+      const base=normal+(Math.max(framing,relic?8.75:0,normal*.79)-normal)*survey;
+      const chest=game.trip.explore.opening;
+      const reveal=chest?T.smooth(0,.47,chest.t)*(1-T.smooth(1.33,1.91,chest.t))*(1-T.smooth(1.7,3.87,T.dist(g,chest.a.box))):0;
+      if(reveal){
+        x+=(chest.a.box.x*.55+g.x*.45-x)*reveal;
+        z+=(chest.a.box.z*.55+g.z*.45-z-.11)*reveal;
+      }
+      const target=base+(Math.min(base,Math.max(2.78,2.06/aspect))-base)*reveal+overlook*6.41;
       const k=dt===0||intro?1:1-Math.exp(-dt*7);
       half+=(target-half)*k;
-      const elev=intro?.339:(narrow?.69:.567)+.14*(zoom-1)+.087*altitude+.111*plaza+.298*survey;
-      const yaw=intro?-.409:T.bearing;
-      lookY+=((intro?T.floor(g.x,g.z)+1.04:T.floor(g.x,g.z)+.75+altitude*3.72+vista*(summit.i===6?3.71:2.92))-lookY)*k;
+      const elev=intro?.339:(narrow?.69:.567)+.14*(zoom-1)+.087*altitude+.111*plaza+(relic?.047:.298)*survey-.167*reveal-(narrow?.33:.253)*overlook;
+      const yaw=intro?-.409:T.bearing+overlook*(3.2-panorama)*.364;
+      lookY+=((intro?T.floor(g.x,g.z)+1.04:T.floor(g.x,g.z)+.75+altitude*3.72+(relic?2.21*survey*(1-reveal):0)+vista*(summit.i===6?3.71:2.92))-lookY)*k;
       const y=lookY;
       const distance=half/Math.tan(cam.fov*Math.PI/360);
       const r=distance*cos(elev);
@@ -378,14 +404,28 @@
       return T.pos(T.clamp(p.x,-T.wild.X,T.wild.X),T.clamp(p.z,-T.wild.Z,T.wild.Z));
     }
     const daylight=T.daylight(renderer,scene,cam,sun,low,hero,sky);
-    function draw(){daylight(half/Math.tan(cam.fov*Math.PI/360),ratio>1,g.holding?props[g.holding.id]:null,veil);}
+    const frustum=new G.Frustum(),projection=new G.Matrix4(),clipped=[];
+    scene.matrixWorldAutoUpdate=false;
+    function draw(){
+      // Character rigs have already been updated before attaching hand props.
+      frustum.setFromProjectionMatrix(projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+      for(const obj of scene.children){
+        if(obj.visible&&obj.userData.patchBox&&!frustum.intersectsBox(obj.userData.patchBox)){
+          clipped.push(obj);obj.visible=false;continue;
+        }
+        if(obj.visible&&!obj.userData.fixedWorld&&obj!==hero&&!obj.userData.posed)obj.updateMatrixWorld();
+      }
+      daylight(half/Math.tan(cam.fov*Math.PI/360),ratio>1,g.minnow?catchModel:g.holding?props[g.holding.id]:null,veil);
+      for(const m of clipped)m.visible=true;
+      clipped.length=0;
+    }
     function render(dt,intro,cover){
       if(intro)idle+=dt;
       if(!intro&&dt>0){
-        const cap=low?1.15:1.5,min=low?.83:1;
+        const cap=low?1.15:1.5,min=low?.7:.8;
         slow=dt>.041?slow+1:Math.max(0,slow-2);
         fast=dt<.022?fast+1:0;
-        if(slow>=55&&ratio>min){ratio=Math.max(min,Math.min(devicePixelRatio||1,ratio)-.2);resize();slow=0;}
+        if(slow>=28&&ratio>min){ratio=Math.max(min,Math.min(devicePixelRatio||1,ratio)-.2);resize();slow=0;}
         if(fast>=240&&ratio<cap){ratio=Math.min(cap,ratio+.1);resize();fast=0;}
       }
       HonkStyle.uniforms.uTime.value=game.time+idle;
@@ -406,7 +446,7 @@
       if(!stamps){
         stamps=new Map();
         const names={tree:'Apple',clock:'Bell',flowers:'Hedge',pump:'Pump',gate:'Rail',flock:'Sheep',
-          birds:'Bird',spring:'FountainRoot',plates:'Plate',sail:'Mill',fold:'Sheep',nest:'Nest',
+          birds:'wild/jay',spring:'FountainRoot',plates:'Plate',sail:'Mill',fold:'Sheep',nest:'Nest',
           picnic:'Basket',tunnel:'TreeFir',pot:'Mushroom'};
         const catalog=new Map();
         for(const it of Object.values(items))catalog.set(it.id,it.model);
@@ -415,6 +455,7 @@
           if(!catalog.has(k))catalog.set(k,names[k]||sites[k]?.shape||'Posy');
         }
         for(const [,shape] of T.treasures)catalog.set(shape,shape);
+        for(const s of T.wildlife.list)catalog.set('wild/'+s.id,'wild/'+s.id);
         const catalogScene=new G.Scene(),tile=72,cols=Math.ceil(Math.sqrt(catalog.size)),size=cols*tile;
         const light=new G.DirectionalLight(0xfff1ce,.84);light.position.set(-7,10,6);
         catalogScene.add(light,new G.HemisphereLight(0xfff8ff,0xffe3bb,.88));
@@ -422,7 +463,10 @@
         eye.position.z=20;
         let i=0;
         for(const model of catalog.values()){
-          const obj=spawn(model);catalogScene.add(obj);
+          const animal=model.startsWith('wild/');
+          const obj=animal?T.animalModel(model.slice(5)):spawn(model);
+          if(animal)T.animalPose(obj,.19);
+          catalogScene.add(obj);
           obj.rotation.set(.39,-.43,-.11,'XYZ');
           const bounds=new G.Box3().setFromObject(obj),s=bounds.getSize(new G.Vector3());
           const f=.84/Math.max(s.x,s.y,.01);

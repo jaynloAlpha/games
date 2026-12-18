@@ -75,7 +75,10 @@
       dry=Math.max(0,dry-dt);
       pace=smooth(pace,speed,16);
       const walk=unit(pace*.61),run=T.smooth(4.15,6.35,pace),stop=sin(PI*brake/.32);
-      const call=sin(PI*g.honk/.74),peck=sin(PI*g.peck/.38),defend=l.display;
+      const chest=game.trip.explore?.opening;
+      const pull=chest?T.unlatch(chest.t).pull:0;
+      const release=chest?sin(PI*T.smooth(.39,.93,chest.t)):0;
+      const call=sin(PI*g.honk/.74),peck=Math.max(sin(PI*g.peck/.38),pull),defend=l.display;
       const proud=unit(((g.proud||0)-game.time)/1.32);
       const strut=sin(PI*proud)*(1-walk)*(1-defend);
       const reaction=game.trip.road;
@@ -99,7 +102,7 @@
       const surprise=game.npcs.some(n=>n.mode==='chase'&&T.dist(n,g)<3.6);
       alert=smooth(alert,surprise&&!defend?1:0,8);
       const wingBeat=l.flap>0?unit(l.flap*4):0;
-      const opening=Math.max(startle*.61,strut*.29,wingBeat,defend,run*.34,stop*.49,call*.24,abs(shake)*.42);
+      const opening=Math.max(release*.78,startle*.61,strut*.29,wingBeat,defend,run*.34,stop*.49,call*.24,abs(shake)*.42);
       spread=smooth(spread,opening,opening>spread?12:8);
       if(spread<.001)spread=0;
       phase=spread>.025?phase+dt*(flying?5.2+4.6*sin(.96*t):defend>.4?6.5+run*2:13):0;
@@ -118,8 +121,8 @@
       else floorY+=T.clamp(ground-floorY,-dt*2.65,dt*3.3);
       hero.position.set(g.x,floorY+hop*hop*(reaction.heat?.27:.106)+liftOff*(4.32+.119*sin(t*2.7))+(l.ride?.385+T.boatBob(t):water*(-.466+.032*sin(t*4.6))-.37*dip),g.z);
       hero.rotation.set(1.09*dip,g.yaw+drag*PI,0,'YXZ');
-      body.position.set(-.034*sway,.614+.014*sin(t*2.2)+stepRise+.061*call-.106*quiet-.215*sleep-.093*tuck+.045*stop+.065*strut+.149*startle-.052*push+.019*spread*sin(phase-.71),.063*stop-.086*startle);
-      body.rotation.set(.177*liftOff+.022*walk+.08*run+.114*push+.034*spread*sin(phase-.47)-.195*stop-.163*strut-.14*startle+.081*peck-.137*drag,.075*shake,.056*sway-.133*lean+.074*shake);
+      body.position.set(-.034*sway,.614-.113*pull+.133*release+.014*sin(t*2.2)+stepRise+.061*call-.106*quiet-.215*sleep-.093*tuck+.045*stop+.065*strut+.149*startle-.052*push+.019*spread*sin(phase-.71),.063*stop-.086*startle);
+      body.rotation.set(.206*pull-.21*release+.177*liftOff+.022*walk+.08*run+.114*push+.034*spread*sin(phase-.47)-.195*stop-.163*strut-.14*startle+.081*peck-.137*drag,.075*shake,.056*sway-.133*lean+.074*shake);
       neck.rotation.set(.63*stretch+.585*peck-.32*stop-.34*startle-.14*strut-.23*curl-.16*call*(1-defend)-.158*alert,
         look*.215+1.21*curl,.069*shake-.095*lean-.061*sway);
       throat.rotation.set(.39*stretch+.194*push+.53*peck+.12*focus-.18*alert+.34*curl,look*.24+curl*.8,.19*shake);
@@ -132,7 +135,7 @@
         scarf.rotation.set(-.56*neck.rotation.x-.11*run+flutter*sin(8.3*t+.5*phase)+.08*stop,
           .18*lean+flutter*sin(6.4*t)+.15*shake,.032*cos(5.4*t)-.13*lean);
       }
-      const open=unit(call*(1+.12*(g.streak||0))+.48*defend);
+      const open=unit(.32*pull+.59*release+call*(1+.12*(g.streak||0))+.48*defend);
       top.rotation.x=-.312*open;jaw.rotation.x=.546*open+(g.holding?.1:0);
       for(const {d,leg,foot,wing,eye} of halves){
         eye.scale.y=Math.max(.055,1-sleep-unit(1-abs((t+1.21)%3.4-.125)/.094));

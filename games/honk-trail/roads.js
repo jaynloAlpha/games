@@ -99,6 +99,10 @@
     const sound=k=>send('sound',k);
     function spark(q,color='gold',n=9,h=.78){send('burst',{x:q.x,z:q.z,h},color,n);}
     function flash(q,c='gold',tone='chime'){q.pulse=.62;spark(q,c);sound(tone);}
+    function sing(s,j){
+      const q=s.parts[j];q.pulse=.62;spark(q,'gold');
+      send('voice',T.wildlife.chorus[j],1.32);
+    }
     function state(p){
       if(!states.has(p))states.set(p,create(p,e.lit.has(p.id)));
       return states.get(p);
@@ -293,7 +297,7 @@
         case 10:
           if(call&&j>=0&&j<3&&s.beat>=2){
             if(j===s.notes[s.progress]){
-              flash(s.parts[j],'gold',['pick','chirp','chime'][j]);
+              sing(s,j);
               if(++s.progress===4)done(s);
             }else sound('drop');
             s.age=0;s.beat=-1;
@@ -380,7 +384,7 @@
         case 10:
           if(s.beat<2&&s.age>(s.beat+1)*.82+.48){
             const j=[0,1,2].filter(i=>i!==s.notes[s.progress])[++s.beat];
-            if(j!==undefined)flash(s.parts[j],'gold',['pick','chirp','chime'][j]);
+            if(j!==undefined)sing(s,j);
           }break;
         case 11:
           if(s.follow){
@@ -406,6 +410,6 @@
       }
       if(s)puzzle(s,dt);
     }
-    return Object.assign(r,{tick,state,actions,skill,use,hint,replay});
+    return Object.assign(r,{tap(q){if(!r.lock)strike(q);},tick,state,actions,skill,use,hint,replay});
   };
 })(globalThis.Trail);

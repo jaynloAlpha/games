@@ -17,7 +17,7 @@
   ].map(([name,title,x,z,color,grass,tree,gift],i)=>({name,title,x,z,color,grass,tree,gift,i}));
   // Let ridges and inlets interrupt the borders. The meadow shader uses
   // the same two displacements and interpolates the colour across the pass.
-  const benefits=['风羽顺风延长至 20 秒','引路鸟常伴左右','游水加速 67%','完成活动多获 10 秒顺风',
+  const benefits=['风羽顺风延长至 20 秒','穿环疾风延长 3 秒','游水加速 67%','完成活动多获 10 秒顺风',
     '野外陆地移速提高 21%','野外轻步加速 60%','飞行速度提高 5 米每秒','风羽拾取范围扩大到 4.2 米'];
   regions.forEach(r=>r.benefit=benefits[r.i]);
   function bearing(x,z){
@@ -82,7 +82,8 @@
   }
   function height(x,z){
     const foundation=base(x,z),raw=foundation+(T.wild?rise(x,z,foundation):0),group=terraces.get(zoneKey(x,z));
-    const y=T.wild?.townHeight?T.wild.townHeight(x,z,raw):raw;
+    const hill=T.wild?.terrain?T.wild.terrain(x,z,raw):raw;
+    const y=T.wild?.townHeight?T.wild.townHeight(x,z,hill):hill;
     if(group)for(const {p,size,radius,h} of group){
       const d=hypot(p.x-x,p.z-z);
       if(d<radius){
@@ -230,12 +231,14 @@
         const model=n<count?regions[zone].tree:n<count+3?'Hedge':n<count+9?'Verge':n<count+13?'rock':'Posy';
         const o={x,z,model,size,yaw,zone};
         if(n<count&&riddles.some(p=>hypot(x-p.x,z-p.z)<10.4))continue;
+        if(T.wild.reserve?.(x,z,1))continue;
         props.push(o);if(n<count)trees.push(o);
       }
       const x=x0+5+rand()*22,z=z0+5+rand()*22;
       if(inside(x,z)&&!refuge(x,z)&&free(x,z,5)&&!trees.some(o=>hypot(o.x-x,o.z-z)<1.8))
         feathers.push({x,z,id:'f'+key});
     }
+    if(T.wild.populate)T.wild.populate(data,insideTown);
     if(cells.size>=180)cells.delete(cells.keys().next().value);
     cells.set(key,data);return data;
   }
@@ -244,6 +247,7 @@
   // field, including the breaks for paths and the sloping lips of ponds.
   function cover(x,z,y=T.land(x,z)){
     if(edge(x,z)<8||y<-.54||!inside(x,z))return 0;
+    if(T.wild.reserve?.(x,z,0))return 0;
     const town=T.wild.inTown(x,z,1);
     if(town&&(town.i!==2||y>.32||hypot(x-town.p.x,z-town.p.z+4.65)<4.3))return 0;
     const wave=sin(.327*x+.228*z+1.17*cos(.164*z))+.79*sin(.483*z-.374*x)+.44*cos(.93*x+.72*z);
@@ -295,7 +299,7 @@
       if(p.riddle===6&&hypot(u+2.55,v+1.22)<.33+margin)return true;
       if(p.riddle===5&&[-1,1].some(sign=>hypot(x-p.x-sign*1.55,z-p.z+.2)<.42+margin))return true;
     }
-    if(T.wild.townBlocked(x,z,margin))return true;
+    if(T.wild.townBlocked(x,z,margin)||T.wild.ruinWall?.(x,z,margin))return true;
     return cell(ix(x),iz(z)).trees.some(o=>(o.x-x)**2+(o.z-z)**2<(.24*o.size+margin)**2);
   }
   function nearby(x,z,r){

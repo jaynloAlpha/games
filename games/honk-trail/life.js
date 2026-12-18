@@ -13,8 +13,8 @@
     function friend(id){friends.add(id);if(friends.size>=4)secret('friend');}
     function effect(k,t){effects[k]=clock()+t;}
     const active=k=>effects[k]>clock();
-    function makePet(key,x,z,scale=1,yaw=0){
-      animals.push({key,x,z,base:pos(x,z),scale,yaw,stride:0,route:[],plan:0,phase:animals.length*1.789});
+    function makePet(key,x,z,scale=1,yaw=0,species){
+      animals.push({key,x,z,species,base:pos(x,z),scale,yaw,stride:0,route:[],plan:0,phase:animals.length*1.789});
     }
     for(const [id,label,model,x,z,who,targets] of T.cargo){
       item(id,label,model,x,z,T.foodStands[id]?.[1]??.076,who);destinations[id]=targets.split(' ');
@@ -46,9 +46,10 @@
     });
     for(let i=0;i<3;i++){
       makePet('Sheep',-22+i*1.31,-18.2,.88);
-      makePet('Duck',-4+i,20.77,.78);makePet('Minnow',-6+i,22+.23*Math.cos(i*3),.96,-1.29+.34*i);
-      makePet('Bird',-15.32+.76*i,20.71-.42*i,.94);
-      makePet('Butterfly',14+i,20.4,1.37);
+      makePet('Duck',-4+i,20.77,[.78,.836,.73][i]);animals.at(-1).coat=i;
+      makePet('Minnow',-6+i,22+.23*Math.cos(i*3),.96,-1.29+.34*i);
+      makePet('Bird',-15.32+.76*i,20.71-.42*i,.87,0,['pigeon','hoopoe','magpie'][i]);
+      makePet('Butterfly',14+i,20.4,.84,0,['tiger','darter','morpho'][i]);
     }
     const ducks=animals.filter(a=>a.key==='Duck');
     makePet('Dog',-16,-13,1.17);makePet('Dog',-13,19);
@@ -254,6 +255,7 @@
     }
     function ecology(dt){
       for(const a of animals){
+        if(a.caught||a.hiddenUntil>clock())continue;
         const t=clock()+a.phase;
         let target=a.base,attract=null,speed=1.43,roam=.95;
         const key=a.key;
@@ -270,7 +272,8 @@
         }
         if(key==='Bird'){
           // Keep flying until the bird has cleared the table and can land.
-          const startled=effects.crash-clock()>3.75;
+          if((g.honk>.63||g.rush)&&dist(g,a)<2.47)a.startle=clock()+1.49;
+          const startled=effects.crash-clock()>3.75||clock()<a.startle;
           const flying=startled||active('plates')||(a.altitude>0&&map.blocked(a.x,a.z,true,.48));
           const targetHeight=startled?1.87:flying?1.16:0;
           a.altitude=(a.altitude||0)+clamp(targetHeight-(a.altitude||0),-dt*2.8,dt*5.6);
@@ -293,6 +296,10 @@
             const required={plates:['roll','cafeBirds'],hollow:['nut','nuts'],trough:['apple','grazing'],lily:['bread','ducks'],bowl:['fish','catch']}[attract];
             if(required&&l[attract+'Food']===required[0])complete(required[1]);
           }
+        }
+        if(a.nipped>clock()&&a.fleeTo){target=a.fleeTo;speed=3.15;roam=0;}
+        if(key==='Minnow'&&!g.quiet&&!l.dive&&(g.rush||g.honk>.41)&&dist(a,g)<2.3){
+          target=pos(a.x+1.3*(a.x-g.x),a.z+1.3*(a.z-g.z));speed=3.8;roam=0;
         }
         if(!attract&&dist(a,g)<2.45&&(l.flap>.1||g.honk>.18)&&key!=='Minnow'){
           target=pos(a.x+1.5*(a.x-g.x),a.z+1.5*(a.z-g.z));speed=3.1;
@@ -341,6 +348,8 @@
       l.period=l.clock<50?'清晨':l.clock<200?'上午':l.clock<325?'午后':l.clock<387?'黄昏':'夜晚';
       l.weather=t%175<115?'晴':t%175<151?'小雨':'彩虹';
     }
+    const looseItems=Object.values(items);
+    let deferred=0;
     function tick(dt){
       const t=clock();setSky();tickOven(t);
       l.rain=clamp(l.rain+(l.weather==='小雨'?1:-1)*dt*.75,0,1);
@@ -349,7 +358,8 @@
       if(T.wild.edge(g.x,g.z)<=0&&T.area(g)===5&&l.period==='夜晚')secret('owl');
       if(effects.echo&&t>=effects.echo){effects.echo=0;secret('echo');}
       if(npcs.filter(n=>n.mode==='listen'&&n.heard>t-.56).length>=2)secret('choir');
-      if(wet(g.x,g.z)||l.ride)l.braced=false;
+      const swimming=wet(g.x,g.z);
+      if(swimming||l.ride)l.braced=false;
       l.windup=l.braced?l.windup+dt:0;
       if(l.windup>=.21&&l.windup-dt<.21)send('sound','hiss');
       const spread=l.windup>.21;
@@ -363,7 +373,7 @@
         if((dist(g,sites.plates)<2&&!active('crash'))||(dist(g,sites.sail)<2&&!active('wind')))flap();
       }
       for(const k of ['dive','duck','flap','high'])l[k]=Math.max(0,l[k]-dt);
-      if(!wet(g.x,g.z))l.dive=0;
+      if(!swimming)l.dive=0;
       else if(g.holding)secret('bathe');
       if(active('autoDive')&&wet(g.x,g.z)){effects.autoDive=0;requestDive();}
       if(l.dive>0&&dist(g,sites.glint)<1.46){complete('watch');sendWatch();}
@@ -395,8 +405,8 @@
       const flour=dist(g,sites.flourBag);
       if(flour<.67)dustFeet();
       else if(flour>1.04)l.dusted=false;
-      if(wet(g.x,g.z))l.steps=l.flour=0;
-      if((l.flour>0||l.rain>.26)&&!wet(g.x,g.z)&&g.stride-(l.lastStep||0)>2.66){
+      if(swimming)l.steps=l.flour=0;
+      if((l.flour>0||l.rain>.26)&&!swimming&&g.stride-(l.lastStep||0)>2.66){
         l.foot=-(l.foot||1);
         prints.push({x:g.x,z:g.z,t,yaw:g.yaw,side:l.foot,white:l.flour>0,strength:l.flour>0?Math.min(1,l.flour*.25):1});
         if(l.flour>0)l.flour--;
@@ -406,7 +416,7 @@
       while(prints.length&&t-prints[0].t>6)prints.shift();
       if(l.high>0&&items.roll.state==='home')items.roll.h=1.523;
       else if(items.roll.state==='home')items.roll.h=items.roll.home.h;
-      for(const o of Object.values(items))if(o.state==='ground'&&wet(o.x,o.z)){
+      for(const o of looseItems)if(o.state==='ground'&&wet(o.x,o.z)){
         if(!o.floats)o.h=-.19;
         else{
           const dz=dt*.52;
@@ -415,7 +425,12 @@
           }
         }
       }
-      tickMotion(dt);ecology(dt);
+      tickMotion(dt);
+      // Keep unattended animal routines alive at 6 Hz outside the valley.
+      deferred+=dt;
+      if(T.wild.edge(g.x,g.z)<10||deferred>=.16){
+        ecology(deferred);deferred=0;
+      }
     }
     function sendWatch(){if(l.foundWatch)return;l.foundWatch=true;send('burst',sites.glint,'gold');}
     function interrupt(){
@@ -437,7 +452,14 @@
       if(done.has('hat')&&done.has('crown'))return '偷帽专家';
       return done.size>=4?'山谷捣蛋家':'初来乍到';
     }
-    return Object.assign(l,{setSky,hot,inOven,action,alarm,secret,nextFood,collect,find,decorate,place,call,spread:flap,brace,ability,away,tick,active,interrupt,title});
+    function feedCat(meal){
+      friend('fish');
+      if(meal===sites.bowl){
+        l.bowlFood='fish';effect('bowl',14);
+      }else friend('Cat');
+      send('save');
+    }
+    return Object.assign(l,{swim,feedCat,setSky,hot,inOven,action,alarm,secret,nextFood,collect,find,decorate,place,call,spread:flap,brace,ability,away,tick,active,interrupt,title});
   }
   T.life=life;
 })(globalThis.Trail);

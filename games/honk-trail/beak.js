@@ -1,0 +1,166 @@
+// Contact is separate from a call. A nip never rings a nearby bell, solves
+// a sound puzzle or confiscates an NPC's cargo.
+(function(T){
+  'use strict';
+  const W=T.wild,{dist,wet,pos}=T;
+  T.beak=function(g,life,trip,map,npcs,items,sites,act,emit,send,clock){
+    const {angle}=T,{fauna,towns,road}=trip;
+    const cat=life.animals.find(a=>a.key==='Cat'),shoal=life.animals.filter(a=>a.key==='Minnow');
+    const field=[],cargo=Object.values(items),stations=Object.values(sites);
+    const fixed=new Map();
+    for(const p of map.decor){
+      if(p.model==='Verge'||p.model==='Garden')continue;
+      const k=W.code(W.ix(p.x),W.iz(p.z));
+      if(!fixed.has(k))fixed.set(k,[]);
+      fixed.get(k).push(p);
+    }
+    let ready=0,lastX=Infinity,lastZ=Infinity;
+    // Only allocate swimmers within sight. The same positions drive the
+    // water shader, the catch test and the mouth attachment.
+    function pools(t){
+      if(Math.abs(lastX-g.x)+Math.abs(lastZ-g.z)<6)return;
+      lastX=g.x;lastZ=g.z;
+      for(let i=field.length-1;i>=0;i--)if(dist(g,field[i])>21)field.splice(i,1);
+      if(W.edge(g.x,g.z)<-15)return;
+      const x=Math.floor(g.x/6),z=Math.floor(g.z/6);
+      for(let r=0;r<=2&&field.length<4;r++){
+        for(let i=x-r;i<=x+r&&field.length<4;i++)for(let j=z-r;j<=z+r&&field.length<4;j++){
+          if(Math.max(Math.abs(i-x),Math.abs(j-z))!==r)continue;
+          const rand=W.random(i,j,821),a=i*6+1+rand()*4,b=j*6+1+rand()*4;
+          if(W.edge(a,b)<3||!W.inside(a,b)||T.land(a,b)>-.52||field.some(q=>q.i===i&&q.j===j))continue;
+          field.push({i,j,x:a,z:b,base:pos(a,b),phase:rand()*6.28,yaw:rand()*6.28,stride:0,key:'Minnow'});
+        }
+      }
+    }
+    function tick(dt){
+      const t=clock();pools(t);
+      for(const a of field){
+        if(a.caught||a.hiddenUntil>t)continue;
+        const r=t*.94+a.phase;
+        life.swim(a,a.base.x+1.43*Math.sin(r),a.base.z+.97*Math.cos(r*.69),1.68,dt);
+      }
+      if(g.minnow&&(trip.flight||life.ride||t>g.minnow.until))release(false);
+    }
+    function feeding(){
+      return dist(g,cat)<1.65?cat:dist(g,sites.bowl)<1.68?sites.bowl:null;
+    }
+    function release(offer){
+      const a=g.minnow,meal=offer&&feeding();
+      a.caught=false;g.minnow=null;g.peck=.38;
+      const sameWater=wet(g.x,g.z)&&!trip.flight&&!life.ride&&
+        ('i' in a?W.edge(g.x,g.z)>3:W.edge(g.x,g.z)<=0);
+      if(meal){
+        life.feedCat(meal);send('sound','meow');send('burst',meal,'pink',8);
+        a.hiddenUntil=clock()+15;
+      }else if(sameWater){
+        Object.assign(a,pos(g.x,g.z),{yaw:g.yaw,vx:Math.sin(g.yaw)*2,vz:Math.cos(g.yaw)*2});
+        send('sound','splash');send('burst',g,'blue',9);
+      }else{
+        // Out of water a wriggling fish slips free and returns to its pool.
+        send('sound','bubble');send('burst',g,'blue',6);
+      }
+      if(!sameWater||meal)Object.assign(a,a.base,{vx:0,vz:0});
+      else if(dist(a,a.base)>4)a.base=pos(a.x,a.z);
+      a.safe=clock()+1.1;
+    }
+    // Rank contacts in the forward half circle, but allow close side bites
+    // for touch players. A target behind a wall cannot be bitten.
+    function target(){
+      if(g.holding||life.ride||trip.flight||trip.explore.busy())return;
+      if(g.minnow)return {p:feeding()||g,type:'release',word:feeding()?'喂猫':wet(g.x,g.z)?'放生':'送回'};
+      const dx=Math.sin(g.yaw),dz=Math.cos(g.yaw),t=clock(),water=wet(g.x,g.z);
+      let best=Infinity,hit;
+      function offer(p,type,word,r=1.42,extra=0){
+        const x=p.x-g.x,z=p.z-g.z;
+        if(Math.abs(x)>r||Math.abs(z)>r)return;
+        const d=Math.sqrt(x*x+z*z),ahead=x*dx+z*dz;
+        if(d>r||ahead<-.23&&d>.79&&type!=='fish')return;
+        const score=d-.27*ahead+extra;
+        if(score>=best||!Number.isFinite(score))return;
+        if(!['plant','tree','hard','site'].includes(type)&&!map.sight(g,p))return;
+        hit={p,type,word};best=score;
+      }
+      function fish(a){
+        if(!a.caught&&!(a.safe>t||a.hiddenUntil>t))offer(a,'fish','抓鱼',life.dive?2.12:1.58,life.dive?-1.6:-.14);
+      }
+      if(water){
+        for(const a of shoal)fish(a);
+        for(const a of field)fish(a);
+      }
+      for(const n of npcs)if(!(n.safe>t))offer(n,'person','咬裤脚');
+      for(const list of [towns.view?.people,towns.street?.neighbours]){
+        if(list)for(const n of list)if(!(n.safe>t))offer(n,'local','咬裤脚');
+      }
+      for(const list of [life.animals,towns.view?.animals,towns.street?.fauna]){
+        if(list)for(const a of list)if(a.key!=='Minnow'&&!(a.safe>t||a.altitude>1.27))offer(a,'pet','逗一逗',1.62,.15);
+      }
+      if(towns.friend&&!(towns.friend.safe>t))offer(towns.friend,'pet','嬉戏',1.85,.44);
+      for(const a of fauna.plaza)if(!a.flee)offer(a,'plaza','逗鸟');
+      for(const a of fauna.active.values())if(a.visibility>.4&&!a.escape&&a.y<1.58)offer(a,'wild','轻啄');
+      for(const o of cargo)if(['home','ground','placed'].includes(o.state)&&!life.inOven(o)&&o.target!=='pump')
+        offer(o,'item',o.loud?'敲一敲':'叼起',1.39,.31);
+      for(const p of stations)if((p.verb&&!(p.id==='glint'&&life.foundWatch))||['gate','pump','tree','clock','flock'].includes(p.id))
+        offer(p,'site',p.verb==='push'?'拱动':p.id==='clock'?'敲钟':p.id==='flock'?'赶羊':'碰一碰',Math.min(1.94,p.range),.53);
+      if(hit)return hit;
+      if(Math.abs(road.cover)>.39)return {p:g,type:'grass',word:'拨草'};
+      function decor(list){
+        if(!list)return;
+        for(const p of list){
+          if(Math.abs(p.x-g.x)>1.6||Math.abs(p.z-g.z)>1.6)continue;
+          if(/^Tree/.test(p.model))offer(p,'tree','啄树',1.5);
+          else if(/Hedge|Posy|Plant|Flower|Bush/.test(p.model))offer(p,'plant','拨弄',1.32);
+          else offer(p,'hard','敲一敲',1.31,.31);
+        }
+      }
+      const i=W.ix(g.x),j=W.iz(g.z);
+      decor(fixed.get(W.code(i,j)));decor(W.cell(i,j).props);decor(towns.street?.b.props);
+      if(!hit&&W.ix(g.x+dx*1.54)!==i)decor(fixed.get(W.code(W.ix(g.x+dx*1.54),j)));
+      if(!hit&&W.iz(g.z+dz*1.54)!==j)decor(fixed.get(W.code(i,W.iz(g.z+dz*1.54))));
+      if(!hit&&map.blocked(g.x+dx*1.04,g.z+dz*1.04))offer(pos(g.x+dx*.89,g.z+dz*.89),'hard','敲一敲');
+      return hit;
+    }
+    function snap(){
+      const t=clock(),hit=target();
+      if(t<ready||!hit)return false;
+      const {p,type}=hit;
+      ready=t+.43;
+      if(p!==g)g.yaw=angle(g,p);
+      g.peck=.38;g.snooze=0;
+      switch(type){
+        case 'release':release(true);break;
+        case 'fish':
+          p.caught=true;p.until=t+25;g.minnow=p;life.dive=0;
+          send('sound','bubble');send('burst',p,'blue',11);break;
+        case 'person':case 'local':
+          p.yaw=angle(p,g);p.safe=t+2.16;p.react=1.54;p.nipped=t+.48;
+          if(type==='person'){
+            p.flinch=.54;p.unfazedUntil=t+3;p.think=0;
+          }
+          emit(g,5.2);send('sound','nip');send('burst',p,'flour',5);break;
+        case 'plaza':case 'wild':case 'pet':
+          p.nipped=t+.46;p.safe=t+1.22;
+          if(type==='plaza')p.flee=.01;
+          else if(type==='wild'){p.cool=5;p.away=angle(g,p);p.escape=.001;p.reply=0;}
+          else{
+            p.fright=1.53;p.plan=0;p.startle=t+1.46;
+            if(p===towns.friend)p.playUntil=trip.age+.46;
+            p.fleeTo=pos(p.x+2.2*Math.sin(g.yaw),p.z+2.2*Math.cos(g.yaw));
+          }
+          if(p.species||type!=='pet')send('voice',p.species||p.id,1);
+          send('sound',({Sheep:'baa',Cat:'meow',Dog:'bark',Hen:'cluck',Duck:'paddle',Bird:'wings'})[p.key]||'rustle');
+          send('burst',p,'leaf',4);break;
+        case 'item':case 'site':
+          if(type==='item'&&p.loud){send('sound','clatter');emit(g,5.8);}
+          else act(p);
+          break;
+        case 'tree':road.tap(p);emit(g,3);break;
+        case 'grass':case 'plant':
+          road.wave=.91;road.center=pos(g.x,g.z);
+          send('sound','rustle');send('burst',p,'leaf',9);emit(g,2.2);break;
+        case 'hard':send('sound','knock');emit(g,4.8);send('burst',p,'flour',4);break;
+      }
+      return true;
+    }
+    return {snap,target,tick,field,release};
+  };
+})(globalThis.Trail);

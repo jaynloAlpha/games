@@ -155,7 +155,7 @@
       vec4 sparkle=mix(texture2D(creekTile,reflection+glints.xy),texture2D(creekTile,reflection+glints.zw),lake);
       // Sway the tapered tails below the ripples. The school follows the
       // simulation, including the bread crumbs the player drops upstream.
-      if(q.y>14.){
+      {
         for(int i=0;i<${school.value.length};i++){
           vec4 fish=school[i];
           vec2 p=q-fish.xy+.155*wobble;
@@ -506,7 +506,7 @@
         const {clock:t,rain}=game.life;
         for(let i=0;i<fish.length;i++){
           const a=fish[i];
-          school.value[i].set(a.x,a.z,sin(a.yaw),cos(a.yaw));
+          school.value[i].set(a.caught||a.hiddenUntil>game.time?999:a.x,a.z,sin(a.yaw),cos(a.yaw));
         }
         const d=game.sites.boat;
         boat.value.set(d.x,d.z,sin(d.yaw||0),cos(d.yaw||0));

@@ -62,7 +62,16 @@
         const b=bloom(o,u,h,v,c,.77+.15*sin(j*5.1));b.rotation.x=.35;b.rotation.z=.4*sin(j);
       }
     }
-    function animal(o,key,size=1){
+    function animal(o,key,size=1,coat=0){
+      if(key==='Bird'||key==='Butterfly'||key==='Egret'){
+        const bird=T.liveAnimal(key==='Bird'?'magpie':key==='Egret'?'egret':'morpho');
+        o.add(bird);bird.scale.multiplyScalar(size);
+        return (a,t,lift=0)=>{
+          bird.position.set(a.x,W.footing(a.x,a.z)+lift,a.z);bird.rotation.y=a.yaw||0;
+          const air=T.smooth(.12,.59,lift);
+          T.animalPose(bird,t,air,(1-air)*max(0,sin(2.3*t))**4);
+        };
+      }
       const m=node(o);m.scale.setScalar(size);
       const wings=[],feet=[];let head,tail;
       if(key==='Bee'){
@@ -83,22 +92,17 @@
           for(const z of [-.16,.16])feet.push(ball(m,leaf,side*.16,.073,z,.086,.054,.14));
         }
         for(let j=0;j<4;j++)ball(m,honey,0,.24,.145-j*.104,.046);
-      }else if(key==='Egret'){
-        for(const side of [-1,1])feet.push(pole(m,bark,.097*side,.34,0,.026,.69));
-        ball(m,white,0,.73,0,.24,.25,.499);
-        for(let j=0;j<7;j++)ball(m,white,0,.82+j*.095,.264+.091*sin(j*.92),.109,.147,.109);
-        head=node(m,0,1.47,.26);
-        ball(head,white,0,0,0,.159,.15,.209);ball(head,honey,0,-.02,.295,.066,.052,.26);
-        for(const side of [-1,1])ball(head,bark,side*.121,.043,.105,.03);
       }else{
         const body=prop(m,key,0,0,0,1),part=id=>body.getObjectByName(key+id);
+        if(key==='Duck')T.duckCoat(body,coat);
         head=part('Head');tail=part('Tail');
         for(let k=0;k<4;k++)feet.push(part('Foot'+k));
-        for(const side of ['L','R'])wings.push(part((key==='Bird'?'Wing':'')+side));
+        for(const side of ['L','R'])wings.push(part(side));
       }
       return (a,t,lift=0)=>{
         const walk=min(1,(a.speed||0)*1.47),beat=sin(a.stride||0)*walk;
-        const fly=key==='Bee'||key==='Butterfly'||key==='Bird'&&lift>.12;
+        const fly=key==='Bee';
+        if(a.nipped>game.time)lift+=.25*sin(PI*(a.nipped-game.time)/.46);
         m.position.set(a.x,W.footing(a.x,a.z)+lift+(fly?.073*sin(t*4.46):key==='Duck'&&T.wet(a.x,a.z)?-.142+.017*sin(3*t):abs(beat)*(key==='Rabbit'?.168:.043)),a.z);
         m.rotation.set(.026*beat,a.yaw||0,fly?.09*sin(2.6*t):.022*beat,'YXZ');
         const graze=key==='Sheep'?(1-walk)*max(0,sin(t*1.67)):0;
@@ -141,7 +145,8 @@
       const smile=bone('Smile');
       return t=>{
         const step=sin(n.stride)*(n.walkMix||0);
-        m.position.set(n.x,W.footing(n.x,n.z)+.046*abs(step)+s.cheer*.079*abs(sin(t*8)),n.z);m.rotation.y=n.yaw;
+        const hop=n.nipped>game.time?.214*sin(PI*(n.nipped-game.time)/.48):0;
+        m.position.set(n.x,W.footing(n.x,n.z)+hop+.046*abs(step)+s.cheer*.079*abs(sin(t*8)),n.z);m.rotation.y=n.yaw;
         chest.rotation.x=(n.workMix||0)*(.14+.071*sin(3.43*t))+.042*abs(step);
         chest.rotation.z=.049*step;
         face.rotation.x=.08+.076*sin(t*2.16);face.rotation.y=.167*sin(t*1.41+n.shift);
@@ -274,7 +279,7 @@
       const chimney=house(fixed,p);
       surrounds(fixed,p);
       const people=s.people.map(n=>inhabitant(actors,n,s));
-      const pets=s.animals.map(a=>animal(actors,a.key,a.key==='Duck'?.94:1));
+      const pets=s.animals.map((a,i)=>animal(actors,a.key,a.key==='Duck'?.94:1,i%3));
       const carol=[];
       const bearing=node(actors);
       for(let k=0;k<2;k++)box(bearing,honey,k?.107:-.107,0,0,.32,.075,.086).rotation.z=(k?-1:1)*.64;

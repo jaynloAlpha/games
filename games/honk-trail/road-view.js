@@ -158,7 +158,7 @@
           ball(m,i%2?0xe7ba60:0xc38942,.78*sin(a),.151+.026*sin(8*a),.62*cos(a),.24,.086,.089).rotation.y=a;
         }
         for(const side of [-1,1]){
-          const chick=prop(m,'Duck',side*.422,.142,-.21,.74);
+          const chick=T.duckCoat(prop(m,'Duck',side*.422,.142,-.21,.74),side===1?1:2);
           chick.rotation.y=side*-.75;
         }
       }
@@ -238,8 +238,13 @@
       }
       if(['robin','finch','bluebird'].includes(k)){
         const h=[.64,1.12,.84][j];stump(m,h,.356);
-        const bird=prop(m,'Bird',0,h,0,1.55);hoop(m,[red,gold,blue][j],h-.136,.377);
-        animate=t=>{bird.position.y=h+q.pulse*.83;bird.rotation.y=.31*sin(2*t+j);};
+        const bird=T.liveAnimal(T.wildlife.chorus[j]);m.add(bird);
+        bird.scale.multiplyScalar(1.46);hoop(m,[red,gold,blue][j],h-.136,.377);
+        animate=t=>{
+          const singing=sin(PI*q.pulse/.62);
+          bird.position.y=h+.036+singing*.38;bird.rotation.y=.31*sin(2*t+j);
+          T.animalPose(bird,t+j*.27,singing*.79,0,singing);
+        };
       }
       if(k==='repeat'){stump(m,.33,.487);prop(m,'Bell',0,.341,0,.778);}
       return t=>{

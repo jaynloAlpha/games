@@ -1,5 +1,35 @@
 # 嘎嘎山道 · 美术工作流
 
+## 第十七版 · 动作、声音和离线更新
+
+- [beak.js](../../games/honk-trail/beak.js) 按距离、朝向和遮挡选择目标。动作入口共用 `snap()`。加新动物时先定义它能做什么、受惊持续多久、何时回家，再加动作和声音。模型的装饰零件不参与独立判定。
+- [抓鱼](preview-v17-v3.jpg) 用鱼影本身的位置做判定。湖面由 `brook.js` 画鱼影，野外水域由 `highlands.js` 画鱼影。抓住后隐藏原鱼影，在头部矩阵下挂一条会摆尾的鱼。叼着的活鱼是临时状态，村民看守的任务鱼仍沿用物品存档。[咬裤脚](preview-v17-v2.jpg) 会触发后仰和短暂躲避，工作道具在举手时收起。
+- [sound.js](../../games/honk-trail/sound.js) 实践了三个原则。第一，玩家主动发出的声音优先，嘎叫短暂压低背景，提示音与动作共用一组。第二，让声音说明环境，近水才有水滴，雨天才有雨声，乐句有停顿，追逐使用短节奏。第三，控制疲劳和开销，首次点击后启用音频，三组音量可记忆，短噪声复用一个缓冲区，脚步限频，输出压缩，页面隐藏时暂停。设计参考 [MDN 网页游戏音频指南](https://developer.mozilla.org/en-US/docs/Games/Techniques/Audio_for_Web_Games) 和 [Web Audio 最佳实践](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Best_practices)。
+- 主叫、短叫和回声来自 Kinoton 的 [Canada Geese Honks](https://freesound.org/people/Kinoton/sounds/423346/)（CC0）。[剪辑说明](../../games/honk-trail/art/honk-credits.txt) 记录原始片段与处理方式。单声道 WAV 每段占 0.4 秒，动作音和配乐由 Web Audio 生成。检查时听一次单叫、三次连叫、雨中追逐和靠水脚步，确认安静时没有持续底噪。
+
+### 发布和缓存
+
+在仓库根目录执行 `python art-source/honk-trail/release.py`。版本号在脚本开头，后缀根据实际内容生成。按依赖顺序更新素材、加载脚本、样式和入口，再由 [worker.js](worker.js) 生成游戏目录的 `sw.js`。不要手改生成结果。新增独立加载的素材时同时更新 `release.py` 和 `bundle.py`。
+
+部署前用 `python art-source/honk-trail/release.py --check` 检查清单是否过期。站点只长期缓存带内容指纹的静态文件。入口和更新脚本允许复核。浏览器后台安装时逐个校验 SHA-256，缺少文件或校验失败都保留旧版本，等旧页面关闭后才激活新版本并清理本游戏的旧缓存。小游戏的存档在独立的本机存储中。
+
+### 性能回归
+
+`node art-source/honk-trail/bench.cjs` 可在末尾指定另一份游戏目录。每组预热一轮，随后取五次中位数。一次本机对照中，重复巡逻 175 次从 13.25 ms 到 0.37 ms，村内 1800 步从 74.62 ms 到 66.37 ms，野外从 95.65 ms 到 62.01 ms。巡逻缓存包含门、羊圈和锁的状态，移动路径返回副本。
+
+同一浏览器在 960 × 540 广场和林地各预热 6 帧、采样 16 帧。按画面累计所有绘制通道，广场调用从 742 次降至 601 次，林地从 193 次降至 135 次。林地三角形从 289024 降至 182562。两个版本的帧间隔中位数都约 16.7 ms。重复寻路的加速不能外推到整帧。
+
+## 第十六版 · 山谷生灵
+
+[物种表和栖息地](../../games/honk-trail/wildlife.js) 管理 24 种生灵、群飞、受惊与应答。[模型和动作](../../games/honk-trail/wildlife-view.js) 分开控制头颈、上下喙、肩翅、翼尖、尾羽和足。图鉴用原始模型，场景用一只动物一次绘制的蒙皮模型。每个顶点随原关节运动，实例共享几何但保留独立姿态。[静止](preview-v16-d0.jpg) 和 [展翅](preview-v16-d1.jpg) 需要同时检查轮廓。用 `test-wildlife.cjs` 验证两套模型的姿态，以及轻步观察、天气、存档和合唱。
+
+## 第十五版 · 遗迹寻珍
+
+- [explore.js](../../games/honk-trail/explore.js) 定义四处近村遗迹、山脊、八面登高旗和每区六种物藏。新遗迹前的道路和机关周围都要留出鹅能走过的空隙。移动建筑时一起调整 `plot` 里的墙、`ruinWall` 里的支柱和 `reserve` 的留白。宝箱使用同一组位置做碰撞和交互。
+- [explore-view.js](../../games/honk-trail/explore-view.js) 复用九类建筑组合。水轮、衣绳、铜钟、浮标和箱盖需要单独运动。近村四处有专属机关，十二处旧谜题沿用各自的完成条件。野外重复出现的断墙和塔楼提供参照，只有珍藏册中的十六处有宝箱。山顶远眺才显示三层雾中远山，山脚依实际地表高度淡出。
+- [gander.js](../../games/honk-trail/gander.js) 和箱盖共用 `T.unlatch` 的时间。先看喙向搭扣探出的瞬间，再看抬头时箱盖能否让开，最后检查佩戴在围巾上的胸针。[开箱](preview-v15-c1.jpg) · [钟寺竖屏](preview-v15-p2.jpg) · [山顶](preview-v15-t6.jpg)。
+- 从仓库根目录运行 `node art-source/honk-trail/test-explore.cjs`。需要核对开箱曲线时加一个 CSV 输出路径。测试中的步行计时从出生点算到遗迹入口，后续解谜、开箱和读档另作断言。检查图鉴时按 B，另测触屏横竖屏切换、面板滚动、左手移动时右手按键，以及 Safari 长按游玩区域。
+
 ## 第十四版 · 山野奇遇
 
 - [wild.js](../../games/honk-trail/wild.js) 负责地面起伏、树种分布和草层密度。植被和躲藏判定共用 `cover`，正值是草，负值是湿地芦苇。调整坡地时保留聚落地基、主路和泉眼的游泳深度。树冠覆雪分五档，撞树掉雪按同一气候权重判断。

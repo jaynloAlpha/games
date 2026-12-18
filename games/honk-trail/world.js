@@ -2,14 +2,14 @@
 (function (root) {
   'use strict';
   const clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
-  const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+  const dist=(a,b)=>Math.sqrt((a.x-b.x)**2+(a.z-b.z)**2);
   const pos=(x,z)=>({x,z});
   function smooth(a,b,x){ const q=clamp((x-a)/(b-a),0,1); return q*q*(3-2*q); }
   function stream(z){ return -3+1.18*Math.sin(z*.232); }
   const crossings=[-14,2,16];
   function bridge(x,z){ return crossings.some(v=>Math.abs(z-v)<1.33 && Math.abs(x-stream(v))<3.65); }
-  function lake(x,z){return Math.hypot((x+4)/8.45,(z-22.56)/4.72);}
-  function dock(x,z){return Math.hypot(x+12.1,z-22)<1.52||x>=2.1&&x<=5.4&&Math.abs(z-21.32)<.86;}
+  function lake(x,z){return Math.sqrt(((x+4)/8.45)**2+((z-22.56)/4.72)**2);}
+  function dock(x,z){return (x+12.1)**2+(z-22)**2<1.52**2||x>=2.1&&x<=5.4&&Math.abs(z-21.32)<.86;}
   // The creek widens into two pools before the survey-grid transition.
   // Signed distance is shared by the ground, water mesh and swim test.
   function springBank(x,z){
@@ -22,6 +22,7 @@
   }
   function wet(x,z){
     if(Math.abs(z)>32||Math.abs(x)>48)return land(x,z)<-.27;
+    if(x>5||x< -13)return false;
     if(Math.abs(z)>24&&Math.abs(x-stream(z))<6.2)return land(x,z)<-.27;
     return !dock(x,z)&&!bridge(x,z)&&(Math.abs(x-stream(z))<1.91||lake(x,z)<1);
   }
@@ -86,6 +87,10 @@
     return raw;
   }
   function floor(x,z){
+    if(Math.abs(z)>32||Math.abs(x)>48){
+      const h=land(x,z);
+      return h<-.27?-.265:h;
+    }
     if(dock(x,z))return .14;
     if(bridge(x,z)) return .062+.19*Math.max(0,1-Math.pow((x-stream(crossings.find(v=>Math.abs(z-v)<1.33)))/3.65,2));
     return wet(x,z)?-.265:land(x,z);
@@ -249,13 +254,19 @@
       }
       return best;
     }
+    // One scratch grid per world. The generation tag avoids clearing
+    // 16,065 cells and allocating three typed arrays on every detour.
+    const prev=new Int32Array(count),cost=new Float32Array(count);
+    const visited=new Uint32Array(count),done=new Uint32Array(count);
+    let generation=0;
     function segment(a,b,human){
       ox=Math.round(a.x+b.x)*.5;oz=Math.round(a.z+b.z)*.5;
       if(clear(a,b,human))return [pos(b.x,b.z)];
       const first=near(a,human),last=near(b,human,a);
       if(!first||!last)return [];
-      const start=index(first),end=index(last),prev=new Int32Array(count).fill(-1);
-      const cost=new Float32Array(count).fill(Infinity),heap=[];
+      const start=index(first),end=index(last),heap=[];
+      if(++generation>0xffffffff){generation=1;done.fill(0);visited.fill(0);}
+      prev[start]=-1;visited[start]=generation;
       function push(k,f){
         let i=heap.length;
         while(i>0&&heap[(i-1)>>1].f>f){heap[i]=heap[(i-1)>>1];i=(i-1)>>1;}
@@ -275,22 +286,22 @@
         }
         return top.k;
       }
-      const done=new Uint8Array(count);
       cost[start]=0;push(start,0);
       while(heap.length){
-        const k=pop();if(done[k])continue;done[k]=1;
+        const k=pop();if(done[k]===generation)continue;done[k]=generation;
         if(k===end)break;
         const p=point(k);
         for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
           if(!i&&!j)continue;
           const q=pos(p.x+i*.5,p.z+j*.5),l=k+i+j*width;
-          if(l<0||l>=count||done[l]||k%width+i<0||k%width+i>=width||blocked(q.x,q.z,human))continue;
+          if(l<0||l>=count||done[l]===generation||k%width+i<0||k%width+i>=width||blocked(q.x,q.z,human))continue;
           const c=cost[k]+(i&&j?1.414:1);
-          if(cost[l]<=c||!clear(p,q,human))continue;
+          if(visited[l]===generation&&cost[l]<=c||!clear(p,q,human))continue;
+          visited[l]=generation;
           cost[l]=c;prev[l]=k;push(l,c+2*dist(q,last));
         }
       }
-      if(!done[end])return [];
+      if(done[end]!==generation)return [];
       const chain=[];
       for(let i=end;i!==-1;i=prev[i])chain.unshift(point(i));
       if(clear(last,b,human))chain.push(pos(b.x,b.z));
@@ -302,7 +313,21 @@
       }
       return result;
     }
+    // Recurring work shifts share routes. Include all moving barriers in
+    // the key and always return independent waypoints for follow()/shift().
+    const patrols=new Map();
     function path(a,b,human=false){
+      if(!human||Math.abs(a.x)>38||Math.abs(a.z)>26||Math.abs(b.x)>38||Math.abs(b.z)>26)return plan(a,b,human);
+      const key=a.x+','+a.z+','+b.x+','+b.z+','+(+gate.open+2*fold.open+4*lock.open);
+      let route=patrols.get(key);
+      if(!route){
+        route=plan(a,b,human);
+        if(patrols.size>=192)patrols.delete(patrols.keys().next().value);
+        patrols.set(key,route);
+      }
+      return route.map(p=>pos(p.x,p.z));
+    }
+    function plan(a,b,human){
       if(!Number.isFinite(b.x+b.z))return [];
       const goal=pos(clamp(b.x,-W.X,W.X),clamp(b.z,-W.Z,W.Z));
       const n=Math.max(1,Math.ceil(dist(a,goal)/32));

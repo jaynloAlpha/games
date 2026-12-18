@@ -355,9 +355,12 @@
     const treats=l.treasures.map(p=>[p,spawn(p.shape)]);
     // Fish are drawn below the highlights in the water material.
     const pets=l.animals.filter(a=>a.key!=='Minnow').map(a=>{
-      const m=spawn(a.key);m.scale.setScalar(a.scale);
+      const m=a.species?T.liveAnimal(a.species):spawn(a.key);
+      if(a.species)scene.add(m);
+      if(a.key==='Duck')T.duckCoat(m,a.coat);
+      m.scale.multiplyScalar(a.scale);
       return {a,m,feet:[0,1,2,3].map(k=>m.getObjectByName(a.key+'Foot'+k)),
-        head:m.getObjectByName(a.key+'Head'),tail:m.getObjectByName(a.key+'Tail'),wings:['L','R'].map(k=>m.getObjectByName(a.key+(a.key==='Bird'?'Wing':'')+k))};
+        head:m.getObjectByName(a.key+'Head'),tail:m.getObjectByName(a.key+'Tail')};
     });
     const animateBakery=bakery(scene,game,spawn,put,near,props);
     const locked=put(spawn('Rail'),sites.lock);
@@ -490,7 +493,7 @@
         }
         if(d.m)d.m.visible=near(sites.nest);
       }
-      for(const {a,m,feet,tail,wings,head} of pets){
+      for(const {a,m,feet,tail,head} of pets){
         m.visible=near(a,23);
         if(!m.visible)continue;
         if(a.key==='Duck'){
@@ -503,13 +506,18 @@
         }
         const air=a.key==='Butterfly',floating=T.wet(a.x,a.z),flight=a.altitude>0;
         const beat=sin(a.stride),walking=a.speed>.12,phase=t+a.phase;
-        const rabbit=a.key==='Rabbit',bird=a.key==='Bird',sheep=a.key==='Sheep';
+        const rabbit=a.key==='Rabbit',sheep=a.key==='Sheep';
         const hop=walking?(rabbit?.164:.054)*Math.abs(beat):0;
         const h=air?1+.36*sin(t*2+a.phase):flight?a.altitude*(1+.088*sin(phase*6)):floating?-.153+.027*sin(3*phase):hop;
         put(m,a,h);m.rotation.y=a.yaw;
+        if(a.species){
+          const lift=air?1:T.smooth(0,.37,h);
+          T.animalPose(m,phase,lift,walking||flight?0:Math.max(0,sin(phase*4))**5);
+          continue;
+        }
         const graze=sheep&&!walking?Math.max(0,sin(phase*1.37)):0;
         if(head){
-          const peck=(bird||a.key==='Hen')&&!walking?Math.max(0,sin(phase*4))**5:0;
+          const peck=a.key==='Hen'&&!walking?Math.max(0,sin(phase*4))**5:0;
           head.rotation.x=.92*graze+.78*peck+.071*sin(3*phase)-.083*Number(walking);
           head.rotation.y=.32*sin(phase*2)*(walking?.26:1);
           if(sheep)head.position.y=.602-.246*graze;
@@ -520,7 +528,6 @@
           f.rotation.x=floating?.54+sign*.53*sin(6*t):walking?.54*beat*sign:0;
         });
         if(tail)tail.rotation.y=(a.key==='Dog'?.77:.32)*sin(phase*(walking?9:4));
-        wings.forEach((w,i)=>{if(w)w.rotation.z=(i?1:-1)*(air||flight?sin(t*16):-.81+.077*sin(phase*3));});
       }
       for(const [k,id,col] of [['bubbles',game.items.soap.target||'tub','blue'],['pot','pot','flour'],['wind','sail','call']])
         if(l.active(k)&&near(sites[id])&&Math.random()<dt*6)burst(sites[id],col,3);

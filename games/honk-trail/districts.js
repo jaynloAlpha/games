@@ -519,7 +519,8 @@
       if(d.buddy>=0&&!e.flight&&!active&&e.inside){
         if(!d.friend||dist(d.friend,g)>12)d.friend={...pos(g.x-1.21,g.z+.48),yaw:g.yaw,stride:0};
         const a=d.friend;
-        if(dist(g,a)>1.53)steer(a,g,min(10,dist(a,g)*3.6),dt);
+        if(a.playUntil>e.age&&a.fleeTo&&!W.solid(a.fleeTo.x,a.fleeTo.z,.22))steer(a,a.fleeTo,3.78,dt);
+        else if(dist(g,a)>1.53)steer(a,g,min(10,dist(a,g)*3.6),dt);
         else{a.speed=0;a.yaw=T.turn(a.yaw,T.angle(a,g),min(1,dt*4));}
       }else d.friend=null;
     }

@@ -76,7 +76,7 @@
         if(!list.length)return;
         const m=new G.InstancedMesh(geometry[i],material,list.length);
         list.forEach((matrix,j)=>m.setMatrixAt(j,matrix));
-        m.frustumCulled=false;m.receiveShadow=true;scene.add(m);a.cover.push(m);
+        T.patchBounds(m);m.frustumCulled=false;m.receiveShadow=true;scene.add(m);a.cover.push(m);
       });
     }
     return {seed,update(){
@@ -87,22 +87,35 @@
   function landTiles(scene,mobile,surface,game){
     const chunks=new Map(),tide={value:0};
     const plane=new G.PlaneGeometry(32,32).rotateX(-PI/2);
+    const poolFish={value:Array.from({length:4},()=>new G.Vector4(10000,10000,0,1))};
     const lake=new G.MeshLambertMaterial();
     lake.onBeforeCompile=s=>{
-      Object.assign(s.uniforms,{pondTime:tide,brush:{value:T.pigment()}});
+      Object.assign(s.uniforms,{pondTime:tide,poolFish,brush:{value:T.pigment()}});
       s.vertexShader='varying vec2 pond;\n'+s.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n pond=(modelMatrix*vec4(position,1.)).xz;');
-      s.fragmentShader='varying vec2 pond;uniform float pondTime;uniform sampler2D brush;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      s.fragmentShader='varying vec2 pond;uniform float pondTime;uniform vec4 poolFish[4];uniform sampler2D brush;\n'+s.fragmentShader.replace('#include <color_fragment>',`
         vec2 uv=pond*vec2(.091,.19);
         vec3 wave=texture2D(brush,uv+vec2(.024,.031)*pondTime).rgb;
         vec3 ripple=texture2D(brush,uv*vec2(2.5,4.)+.17*wave.rg-vec2(.028,.018)*pondTime).rgb;
         float glint=smoothstep(.684,.769,ripple.g+.28*wave.b-.12);
         diffuseColor.rgb=mix(vec3(.018,.216,.302),vec3(.094,.572,.527),wave.r);
+        for(int i=0;i<4;i++){
+          vec4 f=poolFish[i];
+          vec2 off=pond-f.xy+.087*(wave.rg-.5);
+          if(dot(off,off)>.35)continue;
+          float v=dot(off,f.zw);
+          float u=dot(off,vec2(f.w,-f.z))+.105*sin(pondTime*8.+v*4.)*smoothstep(.02,.46,-v);
+          float back=1.-smoothstep(.77,1.12,length(vec2(u*(7.9-4.7*v),v*2.69)));
+          float tail=(1.-smoothstep(.0,.035,abs(u)+.63*(v+.257)))*smoothstep(-.51,-.43,v-abs(u)*.47);
+          diffuseColor.rgb*=1.-.69*back-.43*tail;
+          diffuseColor.rgb+=vec3(.15,.19,.12)*back*(1.-smoothstep(.0,.05,abs(u+.04)+abs(v-.073)*.2));
+        }
         diffuseColor.rgb+=vec3(.8,.87,.69)*glint+.33*(ripple.r-.48);
       `);
     };
     const herbs=new G.MeshLambertMaterial({vertexColors:true,side:G.DoubleSide});
     const leaves=[T.sprig(0),T.sprig(1)];
+    const distant=[T.sprig(0,true),T.sprig(1,true)];
     herbs.onBeforeCompile=s=>{
       s.uniforms.now=tide;s.uniforms.foot={value:visitor};
       s.vertexShader='uniform float now;uniform vec2 foot;\n'+s.vertexShader.replace('#include <begin_vertex>',`
@@ -132,6 +145,7 @@
       a.cover=lists.map((arr,k)=>{
         const mesh=new G.InstancedMesh(leaves[k],herbs,arr.length);
         arr.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));
+        T.patchBounds(mesh);mesh.userData.sprig=k;
         mesh.frustumCulled=false;mesh.receiveShadow=true;scene.add(mesh);return mesh;
       });
       rushes.seed(a);
@@ -161,6 +175,11 @@
     }
     let lastX,lastZ;
     return (p,t)=>{
+      for(let k=0;k<4;k++){
+        const a=game.beak.field[k],v=poolFish.value[k];
+        if(!a||a.caught||a.hiddenUntil>game.time)v.x=10000;
+        else v.set(a.x,a.z,sin(a.yaw),cos(a.yaw));
+      }
       tide.value=t%2048;rushes.update();visitor.set(p.x,p.z);
       const ci=W.ix(p.x),cj=W.iz(p.z),far=mobile?2:3;
       if(ci!==lastX||cj!==lastZ){
@@ -181,8 +200,12 @@
         }
       }
       for(const a of chunks.values())if(a.cover){
-        const show=hypot(a.x+16-p.x,a.z+16-p.z)<(mobile?29:37);
-        for(const m of a.cover)m.visible=show;
+        const d=hypot(a.x+16-p.x,a.z+16-p.z);
+        for(const m of a.cover){
+          m.visible=d<(mobile?29:37);
+          const k=m.userData.sprig;
+          if(k!==undefined)m.geometry=(d>24?distant:leaves)[k];
+        }
       }
     };
   }
@@ -297,7 +320,7 @@
       }
       // Familiar objects tell the story of each stop from walking height.
       const props=[
-        ['Crate','Hay'],['MailboxRoot','Parcel'],['Basket','Bird'],['Hay','Sheep'],
+        ['Crate','Hay'],['MailboxRoot','Parcel'],['Basket','Rush'],['Hay','Sheep'],
         ['Crate','Lantern'],['Hollow','Mushroom'],['Lantern','Lantern'],['Posy','Kite']
       ][i];
       for(let j=0;j<2;j++){
@@ -347,6 +370,10 @@
       }else prop(o,kind,0,0,0,1);
       return o;
     }
+    function resident(o,id,y,z=0){
+      const m=T.animalModel(id);m.position.set(0,y,z);
+      o.add(m);o.userData.resident=m;T.animalPose(m,0);
+    }
     function build(kind,i){
       const o=node(),c=W.regions[i]?.color||red;
       switch(kind){
@@ -364,7 +391,7 @@
             pole(o,wood,.67*sin(a),.438,.67*cos(a),.14,1.16);
           }
           ball(o,0x382027,0,.594,.766,.35,.414,.127);
-          prop(o,'Bird',0,1.08,0,1.25);break;
+          resident(o,'pecker',1.12);break;
         case 'chime':
           for(const x of [-.88,.88])pole(o,wood,x,1.02,0,.107,2.8);
           box(o,dark,0,2.32,0,2.4,.173,.257);
@@ -406,7 +433,7 @@
           for(let j=0;j<4;j++){
             const m=hoop(o,j%2?wood:dark,.107+j*.079,.48+j*.087);m.rotation.z=.058*sin(j);
           }
-          ball(o,0xbb893a,0,.178,0,.711,.176,.711);prop(o,'Bird',0,.29,-.42,1.24);break;
+          ball(o,0xbb893a,0,.178,0,.711,.176,.711);resident(o,'grouse',.29,-.32);break;
         case 'egg':ball(o,cream,0,.211,0,.17,.233,.17);ball(o,0xf1ae52,0,.23,.157,.045,.052,.024);break;
         case 'stars':{
           pole(o,dark,0,.759,0,.113,2.23);
@@ -443,7 +470,6 @@
           }
           hoop(o,gold,.123,.845);prop(o,'Kite',0,.529,0,.94).rotation.y=-.31;break;
         case 'plume':feather(o,gold);break;
-        case 'tip':feather(o,0xffcb38);break;
         case 'beacon':{
           const halo=mesh(o,ring,gold,0,0,0,.54,.54,.54);
           halo.material=halo.material.clone();halo.material.emissive.setHex(0xefa31b);
@@ -453,7 +479,7 @@
           break;
         }
         case 'trail':ball(o,0x917543,0,0,0,.094,.018,.115);break;
-        case 'friend':prop(o,'Bird',0,0,0,1.14);break;
+        case 'friend':return T.animalModel(T.wildlife.perches[i]);
         case 'rope':pole(o,cream,0,0,0,.031,1);break;
         default:return spawn(kind);
       }
@@ -466,6 +492,7 @@
     const draw=landTiles(scene,mobile,surface,game),kit=workshop(spawn),{build,tie}=kit;
     kit.canopy=canopy;
     const drawRoad=T.roadView(scene,game,kit,part);
+    const ruins=T.exploreView(scene,game,kit,mobile,part);
     const district=T.districtView(scene,game,kit,mobile);
     const e=game.trip,g=game.goose,pools=new Map(),a=new G.Vector3(),b=new G.Vector3();
     let veil,u,v,p;
@@ -480,7 +507,8 @@
         scene.add(obj);pool.list.push({obj,base:obj.scale.clone()});
       }
       const {obj,base}=pool.list[n];
-      obj.visible=true;obj.position.set(x,T.floor(x,z)+y,z);
+      if(obj.position.x!==x||obj.position.z!==z||obj.userData.level==null)obj.userData.level=T.floor(x,z);
+      obj.visible=true;obj.position.set(x,obj.userData.level+y,z);
       obj.rotation.set(0,yaw,0);obj.scale.copy(base).multiplyScalar(size);
       if(tall){
         const dx=x-p.x,dz=z-p.z,side=abs(dx*u-dz*v),along=dx*v+dz*u;
@@ -590,21 +618,20 @@
         const k=2.57-scatter;
         for(const sign of [-1,1]){
           const yaw=roost.yaw+sign*.57,x=roost.x+sin(yaw)*k*3.72,z=roost.z+cos(yaw)*k*3.72;
-          const bird=take('friend',x,z,roost.y+.64+2.1*k-T.floor(x,z),1-T.smooth(1.84,2.57,k),yaw);
-          for(const side of [-1,1]){
-            const wing=bird.getObjectByName(side<0?'BirdWingL':'BirdWingR');
-            if(wing)wing.rotation.z=side*(1.22+.71*sin(21*k+sign));
-          }
+          const bird=take('friend',x,z,roost.y+.64+2.1*k-T.floor(x,z),1-T.smooth(1.84,2.57,k),yaw,W.sector(roost.x,roost.z));
+          T.animalPose(bird,k+.26*sign,1,0,0,T.smooth(1.44,2,k));
         }
       }
       drawRoad(p,time);
+      veil=max(veil,ruins(p,time));
       veil=max(veil,district(p,time));
       for(const site of e.near){
         const {kind,x,z,i,id}=site,dist=T.dist(p,site),done=e.lit.has(id);
         if(site.haven||site.stop||site.scenery||kind==='riddle')continue;
         if(dist>(e.post(site)?78:36))continue;
         const o=take(kind,x,z,0,kind==='lamp'?1.45:1,0,i);
-        const {light,hull,fan,dial}=o.userData;
+        const {light,hull,fan,dial,resident}=o.userData;
+        if(resident)T.animalPose(resident,time,0,max(0,sin(time*2.5))**6);
         if(e.detour===site||done&&e.post(site)){
           const dy=kind==='summit'?3.8:kind==='lamp'?4.96:kind==='fan'?4.16:3.03;
           const halo=take('beacon',x,z,dy+.17*sin(time*3),e.detour===site?1.4:.59,p.yaw);
@@ -628,22 +655,6 @@
       for(const k of e.tracks){
         const h=k.sign*.137;
         take('trail',k.x+h*cos(k.yaw),k.z-h*sin(k.yaw),.028,1-T.smooth(1.83,3.6,e.age-k.t),k.yaw);
-      }
-      const target=e.guide;
-      if(target&&!g.holding){
-        const angle=T.angle(p,target),d=T.dist(p,target);
-        for(let i=0;i<4;i++){
-          const r=(e.flight?4:1.59)+(i+(time*1.35)%1)*(e.flight?2.3:.83);
-          if(r>d-.47)break;
-          const scale=.81*sin(PI*(i+(time*1.35)%1)/4)*(e.flight?1.74:1);
-          take('tip',p.x+sin(angle)*r,p.z+cos(angle)*r,(e.flight?3.8:.412)+.15*sin(3*time-i),scale,angle);
-        }
-        if(!e.towns.active&&!e.towns.friend&&(e.companion>0||e.has(1))&&d>3){
-          const r=min(d,4.41);
-          const m=take('friend',p.x+sin(angle)*r+.47*cos(angle),p.z+cos(angle)*r-.47*sin(angle),
-            (e.flight?4.44:1.6)+.24*sin(time*3.59),1,angle);
-          m.rotation.z=.132*sin(time*7);
-        }
       }
       for(const pool of pools.values())for(let i=pool.used;i<pool.list.length;i++)pool.list[i].obj.visible=false;
       return veil;

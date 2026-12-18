@@ -27,11 +27,24 @@
     }
     geo.computeVertexNormals();return geo;
   };
-  function sprig(kind){
+  function sprig(kind,far=false){
     const pos=[],idx=[],col=[];
     const bloom=kind===1,reed=kind===2;
     function oval(a,tilt,w,h,d,rise,tint,curve=0){
       const base=pos.length/3,c=new G.Color(tint).convertSRGBToLinear();
+      if(far){
+        // At a distance keep the curved, round-ended outline with three
+        // two-sided strips instead of sending the entire closed ellipsoid.
+        for(const [u,k] of [[-1,.26],[-.38,.92],[.54,.9],[1,.31]]){
+          const y=(u+.81)*h,z=curve*(u+1)**2,l=y*sin(tilt)+z*cos(tilt),light=.81+u*.17;
+          for(const x of [-k*w,k*w]){
+            pos.push(cos(a)*x+sin(a)*l,rise+y*cos(tilt)-z*sin(tilt),-sin(a)*x+cos(a)*l);
+            col.push(c.r*light,c.g*light,c.b*light);
+          }
+        }
+        for(let j=base;j<base+6;j+=2)idx.push(j,j+1,j+2,j+2,j+1,j+3);
+        return;
+      }
       for(let j=0;j<=4;j++){
         const t=j*PI/4,k=sin(t),u=-cos(t);
         for(let i=0;i<6;i++){
@@ -61,11 +74,20 @@
     geo.setIndex(idx);geo.computeVertexNormals();return geo;
   }
   T.sprig=sprig;
+  // r149 tests a shared geometry's bounds, not the translated instances.
+  // Give each static patch a world-space box, including space for wind sway.
+  T.patchBounds=function(mesh){
+    const box=new G.Box3(),a=new G.Vector3(),m=new G.Matrix4();
+    for(let i=0;i<mesh.count;i++){
+      mesh.getMatrixAt(i,m);box.expandByPoint(a.setFromMatrixPosition(m));
+    }
+    mesh.userData.patchBox=box.expandByScalar(1.94);
+  };
   T.groundCover=function(scene,groups){
     const mat=new G.MeshLambertMaterial({vertexColors:true,side:G.DoubleSide});
     const temp=new G.Object3D(),cells=[];
     groups.forEach((list,i)=>{
-      const geometry=sprig(i),bins=new Map();
+      const geometry=sprig(i),far=sprig(i,true),bins=new Map();
       for(const entry of list){
         const key=Math.floor(entry[0]/12)+16*Math.floor(entry[1]/12);
         if(!bins.has(key))bins.set(key,[]);
@@ -79,9 +101,16 @@
           temp.rotation.y=yaw;temp.scale.set(1.19*scale,scale,1.19*scale);
           temp.updateMatrix();m.setMatrixAt(j,temp.matrix);
         });
-        m.receiveShadow=true;m.frustumCulled=false;scene.add(m);cells.push({x,z,m});
+        T.patchBounds(m);
+        m.receiveShadow=true;m.frustumCulled=false;scene.add(m);cells.push({x,z,m,geometry,far});
       }
     });
-    return (p,range)=>{for(const {x,z,m} of cells)m.visible=Math.hypot(x-p.x,z-p.z)<range+8.6;};
+    return (p,range)=>{
+      for(const {x,z,m,geometry,far} of cells){
+        const d=(x-p.x)**2+(z-p.z)**2;
+        m.visible=d<(range+8.6)**2;
+        m.geometry=d>14*14?far:geometry;
+      }
+    };
   };
 })(globalThis.Trail,THREE);

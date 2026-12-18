@@ -7,7 +7,7 @@
   const jobs=[
     ['hat','旅人的帽子','把橘帽丢进石泉','hat','spring'],
     ['letter','花园秘信','把信箱里的信藏进花丛','letter','flowers'],
-    ['bread','午餐开饭','把摊上的面包送给蓝鸟','bread','birds'],
+    ['bread','午餐开饭','把摊上的面包送给喷泉旁的蓝山雀','bread','birds'],
     ['sheep','云羊蹦蹦跳','靠近广场西南草地上的羊群，嘎一声',null,'flock'],
     ['bell','钟楼二重奏','在钟楼门前大叫，让钟声回应',null,'clock'],
     ['hide','突然消失','被追时钻进开花的矮树丛',null,'flowers'],
@@ -46,7 +46,7 @@
     const sites={};
     function site(id,label,x,z,h,range=1.64){sites[id]={id,label,x,z,h,range};}
     site('spring','石泉',9,2,1.4,2.56);site('flowers','花丛',13.7,5.43,.9);
-    site('birds','蓝鸟',12.16,-.59,.65);site('flock','云羊',3.92,8.14,1.04,2.95);
+    site('birds','蓝山雀',12.16,-.59,.65);site('flock','云羊',3.92,8.14,1.04,2.95);
     site('clock','敲钟',9.3,-6.4,1.3,2.73);site('crate','果箱',-11.6,.25,.84);
     site('straw','稻草人',-18.35,.16,2.25);site('pump','水泵',-16.95,1.31,.96,1.65);
     site('gate','木门',-8.8,2,1.23,1.62);site('tree','苹果树',-10.17,5.77,1.68,2.64);
@@ -85,7 +85,7 @@
       it.owner.missing.delete(it.id);
     }
     function pickup(it){
-      if(!it||goose.holding||life.inOven(it)||!['home','ground','placed'].includes(it.state))return;
+      if(!it||goose.holding||goose.minnow||life.inOven(it)||!['home','ground','placed'].includes(it.state))return;
       const n=it.owner;
       const witnessed=see(n,goose);
       if(it.id==='roll'&&life.high>0&&it.state==='home'&&life.flap<=0){
@@ -178,7 +178,7 @@
       }
     }
     function actions(){
-      if(life.ride)return [];
+      if(life.ride||goose.minnow)return [];
       const list=[];
       if(goose.holding){
         if(!map.gate.open)list.push(sites.gate);
@@ -194,7 +194,9 @@
     function reach(p){return p.range||1.42;}
     function action(p){
       if(!p||dist(goose,p)>reach(p)+.18)return false;
-      if(p.road)trip.road.use(p);
+      if(goose.minnow)return snap();
+      if(p.findable)trip.explore.use(p);
+      else if(p.road)trip.road.use(p);
       else if(p.local)trip.towns.interact(p);
       else if(p.field)trip.act(p);
       else if(p.verb&&(!goose.holding||p.verb==='keep'||p.verb==='base'))life.action(p,honk);
@@ -212,15 +214,21 @@
       if(target&&list.includes(target)&&dist(goose,target)<reach(target))return target;
       return list.filter(a=>dist(goose,a)<reach(a)).sort((a,b)=>dist(goose,a)-dist(goose,b))[0];
     }
+    function snap(){
+      if(!beak.snap())return false;
+      pending=null;goose.route=[];return true;
+    }
     function use(){
+      if(goose.minnow){snap();return;}
       if(trip.detour&&trip.divert(trip.detour))return;
       if(life.ride){life.interrupt();send('sound','splash');return;}
       const p=nearest();pending=null;goose.route=[];
       if(p)action(p);
       else if(goose.holding)drop();
+      else if(!trip.road.current&&!trip.towns.active&&snap())return;
       else if(trip.road.current)trip.road.hint(trip.road.current);
       else if(trip.towns.assist())return;
-      else if(trip.inside&&trip.guide)trip.aim(trip.guide);
+      else if(trip.inside)trip.explore.listen();
       else send('tip','再靠近一点，或点一下想叼的东西');
     }
     function go(p,interact=false){
@@ -238,7 +246,7 @@
       if(goose.speed||goose.honk||life.flap||goose.peck)goose.snooze=0;
       goose.speed=0;goose.honk=Math.max(0,goose.honk-dt);goose.peck=Math.max(0,goose.peck-dt);
       const w=wet(goose.x,goose.z);
-      if(life.ride>0)return;
+      if(life.ride>0||trip.explore.busy())return;
       const speed=trip.speed((w?3.1:shy?1.78:fast?6.35:4.12)/(1+((goose.holding?.weight||1)-1)*.21));
       const ice=trip.towns.slide(dt,manual);
       if(ice)move(goose,ice.x,ice.z,dt,Math.min(speed,5.65)*Math.min(1,Math.hypot(ice.x,ice.z)));
@@ -331,6 +339,10 @@
     function think(n,dt){
       if(n.flinch>0){
         n.flinch=Math.max(0,n.flinch-dt);n.speed=0;
+        if(!n.flinch&&n.nipped>time-.2&&!n.carrying&&!n.focus&&['work','walk','listen'].includes(n.mode)){
+          n.last=pos(goose.x,goose.z);n.alert=3.6;
+          mode(n,'listen',2.54,n.last);
+        }
         const x=n.x-Math.sin(n.yaw)*dt*.86,z=n.z-Math.cos(n.yaw)*dt*.86;
         if(!map.blocked(x,z,true)){n.x=x;n.z=z;}
         return;
@@ -449,7 +461,7 @@
         gateTime=Math.max(0,gateTime-dt);
         if(!gateTime)map.gate.open=true;
       }else if(gateTime<0)gateTime=Math.min(0,gateTime+dt);
-      player(dt);life.tick(dt);trip.update(dt);
+      player(dt);life.tick(dt);trip.update(dt,time);beak.tick(dt);
       for(const n of npcs){
         n.elapsed=(n.elapsed||0)+dt;
         if(dist(n,goose)<19||n.elapsed>=.1||n.focus||n.carrying){
@@ -483,6 +495,7 @@
     }
     const life=T.life({map,goose,npcs,items,sites,item,site,destinations,complete,send,emit,mode,go,pickup,done,home:setHome,clock:()=>time});
     const trip=life.trip=T.expedition(goose,life,map,send,go,sites.oven);
+    const beak=T.beak(goose,life,trip,map,npcs,items,sites,action,emit,send,()=>time);
     const allItems=Object.values(items), verbs=Object.values(sites).filter(p=>p.verb);
     for(const n of npcs)n.owned=allItems.filter(o=>o.owner===n);
     function rest(){
@@ -509,7 +522,7 @@
       if(Number.isFinite(data.x)&&Number.isFinite(data.z)){
         const saved=pos(data.x,data.z);
         if(!map.blocked(data.x,data.z))Object.assign(goose,saved);
-        else if(T.wild.inTown(data.x,data.z))Object.assign(goose,map.near(saved,false)||goose);
+        else if(T.wild.inTown(data.x,data.z)||T.wild.ruinWall(data.x,data.z,.31))Object.assign(goose,map.near(saved,false)||goose);
       }
       if(jobs.some(j=>j[0]===data.tracked)&&!done.has(data.tracked))tracked=data.tracked;
       for(const [k,allowed] of Object.entries({memories:life.treasures.map(o=>o.id),stamps:T.secrets.map(s=>s[0]),food:T.feast,
@@ -523,7 +536,7 @@
       if(held){goose.holding=held;Object.assign(held,{state:'held',x:goose.x,z:goose.z});}
       trip.restore(data.expedition);life.foundWatch=done.has('watch');life.setSky();return true;
     }
-    return {trip,map,goose,npcs,items,sites,done,life,save,restore,rest,releaseItem(){pending=null;goose.route=[];drop();},nearest,actions,go,walk,honk,use,tick,guide,see,reach,
+    return {trip,beak,snap,map,goose,npcs,items,sites,done,life,save,restore,rest,releaseItem(){pending=null;goose.route=[];drop();},nearest,actions,go,walk,honk,use,tick,guide,see,reach,
       track(id){tracked=id;},get tracked(){return tracked;},get time(){return time;},
       get bell(){return bell;},get scatter(){return scatter;},get spray(){return spray;}};
   }

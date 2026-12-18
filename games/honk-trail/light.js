@@ -5,6 +5,11 @@
     // A camera crop sees the very same animated meshes as the main camera.
     // Only the goose and the item in its beak are in layer 1, never its shadow.
     const portrait=cam.clone(),center=new G.Vector3();
+    // Small render list sharing already computed world matrices. Never
+    // reparent the live objects, or traverse the landscape to draw the goose.
+    const closeup=new G.Scene();
+    closeup.matrixWorldAutoUpdate=false;closeup.fog=scene.fog;
+    closeup.children.push(sun,sky,hero);
     let carried=null;
     const include=m=>m.layers.enable(1),exclude=m=>m.layers.disable(1);
     hero.traverse(include);include(sun);include(sky);
@@ -12,18 +17,21 @@
       if(item===carried)return;
       if(carried)carried.traverse(exclude);
       if(item)item.traverse(include);
+      closeup.children.length=3;
+      if(item)closeup.children.push(item);
       carried=item;
     }
     function renderCrop(target,material=null){
-      const old=renderer.shadowMap.autoUpdate,clear=renderer.autoClear,bg=scene.background;
-      const override=scene.overrideMaterial,alpha=renderer.getClearAlpha();
+      const pass=portrait.layers.mask===2?closeup:scene;
+      const old=renderer.shadowMap.autoUpdate,clear=renderer.autoClear,bg=pass.background;
+      const override=pass.overrideMaterial,alpha=renderer.getClearAlpha();
       try{
         renderer.shadowMap.autoUpdate=false;
-        renderer.autoClear=!!target;scene.background=null;scene.overrideMaterial=material;
+        renderer.autoClear=!!target;pass.background=null;pass.overrideMaterial=material;
         if(target)renderer.setClearAlpha(0);
-        renderer.setRenderTarget(target);renderer.render(scene,portrait);
+        renderer.setRenderTarget(target);renderer.render(pass,portrait);
       }finally{
-        renderer.autoClear=clear;scene.background=bg;scene.overrideMaterial=override;
+        renderer.autoClear=clear;pass.background=bg;pass.overrideMaterial=override;
         renderer.setClearAlpha(alpha);renderer.shadowMap.autoUpdate=old;
       }
     }
@@ -233,7 +241,7 @@
       const y=cam.matrixWorld.elements;
       uniforms.worldY.value.set(y[1],y[5],y[9],y[13]);
       uniforms.stroke.value=T.clamp(size.y/(focus*tan)*.018,2.25,5.2);
-      const edge=low?288:576;
+      const edge=Math.min(low?288:576,Math.max(128,Math.ceil(span/32)*32));
       cut.setSize(edge,edge);renderCrop(cut);
       uniforms.veil.value=veil;
       if(veil>.005){portrait.layers.set(0);renderCrop(path);}
