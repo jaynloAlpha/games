@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-for(const id of ['world','wild','townships','explore','wildlife','chapter','life','districts','roads','expedition','beak','simulation'])
+for(const id of ['world','wild','townships','explore','wildlife','chapter','life','districts','roads','expedition','beak','roofs','caves','ecology','simulation'])
   require('../../games/honk-trail/'+id+'.js');
 const T=Trail,W=T.wild;
 function advance(s,t=.6){for(let i=0;i<t*50;i++)s.tick(.02);}

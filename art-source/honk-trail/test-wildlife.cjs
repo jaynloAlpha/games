@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs');
-for(const id of ['world','wild','townships','explore','wildlife','chapter','life','districts','roads','expedition','beak','simulation']){
+for(const id of ['world','wild','townships','explore','wildlife','chapter','life','districts','roads','expedition','beak','roofs','caves','ecology','simulation']){
   require('../../games/honk-trail/'+id+'.js');
 }
 const T=globalThis.Trail,W=T.wild,F=T.wildlife,step=1/40;
@@ -46,11 +46,18 @@ console.log('OK all 24 observed through quiet stance in their listed regions, re
 const lake=visit(-6.1,21.8),birds=lake.trip.fauna;
 const heron=[...birds.active.values()].find(q=>q.id==='egret'&&q.home.x===-7.15);
 assert.ok(heron);lake.honk();tick(lake,32);assert.ok(heron.air>.91&&heron.y>1);
-tick(lake,172);assert.equal(heron.air,0);assert.ok(T.dist(heron,heron.home)<.03);
+tick(lake,172);assert.equal(heron.air,0);assert.ok(T.dist(heron,heron.home)>3.6);
+tick(lake,687);assert.ok(heron.escape>0,'goose is still too close');
+Object.assign(lake.goose,{x:4.5,z:14.32});tick(lake,1130);
+assert.equal(heron.escape,0);assert.ok(T.dist(heron,heron.home)<3.6);
+assert.ok(heron.food&&T.dist(heron,heron.food)<1.6,'resumes stalking the shoal');
 const plaza=visit(12.03,.47);
 plaza.honk();tick(plaza,32);
 assert.ok(plaza.trip.fauna.plaza.every(a=>a.lift>.8));
-tick(plaza,124);assert.ok(plaza.trip.fauna.plaza.every(a=>a.lift===0));
+tick(plaza,124);assert.ok(plaza.trip.fauna.plaza.every(a=>a.lift===0&&a.away>.98));
+tick(plaza,658);assert.ok(plaza.trip.fauna.plaza.every(a=>a.away>.98));
+Object.assign(plaza.goose,{x:5,z:4});tick(plaza,490);
+assert.ok(plaza.trip.fauna.plaza.every(a=>!a.away&&!a.flee));
 const call=visit(8.05,1.53);events.length=0;call.honk();tick(call,38);
 assert.ok(events.some(([key,id])=>key==='voice'&&F.square.includes(id)),'plaza answers');
 events.length=0;

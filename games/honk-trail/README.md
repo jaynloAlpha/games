@@ -1,8 +1,41 @@
-# 嘎嘎山道 · 山谷生灵
+# 嘎嘎山道 · 洞天回响
 
 从石泉广场出发，沿溪去苹果农庄，也可以绕到面包街、邮局小巷、风车牧场、森林营地和湖畔码头。七个区域共用一张地图，途中不用切换场景。旧版仍可从 [classic.html](classic.html) 进入。
 
 制作过程与提示词记录见 [docs/honk-trail-prompt-process.md](../../docs/honk-trail-prompt-process.md)。
+
+## 第十九版 · 山谷配乐
+
+从石泉广场沿溪走向湖边，听听弦乐怎样交给吉他。再去野外乘风，从琥珀峡上空落到矿坊。短暂展翅、在湖岸折返都不会立刻换曲。回到同一片地面时，音乐从上一次的乐句附近接起。
+
+| 场景 | 曲目 |
+| --- | --- |
+| 石泉广场、其余村落和野外 | 01 · Goose Adventure |
+| 湖畔码头、白鹭泽 | 08 · Lakeside Village |
+| 琥珀峡和矿坊 | 13 · Amber Mine |
+| 持续乘风飞行 | 24 · Goose Chase |
+| 被附近村民追赶 | 25 · Feather Flight |
+
+按右上角的 **?** 可单独调节配乐。潜水、夜晚和听音机关附近，音乐会自动放轻。进入洞穴，地面乐曲渐隐，留下脚步、回声和机关声。单文件版已包含五首音乐，网页版会随当前版本一起缓存。
+
+## 第十八版 · 洞天回响
+
+按 **M** 选「三处洞天」，乘风到洞口，落地后按 **E** 进入。每座洞有七间相连的厅室。洞内按 **M** 看地图，实线能走，虚线还没通。点机关可以沿已打开的路走过去。随时能返回洞口，已经改变的水路、记下的乐句和送回去的种子都会保留。
+
+| 去哪里 | 值得留心的事 | 开箱后 |
+| --- | --- | --- |
+| [落潮水宫](../../art-source/honk-trail/preview-v18-water.jpg) | 潜过西井的栅栏，找到通往旧厅的梯子。回头看看同一个阀门能把水送到哪里 | 潜水多两秒 |
+| [暮钟石窟](../../art-source/honk-trail/preview-v18-chimes.jpg) | 东西两翼的乐句会留在主厅。看钟上的点数和地砖颜色，关掉声音也能解 | 野鸟应答的距离更远 |
+| 乘风花窖 | 让种子坐吊篮回入口，再找一条路把花粉送回去。注意帆的朝向 | 起飞后获得一段顺风 |
+
+**在[屋顶](../../art-source/honk-trail/preview-v18-roof.jpg)停一停**　飞到屋脊上空按 **F** 收翅。可以沿坡面走，走到檐外就落地，再按 **F** 也可以从屋顶起飞。
+
+**把一天过慢一点**　试试在同一个地方停留一会儿，看看谁会接着做什么。
+
+- 在湖边按 **R** 抓活鱼。等鱼衔稳再按 **R** 吃掉，接下来 16 秒游得更快。按 **E** 放生，靠近猫或猫碗则是喂猫。留心鱼群如何躲开大鹅，又怎样被渔夫撒的饵引回来。
+- 在牧场惊动羊，隔着围栏观察牧羊犬和牧羊人。去面包街吓跑桌边的鸟，站在原地等一等，再走远些。鸟会记住遇险处。
+- 26 处花圃分布在村里和八个聚落。蝴蝶、蜜蜂会授粉，大鹅也能帮忙。游泳后趁羽毛还湿去浇花。成熟时用 **R** 收籽，去另一片花圃按 **R** 播种。月下花房要等到黄昏。
+- 雨天去看邮差收信、面包师守炉、农夫疏通菜沟。居民忙着找东西或追鹅时，会先处理眼前的事。
 
 ## 第十七版 · 嘎声和鱼影
 
@@ -235,9 +268,9 @@
 - [world.js](world.js) 和 [chapter.js](chapter.js) 定义世界布局、寻路、区域、物品、居民、任务和秘密。
 - [simulation.js](simulation.js) 和 [life.js](life.js) 负责感知与追逐、机关和连锁反应、动物行为、昼夜天气及存档。
 - [landscape.js](landscape.js)、[turf.js](turf.js)、[meadow.js](meadow.js) 和 [brook.js](brook.js) 生成地面、植被、木桥和水面。[finishes.js](finishes.js) 和 [light.js](light.js) 负责材质与光照。[village-view.js](village-view.js)、[gander.js](gander.js) 和 [valley-view.js](valley-view.js) 处理相机、动作和特效。模型导出见 [美术工作流](../../art-source/honk-trail/WORKFLOW.md)。
-- [village.js](village.js) 和 [village.css](village.css) 管理输入和界面。[sound.js](sound.js) 使用 Web Audio 合成音效和音乐。Three.js r149、GLTFLoader 和字体子集均随游戏提供。
+- [village.js](village.js) 和 [village.css](village.css) 管理输入和界面。[sound.js](sound.js) 管理音效和混音，[music.js](music.js) 负责场景选曲、节拍和循环。Three.js r149、GLTFLoader 和字体子集均随游戏提供。
 
-在仓库根目录运行以下命令。第一项回归原有任务和居民行为，第二项验证同局完成七区任务、收集纪念品、秘密条件、存档恢复、果派出炉、面粉追踪、航线与中途下船。第三项检查地基、入口、大鹅步态、小鸭游动、镜头跟随和水纹偏移。第四项测试远行、十二处谜题、绕路、居民协作、地图边界和存档。第五项测试八处聚落及路上遇到的动物和植物。第六项检查聚落地基、门前通行、沿街活动、天气和两处泉潭。第七项验证居民步态、环境交互与不同解法。第八项从出生点步行到四处遗迹，检查开箱、胸针、旧存档、八座山顶和四十八种物藏。最后一项将游戏、模型、字体和许可打入指定的 HTML 文件。
+在仓库根目录运行以下命令。第一项回归原有任务和居民行为，第二项验证同局完成七区任务、收集纪念品、秘密条件、存档恢复、果派出炉、面粉追踪、航线与中途下船。第三项检查地基、入口、大鹅步态、小鸭游动、镜头跟随和水纹偏移。第四项测试远行、十二处谜题、绕路、居民协作、地图边界和存档。第五项测试八处聚落及路上遇到的动物和植物。第六项检查聚落地基、门前通行、沿街活动、天气和两处泉潭。第七项验证居民步态、环境交互与不同解法。第八项从出生点步行到四处遗迹，检查开箱、胸针、旧存档、八座山顶和四十八种物藏。最后一项将游戏、模型、字体、音乐和许可打入指定的 HTML 文件。
 
 ```bash
 node art-source/honk-trail/test-world.cjs
@@ -250,8 +283,12 @@ node art-source/honk-trail/test-reactions.cjs
 node art-source/honk-trail/test-explore.cjs
 node art-source/honk-trail/test-wildlife.cjs
 node art-source/honk-trail/test-beak.cjs
+node art-source/honk-trail/test-caves.cjs
+node art-source/honk-trail/test-roofs.cjs
+node art-source/honk-trail/test-ecology.cjs
 node art-source/honk-trail/test-audio.cjs
+node art-source/honk-trail/test-music.cjs
 python art-source/honk-trail/release.py --check
 node art-source/honk-trail/test-cache.cjs
-python art-source/honk-trail/bundle.py honk-valley-17.html
+python art-source/honk-trail/bundle.py honk-valley-19.html
 ```

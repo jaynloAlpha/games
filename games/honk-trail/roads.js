@@ -124,6 +124,7 @@
       spark(g,'gold',13);sound('wings');
     }
     function strike(q,s){
+      l.eco?.event('tree',q);
       r.tree=r.bump=q;r.impact=.56;r.lock=1.04;
       const snow=s||W.climate(q.x,q.z,6)>=.375||W.inTown(q.x,q.z)?.i===6;
       if(snow){
@@ -142,7 +143,7 @@
       if(abs(patch)<.35)return;
       const force=!!(g.honk>.39||l.flap>.38||g.rush&&g.speed>4.3);
       if(!force||r.wave)return;
-      r.wave=.91;r.center=T.pos(g.x,g.z);
+      r.wave=.91;r.center=T.pos(g.x,g.z);l.eco?.event('grass',g);
       spark(g,patch<0?'flour':'leaf',12,1.04);
       if(r.scatter||abs(patch)<.63)return;
       r.scatter=2.57;r.roost={x:g.x,z:g.z,y:T.floor(g.x,g.z),yaw:g.yaw};

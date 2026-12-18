@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-for(const name of ['world','wild','townships','explore','wildlife','chapter','life','districts','roads','expedition','beak','simulation'])require('../../games/honk-trail/'+name+'.js');
+for(const name of ['world','wild','townships','explore','wildlife','chapter','life','districts','roads','expedition','beak','roofs','caves','ecology','simulation'])require('../../games/honk-trail/'+name+'.js');
 const T=globalThis.Trail,W=T.wild;
 let notices=[];
 const game=T.newGame((kind,p)=>{if(kind==='field')notices.push(p);});

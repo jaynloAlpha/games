@@ -46,7 +46,7 @@
   const game=T.newGame(event),g=game.goose;
   let held=null,hover=null;
   function tip(words,duration=1.65){
-    $('notice').textContent=words;$('notice').hidden=false;noticeUntil=game.time+duration;
+    $('notice').textContent=words;$('notice').hidden=false;noticeUntil=game.time+game.cave.clock+duration;
   }
   function mark(){
     $('book').animate([{transform:'rotate(0)'},{transform:'rotate(-19deg) scale(1.3)'},{transform:'rotate(11deg)'},{transform:'rotate(0)'}],{duration:560});
@@ -89,7 +89,7 @@
   try{restored=game.restore(JSON.parse(localStorage.getItem(saveKey)));}catch{canSave=false;}
   function save(){
     if(!playing||resetting)return;
-    try{localStorage.setItem(saveKey,JSON.stringify(game.save()));lastSave=game.time;}
+    try{localStorage.setItem(saveKey,JSON.stringify(game.save()));lastSave=game.time+game.cave.clock;}
     catch{if(canSave)tip('浏览器没有存储空间，这一局只能暂时保留');canSave=false;}
   }
   window.addEventListener('pagehide',save);
@@ -114,6 +114,7 @@
     });
   }
   function fieldbook(which=0){
+    if(game.cave.active)return caveBook();
     const f=trip.explore,box=W.album;
     section('山野珍藏');
     const page=$('pages');
@@ -195,6 +196,7 @@
     }
   }
   function journal(area){
+    if(game.cave.active)return caveBook();
     page=(area+T.areas.length)%T.areas.length;
     section('捣蛋手册');
     const jobs=T.jobs.filter(j=>j[5]===page);
@@ -315,6 +317,7 @@
     function button(label,fn,cls=''){
       const b=document.createElement('button');b.textContent=label;b.className=cls;b.onclick=fn;menu.append(b);return b;
     }
+    button('三处洞天　'+game.cave.sites.filter(p=>game.cave.done(p.i)).length+'/3',caveBook,'way');
     button('遗迹与宝箱　'+trip.explore.badges.size+'/16',()=>fieldbook(),'way');
     if(puzzles){
       for(const p of [...W.riddles.slice(8),...W.riddles.slice(0,8)]){
@@ -418,6 +421,7 @@
     }
     dot(g,10,'white','#214832');
     const note=document.createElement('small');note.textContent=b.w+' × '+b.h+' 米　沿街发现 '+total+' / 3';menu.append(note);
+    button('三处洞天',caveBook,'way');
     button('八方人家',()=>worldAtlas(true),'gold');button('远行地图',()=>worldAtlas());
     button('山道谜题',()=>worldAtlas(false,true),'way');button('遗迹与宝箱',()=>fieldbook(),'way');
     button('回石泉广场',()=>walk(W.home),'way');
@@ -428,15 +432,58 @@
       walk(todo.find(o=>T.dist(o,cursor)<5.21)||cursor);
     };
   }
+  function caveBook(){
+    const c=game.cave;
+    if(!c.active){
+      panel('三处洞天','<div id="places"></div><p>选洞口乘风前往。落地后按 E 入洞。洞里的变化会保留，随时可以打开地图离开。</p>');
+      for(const site of c.sites){
+        const b=document.createElement('button');
+        b.textContent=(c.done(site.i)?'✓ ':'')+site.label+' · '+(c.done(site.i)?site.bonus:site.clue);
+        b.onclick=()=>{
+          close();
+          if(g.holding||g.minnow||L.ride){tip('先放下嘴里的东西或下船');return;}
+          trip.aim(site);
+        };
+        $('places').append(b);
+      }
+      return;
+    }
+    const i=c.active.i;
+    const names=[['分水厅','西井','引水阀','水轮厅','泄洪闸','东渠','珠室'],
+      ['三钟厅','西号','前句','穹顶','后句','东号','玉室'],
+      ['花圃','西风车','转帆台','中庭','种荚','吊篮','花门']][i];
+    const tones=c.cipher.map((h,j)=>c.has(j<2?4:8)?['西¹','中²','东³'][h]:'？');
+    const song=i===1?'<p>钟上的黑点代表音高　'+tones.join('　')+'　已应 '+c.state.song+'/4</p>':'';
+    panel(c.active.label,'<canvas id="map" width="780" height="584" style="max-height:50vh;width:100%;object-fit:contain" aria-label="洞内地图"></canvas><p>'+c.hint()+'</p>'+song+'<button class="gold" id="resumeCave">继续探索</button> <button id="exitCave">返回洞口</button>');
+    $('resumeCave').onclick=close;
+    $('exitCave').onclick=()=>{close();c.exit();save();};
+    const ctx=$('map').getContext('2d'),x=p=>390+p.x*19,z=p=>490+p.z*14;
+    ctx.fillStyle=['#19394a','#382b46','#203e38'][i];ctx.fillRect(0,0,780,584);
+    function circle(p,r,color){
+      ctx.fillStyle=color;ctx.beginPath();ctx.arc(x(p),z(p),r,0,2*Math.PI);ctx.fill();
+    }
+    for(const edge of c.edges){
+      ctx.lineWidth=11;ctx.strokeStyle=edge.open()?'#e8c484':'#827677';ctx.setLineDash(edge.open()?[]:[12,9]);
+      ctx.beginPath();ctx.moveTo(x(edge.a),z(edge.a));ctx.lineTo(x(edge.b),z(edge.b));ctx.stroke();
+    }
+    ctx.font='bold 23px sans-serif';ctx.textAlign='center';
+    c.rooms.forEach((p,j)=>{
+      circle(p,39,c.state.seen&(1<<j)?'#78a186':'#5b6b73');
+      ctx.fillStyle='#fff5ce';ctx.fillText(names[j],x(p),z(p)+8);
+    });
+    circle(g,11,'#ef7842');circle(g,7,'white');
+  }
   function atlas(){
+    if(game.cave.active)return caveBook();
     const b=W.inTown(g.x,g.z);
     if(b&&!trip.flight)streets(b);
     else if(W.edge(g.x,g.z)>0||trip.flight)worldAtlas();
     else villageAtlas();
   }
   function villageAtlas(){
-    panel('山谷地图','<div class="atlas-spread"><canvas id="map" width="912" height="624" aria-label="点地图上的目的地行走"></canvas><div id="places"><button id="homes" class="gold">八方人家</button><button id="ruins" class="gold">遗迹与宝箱</button><button id="further">远行地图</button><button id="launch">乘风出村</button></div></div><p>白点是你，橘点是居民，黄点是追踪目标。也可以点地图走动。</p>');
+    panel('山谷地图','<div class="atlas-spread"><canvas id="map" width="912" height="624" aria-label="点地图上的目的地行走"></canvas><div id="places"><button id="homes" class="gold">八方人家</button><button id="caves">三处洞天</button><button id="ruins" class="gold">遗迹与宝箱</button><button id="further">远行地图</button><button id="launch">乘风出村</button></div></div><p>白点是你，橘点是居民，黄点是追踪目标。也可以点地图走动。</p>');
     const puzzles=document.createElement('button');puzzles.textContent='山道谜题';puzzles.onclick=()=>worldAtlas(false,true);$('places').insertBefore(puzzles,$('further'));
+    $('caves').onclick=caveBook;
     $('ruins').onclick=()=>fieldbook();
     $('homes').onclick=()=>worldAtlas(true);
     $('further').onclick=()=>worldAtlas();
@@ -477,7 +524,7 @@
   }
   $('atlas').onclick=atlas;
   $('settings').onclick=()=>{
-    panel('山谷小贴士','<div id="mixer"></div><p>点地面走路，点目标互动。靠近鱼影、居民和小动物，按 R 或点出现的动作。潜水能抓更远的鱼，叼着鱼到猫碗边可以喂猫。近处物品会闪光，手册选中的目标可以在地图里查看。<br>手指在左半屏拖动，推到底就能跑。按住展翅再嘎叫，可以吓退面前的人。水中点同一键潜水。</p><p>按 B 或点地图里的「遗迹与宝箱」。切换轻步，在动物附近停下就能记录生灵。找到遗迹机关后可以开宝箱。手册里能换胸针、查物藏。<br>拖右半屏或鼠标右键转动视角，双指捏合或滚轮缩放。</p><p>地图里的「山道谜题」可以选地点和重玩。谜题旁按 F 扇风，E 或点「线索」查看提示。轻步能躲进高草，冲刺能撞落积雪。</p><p>在地图选「八方人家」拜访聚落。到达后按 M 看本地街巷，沿街有三处新发现。完成第一段就能飞回，完成第二段可带伙伴去野外。按 E 或点「线索」听居民提示。</p><p>广场旁的热气球带你乘风出村。野外按 F 起飞或收翅，靠近按 E 互动。飞行时在金环旁嘎叫可以加速。沿途按 E 探索，在地图里可继续行程。M 可切换远行地图，点亮的驿站能直接飞回。</p><p>方向键或 WASD 移动，Shift 冲刺，X 切换轻步，E 互动，空格嘎叫。F 展翅或潜水，C 查看手中物品的用途，M 地图，Q 手册。滚轮或双指缩放。</p><p>'+L.period+' · '+L.weather+'　已探索 '+L.seen.size+'/7 区　·　'+(canSave?'本机自动存档':'仅本次有效')+'<br>v'+buildId+(!hosted?' · 离线单文件':localReady?' · 已缓存':'')+'</p><button id="restart">重新开始</button><button class="gold" id="back">继续玩</button>');
+    panel('山谷小贴士','<div id="mixer"></div><p>点地面走路，点目标互动。靠近鱼影、居民和小动物，按 R 或点出现的动作。潜水能抓更远的鱼。抓住后按 R 吃鱼，短时间游得更快。按 E 放生，带到猫旁边可以喂猫。地图里选「三处洞天」探索洞穴，M 查看洞内通道。飞到屋顶上空按 F 收翅落脚。近处物品会闪光，手册选中的目标可以在地图里查看。<br>手指在左半屏拖动，推到底就能跑。按住展翅再嘎叫，可以吓退面前的人。水中点同一键潜水。</p><p>按 B 或点地图里的「遗迹与宝箱」。切换轻步，在动物附近停下就能记录生灵。找到遗迹机关后可以开宝箱。手册里能换胸针、查物藏。<br>拖右半屏或鼠标右键转动视角，双指捏合或滚轮缩放。</p><p>地图里的「山道谜题」可以选地点和重玩。谜题旁按 F 扇风，E 或点「线索」查看提示。轻步能躲进高草，冲刺能撞落积雪。</p><p>在地图选「八方人家」拜访聚落。到达后按 M 看本地街巷，沿街有三处新发现。完成第一段就能飞回，完成第二段可带伙伴去野外。按 E 或点「线索」听居民提示。</p><p>广场旁的热气球带你乘风出村。野外按 F 起飞或收翅，靠近按 E 互动。飞行时在金环旁嘎叫可以加速。沿途按 E 探索，在地图里可继续行程。M 可切换远行地图，点亮的驿站能直接飞回。</p><p>方向键或 WASD 移动，Shift 冲刺，X 切换轻步，E 互动，空格嘎叫。F 展翅或潜水，C 查看手中物品的用途，M 地图，Q 手册。滚轮或双指缩放。</p><p>'+L.period+' · '+L.weather+'　已探索 '+L.seen.size+'/7 区　·　'+(canSave?'本机自动存档':'仅本次有效')+'<br>v'+buildId+(!hosted?' · 离线单文件':localReady?' · 已缓存':'')+'</p><button id="restart">重新开始</button><button class="gold" id="back">继续玩</button>');
     for(const [key,caption] of Object.entries({music:'音乐',world:'环境和鸟鸣',action:'动作和提示'})){
       const row=document.createElement('label'),slider=document.createElement('input');
       row.textContent=caption;slider.type='range';slider.value=Math.round(sound.volume(key)*100);
@@ -511,7 +558,7 @@
     if(e.code==='KeyX'&&!e.repeat)$('quiet').click();
     if(['KeyQ','KeyM','KeyR','Space','KeyE','KeyF','KeyC'].includes(e.code)){
       e.preventDefault();if(e.repeat)return;
-      if(e.code==='KeyR')game.snap();else if(e.code==='KeyC')cargo();else if(e.code==='KeyF')L.brace(true);else if(e.code==='Space')game.honk();else if(e.code==='KeyE')game.use();
+      if(e.code==='KeyR')game.nip();else if(e.code==='KeyC')cargo();else if(e.code==='KeyF')L.brace(true);else if(e.code==='Space')game.honk();else if(e.code==='KeyE')game.use();
       else if(e.code==='KeyQ')$('book').click();else atlas();
       return;
     }
@@ -614,7 +661,7 @@
     if(e.pointerId===wingId){wingId=null;L.brace(false);}
   };
   wing.onclick=e=>{if(e.detail===0)L.ability();};
-  $('nip').onclick=()=>game.snap();
+  $('nip').onclick=()=>game.nip();
   $('honk').onclick=()=>game.honk();$('use').onclick=()=>game.use();
   $('mute').innerHTML=sound.isMuted()?icons.soundOff:icons.soundOn;
   $('mute').onclick=()=>{sound.toggle();$('mute').innerHTML=sound.isMuted()?icons.soundOff:icons.soundOn;};
@@ -632,20 +679,20 @@
     const road=trip.road;
     const gust=trip.explore.local?.j===13&&!trip.explore.unlocked(trip.explore.local)
       ||close?.findable&&close.k===2&&!close.wet;
-    label('skill',trip.flight?'收翅':road.heat&&!road.current?'扑火':road.snow&&!road.current?'抖雪':(road.current||gust)&&!T.wet(g.x,g.z)?'扇风':trip.inside&&!g.holding&&!T.wet(g.x,g.z)?'借风':T.wet(g.x,g.z)&&!L.ride?'潜水':L.braced?'威慑':'展翅');
+    label('skill',game.cave.active?close?.kind==='pool'?'潜水':'扇风':trip.roof.on?'起飞':trip.flight?'收翅':road.heat&&!road.current?'扑火':road.snow&&!road.current?'抖雪':(road.current||gust)&&!T.wet(g.x,g.z)?'扇风':trip.inside&&!g.holding&&!T.wet(g.x,g.z)?'借风':T.wet(g.x,g.z)&&!L.ride?'潜水':L.braced?'威慑':'展翅');
     if(wing.getAttribute('aria-label')!==wing.textContent){
       wing.setAttribute('aria-label',wing.textContent);
-      wing.title=road.current?'在地面扇风，离开谜题后可借风飞行':trip.flight?'收翅落地':trip.inside?'借风飞行，F 收翅':'按住展翅，嘎叫威慑';
+      wing.title=game.cave.active?close?.kind==='pool'?'潜过水下栅栏':'扇动翅膀给风车送风':trip.roof.on?'从屋顶再次起飞':road.current?'在地面扇风，离开谜题后可借风飞行':trip.flight?'收翅落地':trip.inside?'借风飞行，F 收翅':'按住展翅，嘎叫威慑';
     }
     wing.classList.toggle('spread',L.braced);
     const commands={riddle:'探看',stop:close?.task==='use'?'动手':'线索',haven:'拜访',launch:'乘风',summit:'点灯',lamp:'点灯',spring:'起飞',keep:'收集',call:'嘎！',flap:'展翅',duck:'钻过',step:'踩踏',push:'推动',base:'布置',ride:'乘船',open:'开门',ring:'摇铃',dive:'潜水'};
     const local=trip.towns.active;
     const hit=game.beak.target(),primary=hit&&(g.minnow||!close&&!trip.detour&&!road.current&&!local);
-    $('nip').hidden=!hit||!!primary||hit.type==='site'||hit.type==='item'&&!hit.p.loud;
-    if(!$('nip').hidden)label('nip',hit.word);
-    label('use',primary?hit.word:close?.local||close?.road||close?.findable?close.word:road.current?'线索':local&&local.stage<2?'线索':trip.detour?commands[trip.detour.kind]:close?.field&&trip.post(close)&&trip.lit.has(close.id)?'地图':L.ride?'下船':!g.holding&&close?.verb?commands[close.verb]:close?.id==='gate'?'开门':g.holding?(close?'交付':'放下'):close?(close.model?'叼起':close.id==='pump'?'开水':'嘎！'):trip.inside?trip.pin?'续程':'查看':'叼起');
+    $('nip').hidden=!g.minnow&&(!hit||!!primary||hit.type==='site'||hit.type==='item'&&!hit.p.loud);
+    if(!$('nip').hidden)label('nip',g.minnow?'吃鱼':hit.word);
+    label('use',game.cave.active?close?.word||'线索':trip.roof.on?'起飞':close?.cave?'入洞':primary?hit.word:close?.local||close?.road||close?.findable?close.word:road.current?'线索':local&&local.stage<2?'线索':trip.detour?commands[trip.detour.kind]:close?.field&&trip.post(close)&&trip.lit.has(close.id)?'地图':L.ride?'下船':!g.holding&&close?.verb?commands[close.verb]:close?.id==='gate'?'开门':g.holding?(close?'交付':'放下'):close?(close.model?'叼起':close.id==='pump'?'开水':'嘎！'):trip.inside?trip.pin?'续程':'查看':'叼起');
     $('use').classList.toggle('on',!!primary||!!close||!!g.holding||!!trip.detour||!!road.current);
-    if(game.time>noticeUntil)$('notice').hidden=true;
+    if(game.time+game.cave.clock>noticeUntil)$('notice').hidden=true;
     const hot=hover&&list.includes(hover)&&T.dist(g,hover)<9?hover:null;
     // Only mark the actual interaction or a deliberate hover.
     const near=g.minnow?null:hot||trip.detour||close;
@@ -682,13 +729,19 @@
         const j=Math.floor(g.stride/Math.PI);
         if(j!==stepIndex){
           stepIndex=j;
-          if(!quiet&&!trip.flight)sound.step(j%2,T.wet(g.x,g.z)?'water':T.bridge(g.x,g.z)||T.dock(g.x,g.z)?'wood':T.dist(g,game.sites.spring)<3.8?'stone':'grass');
+          if(!quiet&&!trip.flight)sound.step(j%2,game.cave.active?L.dive?'water':'stone':trip.roof.on?'wood':T.wet(g.x,g.z)?'water':T.bridge(g.x,g.z)||T.dock(g.x,g.z)?'wood':T.dist(g,game.sites.spring)<3.8?'stone':'grass');
         }
-        const beat=Math.floor(game.time*3.6);
-        if(beat!==lastBeat){lastBeat=beat;sound.music(trip.region>=0?trip.region:T.area(g),beat,
-          game.npcs.some(n=>n.mode==='chase'&&T.dist(g,n)<11),L.rain>.4,L.period==='夜晚',
-          T.wet(g.x,g.z)?1:Math.max(0,1-T.dist(g,game.sites.spring)/5));}
-        if(game.time-lastSave>=4)save();
+        const beat=Math.floor(game.time*3.6),area=T.area(g),region=trip.region;
+        const chase=game.npcs.some(n=>n.mode==='chase'&&T.dist(g,n)<11);
+        const night=L.period==='夜晚',local=trip.towns.active;
+        sound.score({area,region,chase,night,flight:trip.flight,cave:!!game.cave.active,
+          dive:L.dive>0,listen:trip.road.current?.k===10||local?.i===7&&!local.stage});
+        if(!game.cave.active&&beat!==lastBeat){
+          lastBeat=beat;
+          sound.music(region>=0?region:area,beat,chase,L.rain>.4,night,
+            T.wet(g.x,g.z)?1:Math.max(0,1-T.dist(g,game.sites.spring)/5));
+        }
+        if(game.time+game.cave.clock-lastSave>=4)save();
       }
       view.render(dt,!playing,cover);if(playing)hud();
     }

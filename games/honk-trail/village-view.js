@@ -43,7 +43,9 @@
     sun.shadow.radius=2.8;sun.shadow.bias=-.00031;sun.shadow.normalBias=.018;
     const sky=new G.HemisphereLight(0xcde3ff,0xffd2b4,.75);scene.add(sun,sun.target,sky);
     const glb=await new G.GLTFLoader().loadAsync('art/village.glb?v=edd19fd82b0965b7',progress);
-    const library=glb.scene;T.palette(library);
+    const library=glb.scene;T.roofs.load(library);T.palette(library);
+    const roof=game.trip.roof,cave=game.cave;
+    if(roof.checkpoint){roof.restore(roof.checkpoint.x,roof.checkpoint.z);delete roof.checkpoint;}
     const models=new Map();
     library.traverse(node=>{if(node.name&&!models.has(node.name))models.set(node.name,node);});
     function spawn(name){
@@ -66,6 +68,7 @@
     const props=Object.fromEntries(Object.values(items).map(it=>[it.id,spawn(it.model)]));
     props.letter.scale.multiplyScalar(1.4);props.hat.scale.setScalar(1.38);props.apple.scale.setScalar(1.25);
     const catchModel=spawn('Trout');catchModel.scale.multiplyScalar(.86);
+    const troutSize=catchModel.scale.clone();
     const gate=spawn('Rail');
     const birds=[],sheep=[];
     for(const id of T.wildlife.square){
@@ -142,13 +145,17 @@
     const sin=Math.sin,cos=Math.cos;
     const animateValley=T.valleyView(scene,game,spawn,actors,sun,sky,burst,props);
     const pose=T.gander(game,hero,part,burst),fauna=T.faunaView(scene,game,low);
+    const grotto=T.caveView(scene,game,renderer,cam,hero,head,low);
     let idle=0;
     function animate(dt){
-      const t=game.time+idle,w=T.wet(g.x,g.z);
+      const t=game.time+idle,w=roof.y===null&&T.wet(g.x,g.z);
+      grotto.outside(t);
       pose(t,dt,w);fauna(t);
-      catchModel.visible=!!g.minnow;
-      if(g.minnow){
-        catchModel.position.set(0,-.067,.595).applyMatrix4(head.matrixWorld);
+      const bite=g.minnow?1:T.smooth(.49,.79,(g.swallow||0)-game.time);
+      catchModel.visible=bite>.01;
+      if(catchModel.visible){
+        catchModel.scale.copy(troutSize).multiplyScalar(bite);
+        catchModel.position.set(0,-.067,.29+.305*bite).applyMatrix4(head.matrixWorld);
         catchModel.rotation.set(.159*sin(t*17),hero.rotation.y,.29*sin(t*13),'YXZ');
       }
       accent(cues[0],active===tracked?null:active,t,0);accent(cues[1],tracked,t,1);
@@ -166,8 +173,8 @@
         const tool=tools[i];
         obj.visible=T.dist(n,g)<(low?14:23);tool.visible=false;
         if(!obj.visible)return;
-        const work=n.mode==='work',bend=n.mode==='bend'?sin(n.timer/.58*Math.PI):0;
-        const carry=!!n.carrying, watering=work&&i===2;
+        const work=n.mode==='work',doing=work&&n.task?.pose,bend=doing==='bend'?.57+.18*sin(t*3):n.mode==='bend'?sin(n.timer/.58*Math.PI):0;
+        const carry=!!n.carrying, watering=work&&i===2&&(!doing||n.task.id==='water');
         const actor=actors[i],searching=n.mode==='search'||n.mode==='listen';
         // A single recoil when something registers. Don't bounce throughout a long alert.
         const enter=shocked&&!actor.wasShocked;
@@ -188,7 +195,7 @@
         const scan=actor.suspicion,wide=shocked?1:0;
         const eyes=get('Eyes'),gasp=get('Gasp'),smile=get('Smile');
         const blink=Math.min(1,.07+Math.abs((t+i*1.184)%3.973-.1)*15);
-        eyes.scale.y=shocked?1.22:blink*(1-.16*scan-(chase?.19:0));
+        eyes.scale.y=doing==='rest'?.08:shocked?1.22:blink*(1-.16*scan-(chase?.19:0));
         eyes.position.x+=((watching?.016*sin(tilt):.017*scan*sin(t*2.5+i+.63))-eyes.position.x)*mix;
         gasp.visible=shocked||searching;
         gasp.scale.setScalar(shocked?.86+.36*jump:.56);
@@ -199,7 +206,7 @@
         gasp.position.y=n.key==='Farmer'?-.193:-.142;
         gasp.position.z=n.key==='Farmer'?.38:.398;
         smile.scale.x=work?1:.82;
-        chest.rotation.x=.64*bend+(watering?.16+.13*sin(t*3):0)+.051*Math.abs(stride)
+        chest.rotation.x=(doing==='rest'?.28:0)+.64*bend+(watering?.16+.13*sin(t*3):0)+.051*Math.abs(stride)
           +(chase?.168:0)-.255*recoil-.16*jump;
         chest.rotation.z=.064*stride;
         chest.position.y=.83+.032*Math.abs(stride)+.011*sin(2*t+i);
@@ -216,7 +223,7 @@
           get('Leg'+tag).rotation.x=side*stride*.55;
           get('Leg'+tag).position.y=.71+.071*Math.max(0,-side*cos(n.stride))*Math.abs(stride);
           const arm=get('Arm'+tag);
-          const reach=shocked?-1.74-.82*jump+.21*side:carry||bend?-1.24:work?
+          const reach=shocked?-1.74-.82*jump+.21*side:doing==='call'?-2.09+.34*sin(t*6):doing==='cast'&&side>0?-1.46+.79*sin(t*4):doing==='rest'?-.17:doing==='warm'?-.92+.16*side*sin(t*4):doing==='look'?-2.08:carry||bend?-1.24:work?
             (i===0?-1.79+.12*sin(1.9*t):-1.15+.17*sin(3*t+i)):
             searching&&!inspecting&&side===1?-2.27+sin(t*2.5+i)*.12:chase?-.84-side*stride*.71:-.12-side*stride*.53;
           arm.rotation.x+=(reach-arm.rotation.x)*mix;
@@ -228,7 +235,7 @@
         // The prop follows the midpoint between the two animated palms.
         hands.set(-.066,-.617,.11).applyMatrix4(left.matrixWorld);
         hands.lerp(v.set(.066,-.617,.11).applyMatrix4(right.matrixWorld),.5);
-        tool.visible=work&&!shocked&&(i!==3||n.index===0)&&(i!==1||items.letter.state==='home');
+        tool.visible=work&&!shocked&&!['rest','call','cast'].includes(doing)&&(i!==3||n.index===0)&&(i!==1||items.letter.state==='home');
         if(tool.visible){
           tool.scale.setScalar(i>=3?.72:1);tool.position.copy(hands);
           tool.position.y+=i===0?.088:i>=4?-.117:0;
@@ -273,9 +280,9 @@
       for(let i=0;i<3;i++){
         const a=2.094*i+.61;
         const u=birds[i],fed=items.bread.target==='birds',b=game.trip.fauna.plaza[i];
-        const radius=(fed?.472:.688)+b.lift*.893;
+        const radius=fed?.472:.688;
         const hop=Math.max(0,sin(t*(4.91+i*.63)+i))**2;
-        u.position.set(sites.birds.x+cos(a)*radius,.11*hop+b.lift*(1.47+i*.29),sites.birds.z+sin(a)*radius*.83);
+        u.position.set(b.x+(radius-.65)*cos(a),T.floor(b.x,b.z)+.11*hop+b.lift*(1.47+i*.29),b.z+(radius*.83-.49)*sin(a));
         u.rotation.y=T.angle(u.position,sites.birds)+Math.PI*b.away;
         const peck=Math.max(0,sin((fed?6:3)*t+2*i))**5;
         T.animalPose(u,t+i*.4,b.air,peck*(1-b.air),b.call<.67?Math.sin(b.call*4.68):0);
@@ -354,7 +361,7 @@
       half+=(target-half)*k;
       const elev=intro?.339:(narrow?.69:.567)+.14*(zoom-1)+.087*altitude+.111*plaza+(relic?.047:.298)*survey-.167*reveal-(narrow?.33:.253)*overlook;
       const yaw=intro?-.409:T.bearing+overlook*(3.2-panorama)*.364;
-      lookY+=((intro?T.floor(g.x,g.z)+1.04:T.floor(g.x,g.z)+.75+altitude*3.72+(relic?2.21*survey*(1-reveal):0)+vista*(summit.i===6?3.71:2.92))-lookY)*k;
+      lookY+=((intro?T.floor(g.x,g.z)+1.04:(roof.y??T.floor(g.x,g.z))+.75-altitude*.45+(relic?2.21*survey*(1-reveal):0)+vista*(summit.i===6?3.71:2.92))-lookY)*k;
       const y=lookY;
       const distance=half/Math.tan(cam.fov*Math.PI/360);
       const r=distance*cos(elev);
@@ -385,21 +392,23 @@
         const dx=p.x-g.x,dz=p.z-g.z,c=cos(T.bearing),s=sin(T.bearing);
         return {x:width/2+(dx*c-dz*s)*width,y:height/2+(dx*s+dz*c)*width*.72,behind:false};
       }
-      v.set(p.x,T.floor(p.x,p.z)+h,p.z).applyMatrix4(cam.matrixWorldInverse);
+      v.set(p.x,(cave.active?0:T.floor(p.x,p.z))+h,p.z).applyMatrix4(cam.matrixWorldInverse);
       const behind=v.z>=0;v.applyMatrix4(cam.projectionMatrix);
       return {x:(v.x+1)*width/2,y:(1-v.y)*height/2,behind};
     }
     function ground(u,w){
       mouse.set(2*u/width-1,1-2*w/height);ray.setFromCamera(mouse,cam);
       const {origin:a,direction:b}=ray.ray;
-      let y=0,p;
+      if(cave.active)return T.pos(a.x-a.y*b.x/b.y,a.z-a.y*b.z/b.y);
+      const surface=p=>roof.y!==null?T.roofs.at(p.x,p.z)??T.floor(p.x,p.z):T.floor(p.x,p.z);
+      let p;
       // March to the first intersection, then bisect. Fixed point iteration
       // oscillates if a slope is steeper than the camera ray.
       let lo=0,hi=0;
-      do{lo=hi;hi+=.25;p=ray.ray.at(hi,v);}while(hi<115&&p.y>T.floor(p.x,p.z));
+      do{lo=hi;hi+=.25;p=ray.ray.at(hi,v);}while(hi<115&&p.y>surface(p));
       for(let i=0;i<9;i++){
         const m=(lo+hi)*.5;p=ray.ray.at(m,v);
-        if(p.y>T.floor(p.x,p.z))lo=m;else hi=m;
+        if(p.y>surface(p))lo=m;else hi=m;
       }
       return T.pos(T.clamp(p.x,-T.wild.X,T.wild.X),T.clamp(p.z,-T.wild.Z,T.wild.Z));
     }
@@ -420,6 +429,10 @@
       clipped.length=0;
     }
     function render(dt,intro,cover){
+      if(cave.active){
+        const t=game.time+cave.clock;
+        pose(t,dt,!!l.dive);grotto.draw(t,dt,width/height,zoom);return;
+      }
       if(intro)idle+=dt;
       if(!intro&&dt>0){
         const cap=low?1.15:1.5,min=low?.7:.8;

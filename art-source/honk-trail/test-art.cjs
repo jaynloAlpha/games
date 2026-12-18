@@ -2,7 +2,7 @@
 // Check Blender exports, terrain triangles, navigation and gameplay-driven poses.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const folder=path.join(__dirname,'../../games/honk-trail');
-for(const f of ['world','wild','townships','explore','wildlife','chapter','life','districts','roads','expedition','beak','simulation','gander'])require(path.join(folder,f+'.js'));
+for(const f of ['world','wild','townships','explore','wildlife','chapter','life','districts','roads','expedition','beak','roofs','caves','ecology','simulation','gander'])require(path.join(folder,f+'.js'));
 const T=globalThis.Trail,G=require(path.join(folder,'vendor/three-0.149.0.min.js'));
 const data=fs.readFileSync(path.join(folder,'art/village.glb'));
 const gltf=JSON.parse(data.toString('utf8',20,20+data.readUInt32LE(12)));

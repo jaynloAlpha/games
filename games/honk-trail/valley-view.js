@@ -508,17 +508,17 @@
         const beat=sin(a.stride),walking=a.speed>.12,phase=t+a.phase;
         const rabbit=a.key==='Rabbit',sheep=a.key==='Sheep';
         const hop=walking?(rabbit?.164:.054)*Math.abs(beat):0;
-        const h=air?1+.36*sin(t*2+a.phase):flight?a.altitude*(1+.088*sin(phase*6)):floating?-.153+.027*sin(3*phase):hop;
+        const h=air?.42+(1-(a.fold||0))*(.58+.36*sin(t*2+a.phase)):flight?a.altitude*(1+.088*sin(phase*6)):floating?-.153+.027*sin(3*phase):hop;
         put(m,a,h);m.rotation.y=a.yaw;
         if(a.species){
-          const lift=air?1:T.smooth(0,.37,h);
+          const lift=air?1-(a.fold||0):T.smooth(0,.37,h);
           T.animalPose(m,phase,lift,walking||flight?0:Math.max(0,sin(phase*4))**5);
           continue;
         }
         const graze=sheep&&!walking?Math.max(0,sin(phase*1.37)):0;
         if(head){
           const peck=a.key==='Hen'&&!walking?Math.max(0,sin(phase*4))**5:0;
-          head.rotation.x=.92*graze+.78*peck+.071*sin(3*phase)-.083*Number(walking);
+          head.rotation.x=(a.resting?.37:a.intent==='beg'?-.39:0)+.92*graze+.78*peck+.071*sin(3*phase)-.083*Number(walking);
           head.rotation.y=.32*sin(phase*2)*(walking?.26:1);
           if(sheep)head.position.y=.602-.246*graze;
         }
@@ -527,7 +527,7 @@
           const sign=(rabbit?i<2:i===0||i===3)?1:-1;
           f.rotation.x=floating?.54+sign*.53*sin(6*t):walking?.54*beat*sign:0;
         });
-        if(tail)tail.rotation.y=(a.key==='Dog'?.77:.32)*sin(phase*(walking?9:4));
+        if(tail)tail.rotation.y=(a.resting?.09:a.intent==='drive'?1:a.key==='Dog'?.77:.32)*sin(phase*(walking?9:4));
       }
       for(const [k,id,col] of [['bubbles',game.items.soap.target||'tub','blue'],['pot','pot','flour'],['wind','sail','call']])
         if(l.active(k)&&near(sites[id])&&Math.random()<dt*6)burst(sites[id],col,3);

@@ -113,19 +113,22 @@
       const stepRise=.019*sway*sway;
       const curl=Math.max(preen,sleep);
       // Follow the same surface as the foot contacts, including front steps.
-      const surface=flying?T.floor:T.wild.footing;
-      const ground=surface(g.x,g.z);
-      if(floorY===undefined||!dt||l.ride||abs(ground-floorY)>4)floorY=ground;
+      const roof=l.trip?.roof,inside=l.trip?.cave?.active;
+      const surface=inside?()=>0:roof?.on?(x,z)=>T.roofs.at(x,z)??roof.y:flying?T.floor:T.wild.footing;
+      const ground=inside?0:roof?.y??surface(g.x,g.z);
+      if(inside||roof?.y!=null||floorY===undefined||!dt||l.ride||abs(ground-floorY)>4)floorY=ground;
       else if(flying)floorY=smooth(floorY,ground,6.67);
       else if(abs(ground-floorY)>.72)floorY=ground;
       else floorY+=T.clamp(ground-floorY,-dt*2.65,dt*3.3);
-      hero.position.set(g.x,floorY+hop*hop*(reaction.heat?.27:.106)+liftOff*(4.32+.119*sin(t*2.7))+(l.ride?.385+T.boatBob(t):water*(-.466+.032*sin(t*4.6))-.37*dip),g.z);
+      hero.position.set(g.x,floorY+hop*hop*(reaction.heat?.27:.106)+(roof?flying?.073*sin(t*2.7):0:liftOff*(4.32+.119*sin(t*2.7)))+(l.ride?.385+T.boatBob(t):water*(-.466+.032*sin(t*4.6))-.37*dip),g.z);
       hero.rotation.set(1.09*dip,g.yaw+drag*PI,0,'YXZ');
       body.position.set(-.034*sway,.614-.113*pull+.133*release+.014*sin(t*2.2)+stepRise+.061*call-.106*quiet-.215*sleep-.093*tuck+.045*stop+.065*strut+.149*startle-.052*push+.019*spread*sin(phase-.71),.063*stop-.086*startle);
       body.rotation.set(.206*pull-.21*release+.177*liftOff+.022*walk+.08*run+.114*push+.034*spread*sin(phase-.47)-.195*stop-.163*strut-.14*startle+.081*peck-.137*drag,.075*shake,.056*sway-.133*lean+.074*shake);
-      neck.rotation.set(.63*stretch+.585*peck-.32*stop-.34*startle-.14*strut-.23*curl-.16*call*(1-defend)-.158*alert,
+      const gulp=sin(PI*T.clamp(((g.swallow||0)-game.time)/.7,0,1))||0;
+      neck.rotation.set(-.38*gulp+.63*stretch+.585*peck-.32*stop-.34*startle-.14*strut-.23*curl-.16*call*(1-defend)-.158*alert,
         look*.215+1.21*curl,.069*shake-.095*lean-.061*sway);
-      throat.rotation.set(.39*stretch+.194*push+.53*peck+.12*focus-.18*alert+.34*curl,look*.24+curl*.8,.19*shake);
+      if(throat.scale)throat.scale.x=throat.scale.z=1+.14*gulp;
+      throat.rotation.set(-.16*gulp+.39*stretch+.194*push+.53*peck+.12*focus-.18*alert+.34*curl,look*.24+curl*.8,.19*shake);
       nape.rotation.set(.239*stretch-.234*peck+.26*quiet+.37*curl+.036*sin(2.4*t),.17*look+.24*shake,.004*sway);
       head.rotation.set(-.103-.69*stretch-.49*peck-.37*push+.23*focus-.13*call+.37*curl+.094*sin(t*12)*preen,
         .54*look+.29*sin(1.64*t)*(1-walk)*(g.holding?0:1)+.33*shake,.164*lean+.123*focus*sin(t*2)+.153*curl);

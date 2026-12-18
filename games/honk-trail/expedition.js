@@ -6,6 +6,8 @@
     const lit=new Set(),plumes=new Set(),visited=new Set();
     const e={lit,plumes,visited,flight:false,wind:0,pin:null,region:-1,
       detour:null,returnTo:null,near:[],floats:[],tracks:[],inside:false,rings:[],streak:0,surge:0,chains:0};
+    const roof=e.roof=T.roofs.create(g,e,map,send);
+    const cave=e.cave=T.caves(g,l,e,send);
     const towns=e.towns=T.districts(g,l,e,send,go);
     const road=e.road=T.roads(g,l,e,send,reward,oven);
     const explore=e.explore=T.explore(g,l,e,send,go);
@@ -70,7 +72,7 @@
     function land(){
       if(!e.flight)return;
       e.flight=false;e.detour=null;clearCourse();
-      if(map.blocked(g.x,g.z))Object.assign(g,map.near(g,false)||pos(6.7,4.93));
+      if(!roof.land()&&map.blocked(g.x,g.z))Object.assign(g,map.near(g,false)||pos(6.7,4.93));
       if(g.route.length)g.route=[];
     }
     function refresh(){
@@ -86,6 +88,7 @@
     function prepare(p){
       arrival=null;
       if(e.pin&&p!==e.pin)e.pin=null;
+      if(roof.on&&dist(g,p)>6)e.flight=true;
       if(dist(g,p)>(p.relic?122:72)&&(W.edge(g.x,g.z)>0||W.edge(p.x,p.z)>0))e.flight=true;
       courseTo(p);
     }
@@ -101,6 +104,9 @@
       // Approaching a locked beacon ends at the trial. Leave its solution
       // to the player, even when the whole flight was automatic.
       if(post(p)||p.haven||p.stop)e.returnTo=null;
+      if(p.cave){
+        e.pin=p;e.flight=true;e.still=0;go(p,false);arrival=p;return;
+      }
       if(p.relic||p.kind==='riddle'||p.haven||p.stop){e.pin=p;go(p,false);arrival=p;return;}
       if(crown(p)&&!lit.has(trial(p).id)){
         const q=trial(p);e.pin=q;
@@ -111,7 +117,7 @@
     }
     function jump(p){
       if(l.ride||!p||(p!==W.home&&(!(post(p)||p.haven||p.stop)||!lit.has(p.id))))return false;
-      land();e.pin=null;e.returnTo=null;
+      land();roof.reset();e.pin=null;e.returnTo=null;
       const q=p===W.home?pos(6.7,4.93):pos(p.x,p.z+1.38);
       Object.assign(g,q,{speed:0,route:[],yaw:PI});
       go(q);g.route=[];l.dive=0;l.flap=.65;
@@ -188,6 +194,10 @@
     }
     function skill(call){
       if(l.ride)return;
+      if(roof.on){
+        if(!call){e.flight=true;e.still=0;l.flap=1;send('sound','wings');}
+        return;
+      }
       if(towns.active&&call)towns.active.call=true;
       if(call&&currents(true))return;
       if(e.flight&&call)return;
@@ -211,6 +221,8 @@
       return base*(1+(e.wind>0?.37:0)+(has(4)?.21:0)+(has(5)&&g.quiet?.6:0));
     }
     function update(dt,time){
+      if(e.flight&&!e.flyingLast&&cave.done(2))e.wind=max(e.wind,6);
+      e.flyingLast=e.flight;
       age+=dt;e.surge=max(0,e.surge-dt);
       if(e.flight)currents();
       e.wind=max(0,e.wind-dt);
@@ -231,6 +243,11 @@
         arrival=null;
       }
       if(e.pin&&!e.pin.field&&dist(g,e.pin)<.35)e.pin=null;
+      roof.tick(dt);
+      if(roof.on){
+        e.detour=null;towns.active=null;
+        fauna.tick(dt,time);e.age=age;towns.tick(dt);return;
+      }
       road.tick(dt);explore.tick(dt,time);fauna.tick(dt,time);
       const now=T.wet(g.x,g.z);
       if(now!==wet&&!e.flight&&!l.ride&&age-lastSplash>.28){
@@ -268,7 +285,7 @@
       }
       function floorSpeed(){return Math.floor((g.speed||0)*2.4);}
     }
-    function save(){return {fauna:[...fauna.seen],finds:explore.save(),towns:towns.save(),chains:e.chains,pin:e.pin?.id||null,resume:e.returnTo?.id||null,lit:[...lit],plumes:[...plumes],visited:[...visited]};}
+    function save(){return {cave:cave.save(),rooftop:roof.on,fauna:[...fauna.seen],finds:explore.save(),towns:towns.save(),chains:e.chains,pin:e.pin?.id||null,resume:e.returnTo?.id||null,lit:[...lit],plumes:[...plumes],visited:[...visited]};}
     function restore(data){
       if(!data)return;
       e.pin=W.index.get(data.pin)||null;e.returnTo=W.index.get(data.resume)||null;
@@ -279,7 +296,7 @@
       if(e.pin&&(e.pin.scenery||lit.has(e.pin.id)))e.pin=null;
       for(const key of Array.isArray(data.plumes)?data.plumes:[])if(typeof key==='string'&&/^f-?\d{1,6}$/.test(key))plumes.add(key);
       for(const i of Array.isArray(data.visited)?data.visited:[])if(Number.isInteger(i)&&W.regions[i])visited.add(i);
-      refresh();
+      refresh();cave.restore(data.cave);
     }
     return Object.assign(e,{post,actions,act,prepare,aim,divert,jump,skill,speed,update,save,restore,has,next});
   };

@@ -36,6 +36,7 @@ function worker(code){
 }
 (async()=>{
   const a=worker(src);
+  assert.equal(a.files.filter(k=>k.startsWith('art/music/')&&k.includes('.mp3?v=')).length,5);
   await a.run('install');await a.run('activate');
   assert.equal(requests.length,a.files.length);
   requests=[];offline=true;

@@ -212,7 +212,7 @@
     }
     function blocked(x,z,human=false,margin=.31){
       if(!W.inside(x,z)||(human&&wet(x,z)))return true;
-      if(W.edge(x,z)>6)return W.solid(x,z,margin);
+      if(W.edge(x,z)>6)return root.Trail.caveWall(x,z,margin)||W.solid(x,z,margin);
       const list=cells.get(Math.floor(x)*128+Math.floor(z));
       if(!list)return false;
       return list.some(o=>!o.open && inside(o,x,z,margin));

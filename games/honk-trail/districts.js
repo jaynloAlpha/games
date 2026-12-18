@@ -42,6 +42,11 @@
     }));
     const s={p,i,point,people,stage:0,age:0,t:0,mark:null,hintAt:0,cheer:0,met:false,
       count:0,bits:0,wait:0,held:-1,targets:[],props:[],animals:[],focus:null};
+    const kind=['Bee','Bird',null,null,'Lizard',null,'Rabbit','Butterfly'][i];
+    if(kind){
+      const home=i===6?point(5.97,-2.21):point(p.lodge[0]>0?-5.37:5.32,-7.12);
+      s.visitor={...home,key:kind,home,speed:0,stride:0,yaw:0,phase:i,fright:0,altitude:0};
+    }
     function anchor(x,z,word='',id=0,range=1.34){
       const o={...point(x,z),id:p.id+'-'+id,local:true,label:word,word,range,h:.83,slot:id};
       s.props.push(o);return o;
@@ -83,7 +88,20 @@
   }
   T.districts=function(g,l,e,send,go){
     const all=W.havens.map(create);
-    const d={all,active:null,buddy:-1,view:null,friend:null};
+    const d={all,active:null,buddy:-1,view:null,friend:null,traces:new Map()};
+    const traceKinds=['Bee','Bird','Egret','Sheep','Lizard','Squirrel','Rabbit','Butterfly'];
+    let tracesAt=-1;
+    function traces(dt){
+      if(e.age>=tracesAt){
+        tracesAt=e.age+.46;
+        for(const [id,a] of d.traces)if(dist(g,a.home)>47)d.traces.delete(id);
+        for(const p of e.near)if(W.traces.includes(p.kind)&&dist(g,p)<37&&!d.traces.has(p.id)){
+          d.traces.set(p.id,{x:p.x,z:p.z,home:p,key:traceKinds[p.i],phase:p.x,
+            fright:0,altitude:0,yaw:0,speed:0,stride:0});
+        }
+      }
+      for(const a of d.traces.values())visitor(a,dt);
+    }
     // Each game owns its walkers. Distant streets keep their last state.
     const streets=W.towns.map(b=>{
       const neighbours=[],fauna=[];
@@ -113,6 +131,26 @@
       n.workMix=(n.workMix||0)+(+n.work-(n.workMix||0))*k;
       n.waveMix=(n.waveMix||0)+(+n.wave-(n.waveMix||0))*k;
     }
+    function visitor(a,dt){
+      const r=dist(a,g),t=e.age+a.phase;
+      const insect=a.key==='Butterfly'||a.key==='Bee',bird=a.key==='Bird'||a.key==='Egret';
+      const active=a.key==='Butterfly'?l.period==='夜晚'||l.period==='黄昏':l.period!=='夜晚';
+      if(!e.flight&&r<3.6&&(g.honk>.28||g.rush||a.fright>1.38)){
+        a.threat=e.age+(bird?16:8);a.away=T.angle(g,a);
+      }
+      a.fright=max(0,a.fright-dt);
+      if(a.threat<e.age)a.threat=0;
+      if(a.threat&&dist(g,a.home)<3.6)a.threat=max(a.threat,e.age+3);
+      const retreat=a.threat>e.age,rest=!active||l.rain>.44;
+      let dest=pos(a.home.x+sin(.76*t)*1.13,a.home.z+.68*cos(.85*t));
+      if(retreat)dest=pos(a.home.x+3.73*sin(a.away),a.home.z+3.73*cos(a.away));
+      else if(rest||a.key==='Lizard'&&sin(t*.64)<.51)dest=a.home;
+      else if(bird&&l.eco.get('grain')&&dist(a,l.eco.get('grain'))<6)dest=l.eco.get('grain');
+      if(!insect&&!bird&&W.solid(dest.x,dest.z,.22))dest=a.home;
+      steer(a,dest,retreat?3.87:insect?1.64:1.22,dt);
+      const high=a.key==='Egret'&&!retreat?0:bird||insect?retreat&&a.speed>.2?2.13:rest||retreat?.13:1.03+.16*sin(3*t):0;
+      a.altitude+=(high-a.altitude)*min(1,dt*4.41);
+    }
     function streetsTick(dt){
       const b=W.inTown(g.x,g.z,37);
       const hub=d.street=b?streets[b.i]:null;
@@ -122,16 +160,39 @@
         if(r>43)continue;
         if(g.honk>.34&&r<6&&!e.flight)n.react=1.37;
         n.react=max(0,n.react-dt);n.wait=max(0,n.wait-dt);
-        n.wave=n.react>.3||r<2.8&&!e.flight;
+        const patrol=n.key==='Ranger'||n.key==='Shepherd',rain=l.rain>.48;
+        const outside=patrol||n.key==='Fisher'&&l.period==='清晨';
+        const rest=l.period==='夜晚'&&b.i!==7&&!patrol;
+        const wary=n.grudge>e.age;
+        const shelter=!outside&&(rain||wary&&r<5);
+        const disturb=hub.fauna.find(a=>a.fright>.24&&dist(a,n)<8);
+        if(disturb&&patrol){n.help=disturb;n.until=e.age+6;}
+        n.wave=n.react>.3||!shelter&&r<2.8&&!e.flight&&!wary;
+        n.activity=rest?'回家':shelter?'避雨':n.until>e.age?'安抚':patrol?'巡逻':n.key==='Post'?'投递':'赶集';
         n.work=!n.wave&&n.wait>.1;
+        const garden=l.eco?.yards[b.i]?.find(p=>dist(p,n)<2.41);
+        if(garden&&!n.wave&&n.wait>0&&!rest&&['Farmer','Gardener','Ranger','Gran'].includes(n.key)){
+          n.yaw=T.turn(n.yaw,T.angle(n,garden),min(1,dt*4));
+          if(garden.damage>.1){n.activity='扶苗';garden.damage=max(0,garden.damage-dt*.76);}
+          else if(garden.water<.63){n.activity='浇水';garden.water=min(1,garden.water+dt*.65);}
+          else if(garden.fruit>.9&&n.key==='Gran'){
+            n.activity='收籽';garden.fruit=garden.pollen=0;l.eco.sow(n);
+          }
+        }
         if(n.wave||n.wait>0){
           n.speed=0;
           if(n.wave)n.yaw=T.turn(n.yaw,T.angle(n,g),min(1,dt*6));
         }else{
-          const home=l.period==='夜晚'&&b.i!==7;
+          const home=rest||shelter;
+          if(n.until>e.age&&dist(n,n.help)<4){
+            n.wave=true;n.speed=0;n.help.calm=e.age+4;
+            n.yaw=T.turn(n.yaw,T.angle(n,n.help),min(1,dt*6));continue;
+          }
           if(home&&n.k===0){n.wait=1.1;n.speed=0;continue;}
-          const next=(n.k+1)%n.path.length;
-          if(steer(n,n.path[next],1.05+.23*cos(n.phase),dt)<.06){
+          if(!home&&n.k===n.path.length-1)n.reverse=true;
+          if(!n.k)n.reverse=false;
+          const next=home||n.reverse?max(0,n.k-1):n.k+1;
+          if(steer(n,n.path[next],(shelter?1.96:n.key==='Gran'?.78:n.key==='Kid'?1.69:n.key==='Post'?1.48:1.05)+.13*cos(n.phase),dt)<.06){
             n.k=next;n.wait=next===0?4.4:1.17;
           }
         }
@@ -141,10 +202,37 @@
         const r=dist(g,a);
         if(r>36)continue;
         if(!e.flight&&r<4.3&&(g.honk>.29||g.speed>5&&!g.quiet))a.fright=1.42;
-        a.fright=max(0,a.fright-dt);
+        if(a.fright>1.25){a.memory=e.age+8+a.phase%6;a.bearing=T.angle(g,a);}
+        a.fright=max(0,a.fright-dt*(a.calm>e.age?2:1));
         const v=e.age*.61+a.phase,away=T.angle(g,a),k=a.fright*.93;
-        const next=pos(a.home.x+sin(v)*1.31+k*sin(away),a.home.z+.83*cos(v*1.42)+k*cos(away));
-        if(W.solid(next.x,next.z,.31)||T.wet(next.x,next.z))Object.assign(next,a.home);
+        const shy=a.memory>e.age&&!(a.calm>e.age);
+        const insect=a.key==='Butterfly'||a.key==='Bee',den=a.key==='Rabbit'||a.key==='Squirrel';
+        const rest=insect&&(l.rain>.33||(a.key==='Butterfly'?!['夜晚','黄昏'].includes(l.period):l.period==='夜晚'))||den&&l.rain>.53||a.key==='Lizard'&&l.weather!=='晴';
+        let next=pos(a.home.x+sin(v)*1.31+k*sin(away),a.home.z+.83*cos(v*1.42)+k*cos(away));
+        const owner=hub.neighbours.find(n=>dist(a.home,n.path[1])<.1);
+        if(shy)next=pos(a.home.x+2.64*sin(a.bearing),a.home.z+2.64*cos(a.bearing));
+        else if(rest&&owner)next=owner.path[0];
+        else if(a.bed&&insect&&a.bed.open>.62){
+          next=pos(a.bed.x+.28*sin(v),a.bed.z+.23*cos(v));
+          if(dist(a,a.bed)<.63)a.bed.pollen=min(1,a.bed.pollen+dt*.19);
+        }
+        else if(a.key==='Bird'&&l.eco?.get('grain')&&dist(a,l.eco.get('grain'))<7)next=l.eco.get('grain');
+        else if(a.key==='Egret'&&g.minnow&&r<5)next=pos(g.x+1.44*sin(away),g.z+1.44*cos(away));
+        else if(a.key==='Sheep'&&owner&&(l.rain>.42||l.period==='夜晚'))next=owner.path[0];
+        else if(den&&a.bed?.fruit>.76){
+          next=a.bed;
+          if(dist(a,next)<.52){a.bed.fruit=a.bed.pollen=0;l.eco.sow(a);}
+        }
+        else if(a.key==='Dog'&&owner&&dist(a,owner)>1.43)next=owner;
+        else if(a.key==='Lizard'&&sin(v*.74)<.68)next=a.home;
+        else if(insect&&owner&&sin(v*.46)>0)next=owner.path[1];
+        else if(den&&sin(v)>.6)next=a.home;
+        a.resting=rest||shy;
+        if(insect||a.key==='Bird'||a.key==='Egret'){
+          const height=shy&&a.speed>.2?1.95:a.resting?.14:a.key==='Egret'?0:a.bed?.open>.5&&insect?.56:1.08+.21*sin(e.age*2+a.phase);
+          a.altitude=(a.altitude||0)+(height-(a.altitude||0))*min(1,dt*5);
+        }
+        if(W.solid(next.x,next.z,.31)||T.wet(next.x,next.z))next=a.home;
         steer(a,next,a.fright?2.86:1.04,dt);
       }
     }
@@ -211,9 +299,17 @@
         if(i===6&&j)goal=point(4.83,stage===1?-6.49:offset<6?-1.26:-5.57);
         if(i===4&&!lead)goal=point(4.89*side,-3.93+1.36*sin(s.age*.46));
         const near=dist(n,g);
+        const patrol=['Shepherd','Ranger','Fisher'].includes(n.key);
+        const wary=n.grudge>e.age&&near<4;
+        if(!lead&&s.cheer<=0){
+          if(wary)goal=point(side*5.53,-6.4);
+          else if(l.rain>.42&&!patrol)goal=point(side*3.48,-6.35);
+          else if(patrol&&s.animals.some(a=>a.fright>0))goal=point(side*4,-2.25);
+          else if(n.key==='Kid'&&near<6&&g.quiet)goal=point(side*2.8,-1.42);
+        }
         if(call&&near<6.6)n.react=1.2;
         n.react=max(0,n.react-dt);
-        const watching=near<2.43||n.react>0||s.cheer>0;
+        const watching=near<2.43&&(!wary||lead)||n.react>0||s.cheer>0;
         // The work spot drifts slowly. One stop radius used to restart a
         // whole stride every other tick. Finish an approach before resting.
         const gap=dist(n,goal);
@@ -490,9 +586,9 @@
       if(s.i===5)steer(s.animals[0],s.point(.54+1.41*sin(s.t*.97),-4.61+.93*cos(s.t*.97)),1.39,dt);
     }
     function tick(dt){
-      streetsTick(dt);
+      traces(dt);streetsTick(dt);
       const s=d.view=all.find(s=>abs(s.p.x-g.x)<38&&abs(s.p.z-g.z)<40)||null;
-      const active=s&&dist(s.point(0,-3.6),g)<12.54&&!e.flight&&!l.ride&&!g.holding?s:null;
+      const active=s&&dist(s.point(0,-3.6),g)<12.54&&!e.flight&&e.roof.y===null&&!l.ride&&!g.holding?s:null;
       const occupied=s&&g.holding&&!e.flight&&dist(s.p,g)<8;
       if(occupied&&!d.occupied)send('field','按 E 放下嘴里的东西，就能帮忙了',3);
       d.occupied=occupied;
@@ -502,6 +598,7 @@
         d.active=active;
       }
       if(s){
+        if(s.visitor)visitor(s.visitor,dt);
         s.age+=dt;s.cheer=max(0,s.cheer-dt);
         if(active){
           s.t+=dt;s.wait=max(0,s.wait-dt);
@@ -513,13 +610,23 @@
             if(s.targets.length)say(s,'靠近居民请他们带路，前往'+W.summits[s.i].label);
           }
         }
+        for(const a of s.animals)if(a.fright>0){
+          a.fright=max(0,a.fright-dt);
+          if(a.fleeTo&&s.stage===2&&a.key!=='Duck'&&!W.solid(a.fleeTo.x,a.fleeTo.z,.2))steer(a,a.fleeTo,2.14,dt);
+        }
         villagers(s,dt,!!s.call);s.call=false;
         for(const n of s.people)blendPose(n,dt);
       }
-      if(d.buddy>=0&&!e.flight&&!active&&e.inside){
+      if(d.buddy>=0&&!e.flight&&!e.roof.on&&!active&&e.inside){
         if(!d.friend||dist(d.friend,g)>12)d.friend={...pos(g.x-1.21,g.z+.48),yaw:g.yaw,stride:0};
         const a=d.friend;
         if(a.playUntil>e.age&&a.fleeTo&&!W.solid(a.fleeTo.x,a.fleeTo.z,.22))steer(a,a.fleeTo,3.78,dt);
+        else if(d.buddy===5&&l.eco?.get('fallen')&&dist(a,l.eco.get('fallen'))<6)
+          steer(a,l.eco.get('fallen'),2.97,dt);
+        else if([0,7].includes(d.buddy)&&g.speed<.4&&l.rain<.44&&l.eco?.beds.some(p=>p.open>.68&&dist(g,p)<4)){
+          const p=l.eco.beds.find(p=>p.open>.68&&dist(g,p)<4);
+          steer(a,p,2.11,dt);if(dist(a,p)<.52)p.pollen=min(1,p.pollen+dt*.31);
+        }
         else if(dist(g,a)>1.53)steer(a,g,min(10,dist(a,g)*3.6),dt);
         else{a.speed=0;a.yaw=T.turn(a.yaw,T.angle(a,g),min(1,dt*4));}
       }else d.friend=null;

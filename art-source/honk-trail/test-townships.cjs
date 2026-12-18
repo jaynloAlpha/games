@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path');
 const dir=path.resolve(__dirname,'../../games/honk-trail');
-for(const f of ['world','wild','townships','explore','wildlife','chapter','life','districts','roads','expedition','beak','simulation'])require(path.join(dir,f+'.js'));
+for(const f of ['world','wild','townships','explore','wildlife','chapter','life','districts','roads','expedition','beak','roofs','caves','ecology','simulation'])require(path.join(dir,f+'.js'));
 const T=globalThis.Trail,W=T.wild,G=globalThis.THREE=require(path.join(dir,'vendor/three-0.149.0.min.js'));
 require(path.join(dir,'valley-view.js'));
 let buildings=0,samples=0,residents=0,animals=0,stops=0,doors=0,paving=0;

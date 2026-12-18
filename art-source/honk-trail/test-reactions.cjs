@@ -1,7 +1,7 @@
 // Contact, counterplay and low frame rate gait regression.
 'use strict';
 const assert=require('node:assert/strict');
-for(const name of ['world','wild','townships','explore','wildlife','chapter','life','districts','roads','expedition','beak','simulation'])require('../../games/honk-trail/'+name+'.js');
+for(const name of ['world','wild','townships','explore','wildlife','chapter','life','districts','roads','expedition','beak','roofs','caves','ecology','simulation'])require('../../games/honk-trail/'+name+'.js');
 const T=globalThis.Trail,W=T.wild;
 function visit(p){
   const s=T.newGame();assert.ok(!s.map.blocked(p.x,p.z));

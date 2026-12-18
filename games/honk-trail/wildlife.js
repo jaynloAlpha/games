@@ -37,7 +37,7 @@
   const village=[
     ['egret',-7.15,20.48],['king',-2.64,11],['frog',-2.7,-5.31],['darter',-5.83,17.9],
     ['swallow',4.69,5.86],['oriole',17.7,3.23],['quail',-11.32,-10.2],['hoopoe',-18.6,-4],
-    ['owl',20.2,-13.6],['tit',15.34,-12.18],['sunbird',20,16],['moon',8.63,5.3]
+    ['owl',20.2,-13.6],['tit',15.34,-12.18],['sunbird',20,16],['moon',8.63,5.3],['finch',11.76,15.28]
   ];
   // Pick homes once per tile. The player can leave and return without
   // rerolling a whole flock, even when the terrain cache has been evicted.
@@ -81,7 +81,7 @@
     const forage=max(0,sin(b*(id==='pecker'?9.8:2.11)))**5;
     const jog=max(0,sin(b*1.92))**3;
     const startle=a.escape>0?1-smooth(2.38,4.36,a.escape):0;
-    const lift=smooth(0,.49,a.escape)*startle;
+    const lift=smooth(0,.49,a.escape)*startle*(1-(a.perched||0));
     const aboutFace=smooth(2.36,2.98,a.escape);
     let dx=0,dz=0,y=q.log?1.26:0,air=0,yaw=.88*sin(b*1.1),bank=0,glide=0;
     if(!q.log){
@@ -124,12 +124,22 @@
       if(!frog)air=max(air,smooth(0,.2,a.escape)*(1-smooth(3.99,4.36,a.escape)));
       glide=max(glide,smooth(.94,1.68,a.escape)*(1-smooth(2.41,2.94,a.escape))*.82);
     }
+    const rest=a.perched||0;
+    if(rest){
+      dx+=(sin(a.away)*4.14-dx)*rest;dz+=(cos(a.away)*4.14-dz)*rest;
+      air*=1-rest;y*=1-rest;glide*=1-rest;
+    }
+    if(a.interest){
+      dx+=a.seekX;dz+=a.seekZ;
+      yaw=T.turn(yaw,Math.atan2(a.seekX,a.seekZ),a.interest);
+      y*=1-a.interest*.55;
+    }
     a.x=q.x+dx;a.z=q.z+dz;a.y=y;a.air=air;a.yaw=T.turn(a.yaw,yaw,a.turn);
     a.glide=glide;a.bank=bank;a.peck=air?0:q.log&&id!=='pecker'?0:owl?0:forage*(.28+.72*jog);
   }
   function create(g,l,e,send){
     const seen=new Set(),active=new Map(),flock=[];
-    const yards=village.map(([id,x,z],j)=>({id,x,z,seed:.055+j*.078}));
+    const yards=village.map(([id,x,z],j)=>({id,x,z,seed:(.055+j*.078)%1}));
     const plaza=square.map((id,i)=>({id,x:12.16+.65*cos(i*2.094+.61),z:-.59+.49*sin(i*2.094+.61),air:0,call:0,lift:0,away:0}));
     const watchers=[...plaza,...l.animals.filter(a=>a.species)];
     let refX=Infinity,refZ=Infinity,previous=0,voice=0,focus=null,still=0,crossing=14;
@@ -177,10 +187,9 @@
       const call=g.honk>previous,quiet=g.quiet&&g.speed<.32&&!g.honk&&!e.flight&&!l.ride;
       previous=g.honk;voice-=dt;pass(dt);
       const night=smooth(335,391,l.clock)*(1-smooth(461,480,l.clock));
-      // The tame birds wait for bread. They only take a short flight and
-      // return to the same patch, so feeding them remains predictable.
+      // The flock lands elsewhere and waits for the square to clear.
       const gap=hypot(g.x-12.16,g.z+.59);
-      if(gap<12){
+      if(gap<12||plaza.some(b=>b.flee)){
         if(call&&gap>=3&&gap<8&&voice<=0){
           const singer=plaza[Math.floor(t)%plaza.length];
           singer.call=1.09;voice=2.36;
@@ -188,13 +197,17 @@
         for(const [i,b] of plaza.entries()){
           if((call&&gap<3||g.rush&&gap<1.67)&&!b.flee)b.flee=.01;
           if(b.flee){
-            b.flee+=dt;
-            const s=b.flee-i*.094;
-            b.air=smooth(0,.17,s)*(1-smooth(1.66,1.96,s));
-            b.lift=smooth(0,.57,s)*(1-smooth(1.14,1.96,s));
-            b.away=smooth(0,.41,s)*(1-smooth(.88,1.32,s));
-            if(b.flee>3.3)b.flee=0;
+            if(!b.clearAt)b.clearAt=t+10+i*2;
+            if(gap<3.7||dist(g,b)<2.3)b.clearAt=max(t+4.7,b.clearAt);
+            if(b.flee<2.34||t>=b.clearAt)b.flee+=dt;
+            const s=b.flee-i*.094,u=s>2.1?s-2.38:s;
+            b.air=smooth(0,.17,u)*(1-smooth(1.66,1.96,u));
+            b.lift=smooth(0,.57,u)*(1-smooth(1.14,1.96,u));
+            b.away=smooth(.14,1.67,s)*(1-smooth(2.52,4.07,s));
+            if(b.flee>4.68){b.flee=0;b.clearAt=0;}
           }
+          b.x=12.16+.65*cos(i*2.094+.61)+[3.8,1.7,-1.3][i]*b.away;
+          b.z=-.59+.49*sin(i*2.094+.61)+[-2.12,-4.04,-3.72][i]*b.away;
           if(b.call>.67&&b.call-dt<=.67)send('voice',b.id,1);
           b.call=max(0,b.call-dt);
         }
@@ -215,14 +228,38 @@
           fair&&q.token===undefined?(1-night)*(1-l.rain):1;
         a.visibility+=(strength*(1-smooth(22,32,d))-a.visibility)*min(1,dt*4.9);
         if(a.visibility<.012&&strength===0)continue;
+        // Feeding opportunities depend on actual fish, open flowers and seed.
+        if(d<15&&t>=(a.scan||0)){
+          a.scan=t+.41;
+          const pollinator=fair||a.id==='sunbird',hunter=a.id==='king'||a.id==='egret';
+          const grain=l.eco?.get('grain');
+          const food=pollinator?l.eco?.beds:hunter?l.animals:grain?[grain]:null;
+          let best=hunter?3.6:4.7;a.food=null;
+          if(food)for(const p of food){
+            if(pollinator&&p.open<.55||hunter&&(p.key!=='Minnow'||p.caught||p.hiddenUntil>t))continue;
+            const r=dist(q,p);
+            if(r<best){best=r;a.food=p;}
+          }
+        }
+        const to=!a.escape&&a.food&&d<15?a.food:null;
+        const k=min(1,dt*1.43);
+        a.interest=(a.interest||0)+((to?1:0)-(a.interest||0))*k;
+        a.seekX=(a.seekX||0)+((to?to.x-q.x:0)-(a.seekX||0))*k;
+        a.seekZ=(a.seekZ||0)+((to?to.z-q.z:0)-(a.seekZ||0))*k;
+        if(to?.open&&dist(a,to)<.78)to.pollen=min(1,to.pollen+dt*.2);
         a.turn=min(1,dt*6.8);move(a,t);
         if(a.escape>0){
-          a.escape+=dt;
-          if(a.escape>=4.36){a.escape=0;a.wait=2.63+a.phase*.4;}
+          if(!a.clearAt)a.clearAt=t+(a.id==='frog'?4:bugs.includes(a.id)?6:11)+q.seed*10;
+          if(d<3.51||dist(a,g)<2.17)a.clearAt=max(a.clearAt,t+(call?10:3.6));
+          const wait=t<a.clearAt;
+          if(a.escape<1.83||!wait&&!(a.perched>.025))a.escape+=dt;
+          if(!bugs.includes(a.id)&&a.id!=='frog')
+            a.perched=T.clamp((a.perched||0)+(wait&&a.escape>1.78?dt*1.12:-dt*1.88),0,1);
+          if(a.escape>=4.36){a.escape=0;a.clearAt=0;a.wait=2.63+a.phase*.4;}
         }
         if(a.visibility<.41||e.flight||d>13)continue;
         const r=dist(g,a);
-        if(r>10)continue;
+        if(r>(e.cave.done(1)?13:10))continue;
         const song=species.get(a.id).notes.length>0;
         a.cool-=dt;a.wait-=dt;a.call=max(0,a.call-dt);
         if(!a.escape&&a.y<2.7&&a.cool<=0&&((call&&r<3.36)||(!g.quiet&&g.speed>3.3&&r<(g.rush?3.11:1.6)))){
@@ -230,7 +267,7 @@
         }
         if(!a.escape){
           watch(a.id,a);
-          if(call&&song&&r>=3.36&&r<8.4)a.reply=.44+q.seed*.45;
+          if(call&&song&&r>=3.36&&r<(e.cave.done(1)?12.8:8.4))a.reply=.44+q.seed*.45;
           const answer=a.reply>0&&(a.reply-=dt)<=0;
           if(song&&voice<=0&&e.road.current?.k!==10&&(answer||a.wait<=0&&r<6.5&&
             (a.id==='frog'||l.rain<.53)&&(night<.54||['owl','frog','snowowl'].includes(a.id)))){

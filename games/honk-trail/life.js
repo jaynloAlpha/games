@@ -130,7 +130,7 @@
     }
     function requestDive(){
       if(!wet(g.x,g.z)){send('tip','先游到水里，再潜水');return;}
-      l.dive=4;send('sound','splash');send('burst',g,'blue');
+      l.dive=l.trip.cave.done(0)?6:4;send('sound','splash');send('burst',g,'blue');
       if(g.holding?.id==='hat')secret('dip');
       if(npcs.some(n=>n.mode==='chase'))secret('diver');
     }
@@ -140,6 +140,9 @@
       send('burst',{x:g.x,z:g.z,h:.21},'flour');
     }
     function brace(on){
+      if(l.trip.cave.active||l.trip.roof.on){
+        l.braced=false;if(on)ability();return;
+      }
       if(!on&&l.windup>.21)l.flap=Math.min(l.flap,.22);
       l.braced=on&&!wet(g.x,g.z)&&!l.ride;
       l.windup=0;
@@ -258,7 +261,7 @@
         if(a.caught||a.hiddenUntil>clock())continue;
         const t=clock()+a.phase;
         let target=a.base,attract=null,speed=1.43,roam=.95;
-        const key=a.key;
+        const key=a.key,choice=l.eco.pet(a,dt);
         if(key==='Sheep'){
           if(active('trough')&&!active('returning'))attract='trough';
           else if(l.fold>0||active('scare')){target=pos(-20+Math.sin(a.phase)*.6,-13.5);speed=2.85;}
@@ -274,14 +277,14 @@
           // Keep flying until the bird has cleared the table and can land.
           if((g.honk>.63||g.rush)&&dist(g,a)<2.47)a.startle=clock()+1.49;
           const startled=effects.crash-clock()>3.75||clock()<a.startle;
-          const flying=startled||active('plates')||(a.altitude>0&&map.blocked(a.x,a.z,true,.48));
+          const flying=startled||clock()<a.returning||active('plates')&&!a.refuge||(a.altitude>0&&map.blocked(a.x,a.z,true,.48));
           const targetHeight=startled?1.87:flying?1.16:0;
           a.altitude=(a.altitude||0)+clamp(targetHeight-(a.altitude||0),-dt*2.8,dt*5.6);
           roam=.53;
           if(startled){
             target=pos(sites.plates.x+2.7*Math.cos(a.phase*2),sites.plates.z+2.7*Math.sin(a.phase*2));
             speed=3.5;roam=.12;
-          }else if(active('plates'))attract='plates';
+          }else if(active('plates')&&!a.refuge)attract='plates';
           else if(a.altitude>0){target=a.base;speed=2.8;}
         }
         if(key==='Cat'&&active('bowl'))attract='bowl';
@@ -289,6 +292,7 @@
         if(key==='Squirrel'&&active('hollow'))attract='hollow';
         if(key==='Minnow'&&active('crumbs'))target=l.crumbs;
         if(key==='Rabbit'&&active('rabbit'))target=pos(14.7,-12.8);
+        if(choice){target=choice.target;speed=choice.speed;roam=choice.roam;}
         if(attract){
           target=sites[attract];speed=2.52;roam=.42;
           if(dist(a,target)<1.19){
@@ -441,6 +445,8 @@
       g.x-=1.19*Math.cos(yaw);g.z+=1.19*Math.sin(yaw);
     }
     function ability(){
+      if(l.trip.cave.active){l.trip.cave.act(l.trip.cave.nearest(),'wing');return;}
+      if(l.trip.roof.on){l.trip.skill(false);return;}
       if(l.trip&&(l.trip.flight||l.trip.road.heat||l.trip.road.snow||T.wild.edge(g.x,g.z)>0&&!wet(g.x,g.z)&&!l.ride)){l.trip.skill(false);return;}
       if(wet(g.x,g.z)&&!l.ride)requestDive();else flap();
     }

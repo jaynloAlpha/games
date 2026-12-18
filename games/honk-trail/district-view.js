@@ -499,7 +499,6 @@
       }
       // The hero sees a different local animal even before the event starts.
       const localAnimal=[2,3,5].includes(i)?null:animal(actors,critters[i],i===6?1.14:.95);
-      const home=i===6?s.point(5.97,-2.21):s.point(p.lodge[0]>0?-5.37:5.32,-7.12);
       bake(fixed);
       fixed.traverse(n=>n.layers.set(2));
       return {root,paint(t){
@@ -512,9 +511,7 @@
           if(i===0&&s.stage!==1){a.x=p.x+3.96+sin(t*.85);a.z=p.z-7.07+.67*cos(t*.85);a.yaw=t*.85+1.57;}
           f(a,t+.53*j,lift);
         });
-        const stop=g.honk>.21&&T.dist(g,home)<5;
-        const orbit=t*.593,a={x:home.x+sin(orbit)*1.13,z:home.z+.68*cos(orbit),yaw:orbit+PI/2,speed:.79,stride:4.47*orbit};
-        if(localAnimal)localAnimal(a,t,(i===0||i===1||i===7?1.151+.17*sin(orbit*4.73):0)+(stop?.24:0));
+        if(localAnimal)localAnimal(s.visitor,t,s.visitor.altitude);
         bearing.visible=d.active===s&&s.stage!==2&&!!s.focus;
         if(bearing.visible)place(bearing,s.focus,1.65+.127*sin(t*4.14));
         animate(t);
@@ -630,7 +627,7 @@
         const m=citizens.get(n);
         m.o.visible=true;
         if(n.cargo)m.f(t+n.phase);
-        else m.f(n,t,[0,1,7].includes(b.i)?1.08+.21*sin(2*t+n.phase):0);
+        else m.f(n,t,n.altitude||0);
       }
       return veil;
     }
@@ -651,14 +648,11 @@
       bake(fixed);
       return {root,paint(site,t){
         const {x,z}=site;ground.position.set(x,T.floor(x,z),z);
-        const a=t*.91+x,quiet=g.quiet||e.flight;
-        const scare=!quiet?(1-T.smooth(1.1,3.3,T.dist(g,site)))*min(1,g.honk*2+(g.speed||0)*.102):0;
-        const done=e.lit.has(site.id);
-        if(letter)letter.visible=!done;
-        const r=(done?2.29:.91)+scare*1.5;
+        const a=d.traces.get(site.id);
+        if(letter)letter.visible=!e.lit.has(site.id);
         moving.position.y=sin(t*2.31)*.113;
-        fauna({x:x+r*sin(a),z:z+.52*r*cos(a),yaw:PI/2+a,speed:1,stride:a*5.24},t,
-          [0,1,7].includes(i)?1.1+scare+.29*sin(t*1.71):scare*.129);
+        if(a)fauna(a,t,a.altitude);
+        else root.visible=false;
       }};
     }
     return (p,t)=>{

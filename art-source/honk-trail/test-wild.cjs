@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-for(const name of ['world','wild','townships','explore','wildlife','chapter','life','districts','roads','expedition','beak','simulation'])require('../../games/honk-trail/'+name+'.js');
+for(const name of ['world','wild','townships','explore','wildlife','chapter','life','districts','roads','expedition','beak','roofs','caves','ecology','simulation'])require('../../games/honk-trail/'+name+'.js');
 const T=globalThis.Trail,W=T.wild,dt=1/40;
 function until(s,end,label,secs=24){
   for(let i=0;i<secs/dt&&!end();i++)s.tick(dt);

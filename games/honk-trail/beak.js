@@ -65,7 +65,17 @@
     }
     // Rank contacts in the forward half circle, but allow close side bites
     // for touch players. A target behind a wall cannot be bitten.
+    function eat(){
+      const a=g.minnow,t=clock();
+      if(!a||t<ready)return false;
+      g.minnow=null;a.caught=false;a.hiddenUntil=t+24;
+      Object.assign(a,a.base,{vx:0,vz:0});
+      g.swallow=t+.87;g.full=t+16;g.peck=.38;ready=t+.84;
+      life.eco.event('eat',g);send('sound','gulp');send('burst',g,'blue',6);
+      send('field','饱餐一顿 · 游得更快了',1.65);send('save');return true;
+    }
     function target(){
+      if(trip.roof.y!==null||trip.cave.active)return;
       if(g.holding||life.ride||trip.flight||trip.explore.busy())return;
       if(g.minnow)return {p:feeding()||g,type:'release',word:feeding()?'喂猫':wet(g.x,g.z)?'放生':'送回'};
       const dx=Math.sin(g.yaw),dz=Math.cos(g.yaw),t=clock(),water=wet(g.x,g.z);
@@ -94,6 +104,9 @@
       for(const list of [life.animals,towns.view?.animals,towns.street?.fauna]){
         if(list)for(const a of list)if(a.key!=='Minnow'&&!(a.safe>t||a.altitude>1.27))offer(a,'pet','逗一逗',1.62,.15);
       }
+      for(const a of towns.traces.values())if(a.altitude<1.27&&!(a.safe>t))offer(a,'pet','逗一逗',1.62,.15);
+      const visitor=towns.view?.visitor;
+      if(visitor&&visitor.altitude<1.27&&!(visitor.safe>t))offer(visitor,'pet','逗一逗',1.62,.15);
       if(towns.friend&&!(towns.friend.safe>t))offer(towns.friend,'pet','嬉戏',1.85,.44);
       for(const a of fauna.plaza)if(!a.flee)offer(a,'plaza','逗鸟');
       for(const a of fauna.active.values())if(a.visibility>.4&&!a.escape&&a.y<1.58)offer(a,'wild','轻啄');
@@ -101,6 +114,10 @@
         offer(o,'item',o.loud?'敲一敲':'叼起',1.39,.31);
       for(const p of stations)if((p.verb&&!(p.id==='glint'&&life.foundWatch))||['gate','pump','tree','clock','flock'].includes(p.id))
         offer(p,'site',p.verb==='push'?'拱动':p.id==='clock'?'敲钟':p.id==='flock'?'赶羊':'碰一碰',Math.min(1.94,p.range),.53);
+      for(const p of life.eco.beds){
+        if(Math.abs(g.x-p.x)>1.49||Math.abs(g.z-p.z)>1.49)continue;
+        offer(p,'bed',p.fruit>.74?'收籽':g.seeds?'播种':road.drip?'浇花':p.damage>.23?'扶苗':'拨花',1.49,.24);
+      }
       if(hit)return hit;
       if(Math.abs(road.cover)>.39)return {p:g,type:'grass',word:'拨草'};
       function decor(list){
@@ -123,7 +140,7 @@
       const t=clock(),hit=target();
       if(t<ready||!hit)return false;
       const {p,type}=hit;
-      ready=t+.43;
+      ready=t+.43;if(type!=='tree')life.eco.event(type,p);
       if(p!==g)g.yaw=angle(g,p);
       g.peck=.38;g.snooze=0;
       switch(type){
@@ -153,6 +170,7 @@
           if(type==='item'&&p.loud){send('sound','clatter');emit(g,5.8);}
           else act(p);
           break;
+        case 'bed':break; // event() already applied the garden action
         case 'tree':road.tap(p);emit(g,3);break;
         case 'grass':case 'plant':
           road.wave=.91;road.center=pos(g.x,g.z);
@@ -161,6 +179,6 @@
       }
       return true;
     }
-    return {snap,target,tick,field,release};
+    return {eat,snap,target,tick,field,release};
   };
 })(globalThis.Trail);

@@ -1,0 +1,41 @@
+'use strict';
+const assert=require('node:assert/strict');
+for(const id of ['world','wild','townships','explore','wildlife','chapter','life','districts','roads','expedition','beak','roofs','caves','ecology','simulation'])
+  require('../../games/honk-trail/'+id+'.js');
+const T=Trail,W=T.wild;
+function advance(s,t=.6){for(let i=0;i<t*50;i++)s.tick(.02);}
+const data=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../games/honk-trail/art/village.glb'));
+const gltf=JSON.parse(data.toString('utf8',20,20+data.readUInt32LE(12)));
+const binary=28+data.readUInt32LE(12);
+function attr(i,size){
+  const a=gltf.accessors[i],v=gltf.bufferViews[a.bufferView];
+  const Type={5123:Uint16Array,5125:Uint32Array,5126:Float32Array}[a.componentType];
+  return new Type(data.buffer,data.byteOffset+binary+(v.byteOffset||0)+(a.byteOffset||0),a.count*size);
+}
+for(const n of gltf.nodes)if(T.roofs.matches(n.name)&&n.mesh!=null){
+  for(const p of gltf.meshes[n.mesh].primitives)T.roofs.register(n.name,attr(p.attributes.POSITION,3),attr(p.indices,1));
+}
+const s=T.newGame(),r=s.trip.roof;
+let count=0;
+for(const b of T.roofs.buildings){
+  if(b.model==='Bower')continue;
+  const {x,z}=b,y=T.roofs.at(x,z),floor=T.floor(b.base.x,b.base.z);
+  assert(y>floor+1.54,b.model+' '+b.parts+' '+y);
+  Object.assign(s.goose,{x,z});s.trip.flight=true;
+  for(let j=0;j<36;j++)r.tick(.02);
+  assert(r.y>=y,b.model);
+  s.trip.skill(false);assert(!s.trip.flight&&r.on);
+  for(let j=0;j<46;j++){r.tick(.02);assert(r.y>=y-.001);}
+  assert.equal(r.y,y);
+  if(!count){
+    const saved=s.save(),other=T.newGame();other.restore(saved);
+    assert(other.trip.roof.on);assert.equal(other.trip.roof.y,y);
+    s.walk(.3,0);advance(s,.12);s.walk(0,0);
+    assert(r.on);assert(r.y>=T.roofs.at(s.goose.x,s.goose.z)-.001);
+    s.life.ability();advance(s,.21);assert(s.trip.flight&&!r.on);
+  }
+  count++;
+}
+assert(count>=152);
+assert.equal(T.roofs.at(6.7,4.93),null);
+console.log('OK',count,'solid roofs, drop, walk, restore and takeoff');

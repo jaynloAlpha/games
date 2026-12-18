@@ -26,7 +26,7 @@
   // One graph for the life of the tab. No free-running oscillators or noise.
   const levels={music:.62,world:.56,action:.84},bus={},voices=new Set();
   const MIX_KEY='clayplay.honktrail.mix';
-  let bank,noise,lastStep=-1,calling=0,under=null;
+  let bank,noise,lastStep=-1,calling=0,under=null,score;
   try{
     const saved=JSON.parse(localStorage.getItem(MIX_KEY));
     for(const key of Object.keys(levels))if(Number.isFinite(saved?.[key]))levels[key]=Math.min(1,Math.max(0,saved[key]));
@@ -61,6 +61,7 @@
         bus[k]=ctx.createGain();bus[k].gain.value=levels[k];
         bus[k].connect(k==='action'?master:under);
       }
+      score=root.HonkMusic?.create(ctx,bus.music);
       noise=noiseBuffer(.92);
       recording?.then(data=>{if(data)ctx.decodeAudioData(data,b=>{bank=b;},()=>{});}).catch(()=>{});
       document.addEventListener('visibilitychange',()=>{
@@ -182,6 +183,11 @@
     },
     rustle(){for(let i=0;i<3;i++)noiseBurst({f0:3100-i*430,f1:890,dur:.19,vol:.11,delay:i*.069});},
     knock(){for(let i=0;i<2;i++)tone({f0:594-i*211,f1:220,dur:.083,vol:.12,delay:.069*i,type:'triangle'});},
+    gulp(){
+      tone({f0:307,f1:121,dur:.166,vol:.13,delay:.18});
+      tone({f0:163,f1:262,dur:.114,vol:.085,delay:.34});
+      noiseBurst({dur:.12,f0:820,f1:170,vol:.061});
+    },
     bubble(){for(let i=0;i<3;i++)tone({f0:284+i*78,f1:783+i*97,dur:.117,vol:.08,delay:.076*i});},
     bark(){
       for(const [f,delay] of [[208,0],[254,.205]]){
@@ -197,6 +203,12 @@
       for(const delay of [0,.125])tone({f0:1275,f1:935,dur:.123,vol:.069,delay});
     },
     meow(){tone({f0:592,f1:381,dur:.46,attack:.079,vol:.11,type:'triangle'});},
+    score(state){
+      if(score&&!document.hidden){
+        state.disabled=muted||!levels.music;
+        score.update(state);
+      }
+    },
     music(area,beat,chase,rain,night=false,shore=0){
       if(!ctx||muted||document.hidden)return;
       const step=beat%32,bar=Math.floor(beat/32)%4;
@@ -206,7 +218,9 @@
         if(n===undefined)return;
         tone({bus:'music',type,f0:root*2**(n/12),attack:.014,dur,vol,delay});
       };
-      if(levels.music){
+      // Keep the small procedural score as a fallback for a failed first
+      // download. A late transition keeps playing the previous recording.
+      if(levels.music&&(!score||score.fallback())){
         const bass=(night?[0,-5,-9,-7]:[0,-5,-3,-5])[bar];
         if(chase){
           if(beat%2===0)note([0,7,3,7,5,10,7,3][beat/2%8],.29,.092,'triangle');

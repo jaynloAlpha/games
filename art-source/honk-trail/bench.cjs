@@ -1,7 +1,7 @@
 const path=require('node:path'),dir=path.resolve(process.argv[2]||path.join(__dirname,'../../games/honk-trail'));
-for(const f of ['world','wild','townships','explore','wildlife','chapter','life','districts','roads','expedition','beak','simulation']){
+for(const f of ['world','wild','townships','explore','wildlife','chapter','life','districts','roads','expedition','beak','roofs','caves','ecology','simulation']){
   const file=path.join(dir,f+'.js');
-  if(f==='beak'&&!require('node:fs').existsSync(file))continue; // pre-v17 baseline
+  if(['beak','roofs','caves','ecology'].includes(f)&&!require('node:fs').existsSync(file))continue; // previous baselines
   require(file);
 }
 const T=Trail, g=T.newGame(),map=g.map;

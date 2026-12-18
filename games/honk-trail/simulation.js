@@ -63,13 +63,14 @@
     const say=(n,words)=>send('say',n,words);
     function emit(a,r){noise={x:a.x,z:a.z,r,at:time};}
     function mode(n,key,t,target){
+      if(!['work','walk'].includes(key)){n.task=null;n.activity=null;}
       n.examining=false;n.mode=key;n.timer=t;n.route=[];n.repath=0;n.stuck=0;
       if(target)n.route=map.path(n,target,true);
     }
     function see(n,p){
       const d=dist(n,p);
       if(d> (n.alert>0?9.4:7.3)*(life.period==='夜晚'?.79:1)*(1-.16*life.rain)||(!map.sight(n,p)))return false;
-      if(p===goose&&life.dive>0)return false;
+      if(p===goose&&(life.dive>0||trip.roof.y!==null))return false;
       if(p===goose&&map.hidden(p)&&d>1.03)return false;
       return d<1.38||Math.cos(angle(n,p)-n.yaw)>(n.alert>0?-.17:.23);
     }
@@ -124,6 +125,11 @@
       if(!n.carrying)mode(n,'listen',7,sites.pump);
     }
     function honk(){
+      if(cave.active){cave.act(cave.nearest(),'call');return;}
+      if(trip.roof.on){
+        if(goose.honk>.16)return;
+        goose.honk=.74;send('sound','honk');emit(goose,8);return;
+      }
       if(goose.honk>(life.display>.25?.21:.13))return;
       life.call();trip.skill(true);goose.streak=time-(goose.lastCall??-10)<1.6?Math.min(3,goose.streak+1):0;goose.lastCall=time;
       if(life.display>.25){
@@ -140,7 +146,7 @@
       const close=k=>dist(goose,sites[k])<sites[k].range+.18;
       if(close('flock')){scatter=4.4;complete('sheep');send('sound','baa');}
       if(close('clock')){complete('bell');bell=2.2;send('sound','happy');}
-      if(close('tree')){complete('shake');send('burst',sites.tree,'apple');}
+      if(close('tree')){eco.event('tree',sites.tree);complete('shake');send('burst',sites.tree,'apple');}
       if(close('spring')){send('burst',sites.spring,'blue');send('sound','splash');}
       if(map.hidden(goose))send('burst',goose,'pink');
       if(close('pump')&&items.can.target==='pump')pump();
@@ -149,9 +155,11 @@
       const d=Math.hypot(x,z);if(d<.00001)return;
       const len=Math.min(speed*dt,d),dx=x/d*len,dz=z/d*len;
       const ox=a.x,oz=a.z;
-      if((!human&&trip.flight&&T.wild.inside(a.x+dx,a.z+dz))||!map.blocked(a.x+dx,a.z+dz,human)){a.x+=dx;a.z+=dz;}
-      else if(!map.blocked(a.x+dx,a.z,human))a.x+=dx;
-      else if(!map.blocked(a.x,a.z+dz,human))a.z+=dz;
+      const pass=(x,z)=>human?!map.blocked(x,z,true):cave.active?cave.pass(x,z):
+        trip.flight||trip.roof.y!==null?trip.roof.pass(x,z):!map.blocked(x,z);
+      if(pass(a.x+dx,a.z+dz)){a.x+=dx;a.z+=dz;}
+      else if(pass(a.x+dx,a.z))a.x+=dx;
+      else if(pass(a.x,a.z+dz))a.z+=dz;
       const step=Math.hypot(a.x-ox,a.z-oz);
       a.yaw=turn(a.yaw,Math.atan2(x,z),1-Math.exp(-dt*15));
       a.speed=step/dt;
@@ -174,16 +182,19 @@
       }
       a.speed=dt>0?distance/dt:0;
       if(a.stuck>.11&&a.route.length){
+        if(!human&&(cave.active||trip.roof.on)){a.route=[];return;}
         const goal=a.route.at(-1);a.route=map.path(a,goal,human);a.stuck=0;
       }
     }
     function actions(){
-      if(life.ride||goose.minnow)return [];
+      if(cave.active)return cave.actions();
+      if(life.ride||goose.minnow||trip.roof.on)return [];
       const list=[];
       if(goose.holding){
         if(!map.gate.open)list.push(sites.gate);
         for(const id of destinations[goose.holding.id])list.push(sites[id]);
       }else{
+        if(!trip.flight&&trip.roof.y===null)list.push(...cave.actions());
         trip.actions(list);
         for(const it of allItems)if(it.state!=='held'&&it.state!=='carried'&&it.target!=='pump'&&!life.inOven(it))list.push(it);
         list.push(sites.gate,sites.pump,sites.tree,sites.clock,sites.flock,...verbs.filter(p=>p.id!=='glint'||!life.foundWatch));
@@ -195,7 +206,8 @@
     function action(p){
       if(!p||dist(goose,p)>reach(p)+.18)return false;
       if(goose.minnow)return snap();
-      if(p.findable)trip.explore.use(p);
+      if(p.cave){pending=null;goose.route=[];cave.act(p);}
+      else if(p.findable)trip.explore.use(p);
       else if(p.road)trip.road.use(p);
       else if(p.local)trip.towns.interact(p);
       else if(p.field)trip.act(p);
@@ -214,11 +226,18 @@
       if(target&&list.includes(target)&&dist(goose,target)<reach(target))return target;
       return list.filter(a=>dist(goose,a)<reach(a)).sort((a,b)=>dist(goose,a)-dist(goose,b))[0];
     }
+    function nip(){
+      if(cave.active){cave.act(cave.nearest(),'nip');return;}
+      if(goose.minnow)return beak.eat();
+      return snap();
+    }
     function snap(){
       if(!beak.snap())return false;
       pending=null;goose.route=[];return true;
     }
     function use(){
+      if(cave.active){goose.route=[];pending=null;cave.act();return;}
+      if(trip.roof.on){trip.skill(false);return;}
       if(goose.minnow){snap();return;}
       if(trip.detour&&trip.divert(trip.detour))return;
       if(life.ride){life.interrupt();send('sound','splash');return;}
@@ -233,8 +252,14 @@
     }
     function go(p,interact=false){
       if(!p)return;
+      if(cave.active){
+        const path=cave.route(p);
+        pending=interact&&path.length?p:null;goose.route=path;
+        if(!path.length)send('field',cave.hint(),2.5);
+        return;
+      }
       trip.prepare(p);life.interrupt();pending=interact?p:null;goose.stuck=0;
-      goose.route=trip.flight?[pos(p.x,p.z)]:map.path(goose,p);
+      goose.route=trip.flight||trip.roof.on?[pos(p.x,p.z)]:map.path(goose,p);
       goose.nextPlan=time+.35;goose.until=time+40+dist(goose,p)/3;
       send('move',p);
     }
@@ -245,9 +270,18 @@
     function player(dt){
       if(goose.speed||goose.honk||life.flap||goose.peck)goose.snooze=0;
       goose.speed=0;goose.honk=Math.max(0,goose.honk-dt);goose.peck=Math.max(0,goose.peck-dt);
+      if(cave.active){
+        if(cave.opening)return;
+        const speed=life.dive?4:shy?1.84:fast?6.3:4.23;
+        if(manual)move(goose,manual.x,manual.z,dt,speed);
+        else if(pending&&dist(goose,pending)<reach(pending)){
+          const p=pending;pending=null;goose.route=[];action(p);
+        }else follow(goose,dt,speed,false);
+        return;
+      }
       const w=wet(goose.x,goose.z);
       if(life.ride>0||trip.explore.busy())return;
-      const speed=trip.speed((w?3.1:shy?1.78:fast?6.35:4.12)/(1+((goose.holding?.weight||1)-1)*.21));
+      const speed=trip.speed((w?(goose.full>time?4.44:3.1):shy?1.78:fast?6.35:4.12)/(1+((goose.holding?.weight||1)-1)*.21));
       const ice=trip.towns.slide(dt,manual);
       if(ice)move(goose,ice.x,ice.z,dt,Math.min(speed,5.65)*Math.min(1,Math.hypot(ice.x,ice.z)));
       else if(manual)move(goose,manual.x,manual.z,dt,speed);
@@ -267,7 +301,7 @@
 
 
     function resume(n){
-      n.focus=null;n.last=null;
+      n.focus=null;n.last=null;n.task=null;n.activity=null;
       mode(n,'walk',14,pos(...n.routine[n.index]));
     }
     function recover(n,it){
@@ -356,16 +390,18 @@
         spray=0;complete('water');send('burst',n,'blue');say(n,'好凉！');
         if(!n.carrying)mode(n,'soaked',1.9);
       }
+      const goal=eco.decide(n);
+      if(goal)mode(n,'walk',16,goal);
       switch(n.mode){
         case 'work':{
           const task=n.routine[n.index];
-          n.yaw=turn(n.yaw,task[2]+Math.sin(time*1.4)*.32,dt*4);
+          n.yaw=turn(n.yaw,eco.work(n)??(task[2]+Math.sin(time*1.4)*.32),Math.min(1,dt*4));
           if(n.timer<=0){n.index=life.period==='夜晚'?0:(n.index+1)%n.routine.length;resume(n);}
           break;
         }
         case 'walk':
           follow(n,dt,1.32,true);
-          if(!n.route.length||n.timer<0)mode(n,'work',3.35+n.index%3);
+          if(!n.route.length||n.timer<0){mode(n,'work',3.35+n.index%3);eco.arrive(n);}
           break;
         case 'surprise':
           n.yaw=turn(n.yaw,angle(n,n.last),dt*8);
@@ -440,7 +476,7 @@
     // direct step back so the baker can make space beside the counter.
     function yieldSpace(n,dt){
       const d=dist(n,goose);
-      if(d>=.97||n.speed>.1||n.flinch>0||life.dive>0||map.hidden(goose))return;
+      if(trip.roof.y!==null||d>=.97||n.speed>.1||n.flinch>0||life.dive>0||map.hidden(goose))return;
       if(n.mode!=='work'&&n.mode!=='listen'&&n.mode!=='search')return;
       const direction=d<.001?n.yaw+Math.PI:angle(goose,n);
       const step=Math.min(.97-d,dt*2.78);
@@ -453,6 +489,13 @@
       }
     }
     function tick(dt){
+      if(cave.active){
+        player(dt);
+        if(cave.active){
+          life.dive=Math.max(0,life.dive-dt);life.flap=Math.max(0,life.flap-dt);cave.tick(dt);
+        }
+        return;
+      }
       time+=dt;scatter=Math.max(0,scatter-dt);bell=Math.max(0,bell-dt);spray=Math.max(0,spray-dt);
       if(gateTime>0){
         if(![goose,...npcs].some(a=>dist(a,sites.gate)<1.46)&&map.gate.open){
@@ -461,7 +504,8 @@
         gateTime=Math.max(0,gateTime-dt);
         if(!gateTime)map.gate.open=true;
       }else if(gateTime<0)gateTime=Math.min(0,gateTime+dt);
-      player(dt);life.tick(dt);trip.update(dt,time);beak.tick(dt);
+      player(dt);if(cave.active)return;
+      life.tick(dt);trip.update(dt,time);beak.tick(dt);eco.tick(dt);
       for(const n of npcs){
         n.elapsed=(n.elapsed||0)+dt;
         if(dist(n,goose)<19||n.elapsed>=.1||n.focus||n.carrying){
@@ -476,6 +520,7 @@
       }
     }
     function guide(){
+      if(cave.active||trip.roof.on)return null;
       if(trip.pin)return trip.pin;
       if(trip.towns.active&&trip.towns.active.stage<2)return null;
       let task=jobs.find(j=>j[0]===tracked);
@@ -495,6 +540,8 @@
     }
     const life=T.life({map,goose,npcs,items,sites,item,site,destinations,complete,send,emit,mode,go,pickup,done,home:setHome,clock:()=>time});
     const trip=life.trip=T.expedition(goose,life,map,send,go,sites.oven);
+    const cave=trip.cave;
+    const eco=life.eco=T.ecology(goose,life,trip,map,npcs,sites,items,send,()=>time);
     const beak=T.beak(goose,life,trip,map,npcs,items,sites,action,emit,send,()=>time);
     const allItems=Object.values(items), verbs=Object.values(sites).filter(p=>p.verb);
     for(const n of npcs)n.owned=allItems.filter(o=>o.owner===n);
@@ -510,8 +557,8 @@
     }
     function save(){
       const l=life;
-      const location=trip.flight&&map.blocked(goose.x,goose.z)?map.near(goose,false)||goose:goose;
-      return {version:2,expedition:trip.save(),time,tracked,x:location.x,z:location.z,done:[...done],held:goose.holding?.id,
+      const location=cave.active||(!trip.roof.on&&trip.flight&&map.blocked(goose.x,goose.z)?map.near(goose,false)||goose:goose);
+      return {version:2,ecology:eco.save(),expedition:trip.save(),time,tracked,x:location.x,z:location.z,done:[...done],held:goose.holding?.id,
         incidents:npcs.map(n=>n.incidents),opened:map.lock.open,slots:l.slots.slice(),
         ...Object.fromEntries(['memories','stamps','food','friends','bridges','seen'].map(k=>[k,[...l[k]]]))};
     }
@@ -521,7 +568,9 @@
       if(Number.isFinite(data.time))time=clamp(data.time,0,1e8);
       if(Number.isFinite(data.x)&&Number.isFinite(data.z)){
         const saved=pos(data.x,data.z);
-        if(!map.blocked(data.x,data.z))Object.assign(goose,saved);
+        if(data.expedition?.rooftop)trip.roof.checkpoint=saved;
+        if(data.expedition?.rooftop&&trip.roof.restore(data.x,data.z))goose.speed=0;
+        else if(!map.blocked(data.x,data.z))Object.assign(goose,saved);
         else if(T.wild.inTown(data.x,data.z)||T.wild.ruinWall(data.x,data.z,.31))Object.assign(goose,map.near(saved,false)||goose);
       }
       if(jobs.some(j=>j[0]===data.tracked)&&!done.has(data.tracked))tracked=data.tracked;
@@ -534,9 +583,9 @@
       if(data.opened===true)map.lock.open=true;
       const held=allItems.find(o=>o.id===data.held);
       if(held){goose.holding=held;Object.assign(held,{state:'held',x:goose.x,z:goose.z});}
-      trip.restore(data.expedition);life.foundWatch=done.has('watch');life.setSky();return true;
+      eco.restore(data.ecology);trip.restore(data.expedition);life.foundWatch=done.has('watch');life.setSky();return true;
     }
-    return {trip,beak,snap,map,goose,npcs,items,sites,done,life,save,restore,rest,releaseItem(){pending=null;goose.route=[];drop();},nearest,actions,go,walk,honk,use,tick,guide,see,reach,
+    return {trip,cave,eco,beak,snap,nip,map,goose,npcs,items,sites,done,life,save,restore,rest,releaseItem(){pending=null;goose.route=[];drop();},nearest,actions,go,walk,honk,use,tick,guide,see,reach,
       track(id){tracked=id;},get tracked(){return tracked;},get time(){return time;},
       get bell(){return bell;},get scatter(){return scatter;},get spray(){return spray;}};
   }
