@@ -7,6 +7,10 @@ const T=globalThis.Trail,G=require(path.join(folder,'vendor/three-0.149.0.min.js
 const data=fs.readFileSync(path.join(folder,'art/village.glb'));
 const gltf=JSON.parse(data.toString('utf8',20,20+data.readUInt32LE(12)));
 const names=new Map(gltf.nodes.map(o=>[o.name,o]));
+// The caught fish gets different enamel on its body and fins. Its eyes
+// and the original trout on the picnic rug keep their own materials.
+const troutMats=gltf.meshes[names.get('Trout').mesh].primitives.map(p=>gltf.materials[p.material].name);
+for(const key of ['MatEnamelFish','MatEnamelFin','MatChina','MatNight'])assert(troutMats.includes(key),key);
 const styles=T.wild.styles;
 assert.equal(new Set(styles).size,8);
 const bounds=id=>{
@@ -120,11 +124,11 @@ function frame(){
   hero.traverse(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite),o.name));
 }
 const pt=(name,x=0,y=0,z=0)=>part(name).localToWorld(new G.Vector3(x,y,z));
-function span(){
+function span(node=part){
   let total=0;
   for(const side of ['L','R']){
     let width=0;
-    part('Wing'+side).traverse(m=>{
+    node('Wing'+side).traverse(m=>{
       if(!m.isMesh)return;
       const p=m.geometry.attributes.position;
       for(let i=0;i<p.count;i++)width=Math.max(width,Math.abs(p.getX(i)));
@@ -217,6 +221,51 @@ for(const f of ['meadow','brook','village-view'])require(path.join(folder,f+'.js
   assert.ok(flips<12,'speed toggled '+flips+' times');
   if(process.argv[3])fs.writeFileSync(process.argv[3],rows.join('\n')+'\n');
   console.log('OK walk and glide, head travel (m)',swing.toFixed(4),'duck speed crossings',flips);
+}
+// The gust lasts longer than the initial button press. Measure the actual
+// deformed primary feathers and root trajectory, including touchdown.
+{
+  const bird=T.newGame(),c=bird.cave,site=c.sites[2],g=bird.goose;
+  const rig=hierarchy(names.get('GooseRoot')),joint=k=>rig.getObjectByName('Goose'+k);
+  const act=T.gander(bird,rig,joint,()=>{});
+  Object.assign(g,{x:site.x,z:site.z});c.act(site);
+  const draft=c.actions().find(p=>p.id==='glide');
+  Object.assign(g,{x:draft.x,z:draft.z});c.state.up=true;
+  c.act(draft);
+  const rows=['time_s,body_y_m,wing_span_m,flight'];
+  let prev=1,maxY=0;
+  for(let i=0;i<180;i++){
+    bird.tick(1/60);act(c.clock,1/60,false);
+    const y=rig.position.y,w=span(joint);
+    assert.ok(Math.abs(y-prev)<.18,'gust trajectory step');
+    if(c.clock>.94&&c.clock<1.56)assert.ok(w>closed*1.8,'early wing fold');
+    prev=y;maxY=Math.max(y,maxY);
+    rows.push([c.clock,y,w,+!!c.travel].map(x=>x.toFixed(5)).join(','));
+  }
+  assert.ok(maxY>c.nodes.F.h&&c.room().id==='F');
+  assert.ok(Math.abs(span(joint)-closed)<.05&&Math.abs(prev-c.nodes.F.h)<.02);
+  if(process.argv[4])fs.writeFileSync(process.argv[4],rows.join('\n')+'\n');
+  console.log('OK gust, extended wings through descent and landing',maxY.toFixed(2));
+}
+// Show a trophy without drifting the steering root, then completely fold up.
+{
+  const bird=T.newGame(),rig=hierarchy(names.get('GooseRoot'));
+  const joint=k=>rig.getObjectByName('Goose'+k),poseBird=T.gander(bird,rig,joint,()=>{});
+  const g=bird.goose,base=[g.x,g.z,g.yaw],dt=1/90;
+  const rows=['time_s,root_x_m,root_z_m,neck_yaw_rad,head_yaw_rad,body_y_m,wing_span_m'];
+  const catchOfDay={cm:77,species:3};
+  g.minnow=catchOfDay;bird.feedback.landFish(catchOfDay);
+  let wide=0,low=Infinity,lift=-Infinity;
+  for(let i=1;i<=360;i++){
+    bird.feedback.tick(dt,null,false);poseBird(i*dt,dt,true);
+    const w=span(joint),body=joint('Body').position.y;
+    wide=Math.max(wide,w);low=Math.min(low,body);lift=Math.max(lift,body);
+    const row=[i*dt,rig.position.x,rig.position.z,joint('Neck').rotation.y,joint('Head').rotation.y,body,w];
+    assert(row.every(Number.isFinite));assert.deepEqual([rig.position.x,rig.position.z,rig.rotation.y],base);
+    rows.push(row.map(v=>v.toFixed(5)).join(','));
+  }
+  assert(wide>closed*1.8&&lift-low>.13&&Math.abs(span(joint)-closed)<.05);
+  if(process.argv[5])fs.writeFileSync(process.argv[5],rows.join('\n')+'\n');
 }
 // Frame timing must not move the camera relative to a constant-speed subject.
 for(const narrow of [false,true]){

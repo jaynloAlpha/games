@@ -14,6 +14,12 @@
       if(!fixed.has(k))fixed.set(k,[]);
       fixed.get(k).push(p);
     }
+    // Stable species and length per pool, including after the cell is streamed out.
+    function size(a,species,u){
+      const cm=[12,24,42,51][species]+Math.floor(u*[10,19,29,34][species]);
+      return Object.assign(a,{species,cm,scaleFish:.65+cm*.012});
+    }
+    shoal.forEach((a,i)=>size(a,i%3,[.28,.55,.35][i%3]));
     let ready=0,lastX=Infinity,lastZ=Infinity;
     // Only allocate swimmers within sight. The same positions drive the
     // water shader, the catch test and the mouth attachment.
@@ -28,7 +34,9 @@
           if(Math.max(Math.abs(i-x),Math.abs(j-z))!==r)continue;
           const rand=W.random(i,j,821),a=i*6+1+rand()*4,b=j*6+1+rand()*4;
           if(W.edge(a,b)<3||!W.inside(a,b)||T.land(a,b)>-.52||field.some(q=>q.i===i&&q.j===j))continue;
-          field.push({i,j,x:a,z:b,base:pos(a,b),phase:rand()*6.28,yaw:rand()*6.28,stride:0,key:'Minnow'});
+          const q={i,j,x:a,z:b,base:pos(a,b),phase:rand()*6.28,yaw:rand()*6.28,stride:0,key:'Minnow'};
+          const roll=rand();
+          field.push(size(q,roll<.09?3:roll<.32?2:roll<.66?1:0,rand()));
         }
       }
     }
@@ -36,8 +44,10 @@
       const t=clock();pools(t);
       for(const a of field){
         if(a.caught||a.hiddenUntil>t)continue;
-        const r=t*.94+a.phase;
-        life.swim(a,a.base.x+1.43*Math.sin(r),a.base.z+.97*Math.cos(r*.69),1.68,dt);
+        const fast=a.species===3,r=t*(fast?1.46:.94)+a.phase;
+        const shy=a.cm>=46&&!life.dive&&!g.quiet&&dist(g,a)<(fast?2.5:1.96);
+        const dx=shy?(a.x-g.x)*2.3:0,dz=shy?(a.z-g.z)*2.3:0;
+        life.swim(a,a.base.x+1.43*Math.sin(r)+dx,a.base.z+.97*Math.cos(r*.69)+dz,shy?3.7:fast?2.48:1.68,dt);
       }
       if(g.minnow&&(trip.flight||life.ride||t>g.minnow.until))release(false);
     }
@@ -91,7 +101,7 @@
         hit={p,type,word};best=score;
       }
       function fish(a){
-        if(!a.caught&&!(a.safe>t||a.hiddenUntil>t))offer(a,'fish','抓鱼',life.dive?2.12:1.58,life.dive?-1.6:-.14);
+        if(!a.caught&&!(a.safe>t||a.hiddenUntil>t))offer(a,'fish','抓鱼',life.dive?2.12:g.quiet?1.66:a.cm>=46?.99:1.58,life.dive?-1.6:-.14);
       }
       if(water){
         for(const a of shoal)fish(a);
@@ -147,7 +157,7 @@
         case 'release':release(true);break;
         case 'fish':
           p.caught=true;p.until=t+25;g.minnow=p;life.dive=0;
-          send('sound','bubble');send('burst',p,'blue',11);break;
+          send('burst',p,'blue',p.cm>=46?16:8);send('landed',p);break;
         case 'person':case 'local':
           p.yaw=angle(p,g);p.safe=t+2.16;p.react=1.54;p.nipped=t+.48;
           if(type==='person'){

@@ -210,8 +210,9 @@
     });
     const quad=new G.PlaneGeometry(2,2);
     final.add(new G.Mesh(quad,mat));shadeScene.add(new G.Mesh(quad,occlusion));
-    return function draw(focus,quality,item,veil){
-      renderer.getDrawingBufferSize(size);
+    return function draw(focus,quality,item,veil,output=null){
+      if(output)size.set(output.width,output.height);
+      else renderer.getDrawingBufferSize(size);
       if(!size.x||!size.y)return;
       const scale=low?.45:.61;
       shadow.setSize(Math.ceil(size.x*scale),Math.ceil(size.y*scale));
@@ -246,7 +247,7 @@
       uniforms.veil.value=veil;
       if(veil>.005){portrait.layers.set(0);renderCrop(path);}
       renderer.setRenderTarget(shadow);renderer.render(shadeScene,ortho);
-      renderer.setRenderTarget(null);renderer.render(final,ortho);
+      renderer.setRenderTarget(output);renderer.render(final,ortho);
     };
   };
 })(globalThis.Trail,THREE);

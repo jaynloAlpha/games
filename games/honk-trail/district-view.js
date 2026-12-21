@@ -679,7 +679,14 @@
           const o=node(scene);friends.set(i,{o,f:animal(o,critters[i],i===0?1.2:.86)});
         }
         const {o,f}=friends.get(i);o.visible=true;
-        f(d.friend,t,[0,1,7].includes(i)?1.27+.27*sin(t*2.41):0);
+        const a=d.friend,answer=(a.nod||0)/.59;
+        const greet=sin(PI*min(1,max(0,((a.hello||0)-.56)/1.22)));
+        const hop=sin(PI*answer)+greet;
+        const flying=[0,1,7].includes(i);
+        f(a,t,flying?1.27+.27*sin(t*2.41)+.24*hop:(i===2?.061:.19)*hop);
+        const body=o.children[0];
+        body.rotation.z=.17*hop*sin(t*8);
+        body.rotation.x=.16*hop*cos(t*8);
       }
       const veil=drawStreets(p,t);
       return s&&T.dist(s.point(...s.p.lodge),p)<6?1:veil;

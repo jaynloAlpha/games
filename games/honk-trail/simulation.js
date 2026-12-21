@@ -26,8 +26,97 @@
   jobs.forEach((j,i)=>j[5]=i<6?0:1);
   jobs.push(...T.moreJobs);
   residents.push(...T.people);
-  function newGame(send=()=>{}){
+  // Contacts stay at their source. Accomplishments compete for one foreground
+  // performance per simulation step, independently of the rendering frame rate.
+  function moments(g,deliver,location=()=>undefined){
+    const lengths=[0,.24,.72,1.44,2.26,3.48];
+    const f={active:null,fish:{},caught:0,best:0,leader:-1};
+    const records=()=>({fish:f.fish,caught:f.caught,best:f.best,leader:f.leader});
+    let next=null,place=null,serial=0;
+    const clear=()=>{next=null;f.active=null;};
+    function restore(data){
+      clear();f.fish={};f.caught=f.best=0;f.leader=-1;
+      for(let k=0;k<4;k++){
+        const p=data?.fish?.[k];
+        if(!Number.isSafeInteger(p?.count)||p.count<1||!Number.isInteger(p.cm)||p.cm<1||p.cm>99)continue;
+        f.fish[k]={count:p.count,cm:p.cm};f.caught+=p.count;
+        if(p.cm>f.best){f.leader=k;f.best=p.cm;}
+      }
+    }
+    function offer(kind,level,meta={}){
+      const rank=level*10+(meta.priority||0);
+      if(next&&rank<next.rank){
+        if(meta.photo&&!next.photo)next.photo=meta.photo;
+        return;
+      }
+      const q=meta.at||g;
+      const m={kind,level,rank,scene:location(),id:++serial,age:0,duration:lengths[level],x:q.x,z:q.z,
+        startX:g.x,startZ:g.z,weight:1,cut:false,...meta};
+      // A joint finale keeps the local action and its participants.
+      if(next?.photo&&!m.photo)m.photo=next.photo;
+      next=m;
+    }
+    function landFish(fish){
+      const {species:k,cm}=fish,old=f.fish[k],first=!old;
+      const record=!!old&&cm>old.cm,rare=k===3,big=cm>=46;
+      f.fish[k]={count:(old?.count||0)+1,cm:Math.max(cm,old?.cm||0)};
+      if(cm>f.best){f.best=cm;f.leader=k;}
+      f.caught++;
+      const full=first&&Object.keys(f.fish).length===4;
+      const level=full?5:rare&&(first||record)?4:record||big&&first?3:first||big?2:1;
+      // Keep the catch on the visible side of the bill. Choose just once,
+      // so rotating the camera cannot flip the pose mid-display.
+      const side=Math.sin((T.bearing||0)-(g.yaw||0))<0?-1:1;
+      offer('fish',level,{fish,first,record,big,rare,full,side,priority:4});
+      if(first||record)deliver('field',(record?'新纪录 · ':full?'鱼谱集齐 · ':'初见 · ')+T.fishNames[k]+'　'+cm+' 厘米',1.85);
+      deliver('save');
+    }
+    function interrupt(){
+      if(f.active)f.active.cut=true;
+      if(next)next.cut=true;
+    }
+    function tick(dt,where,moving){
+      if(place!==where){f.active=null;place=where;}
+      if(next&&next.scene!==undefined&&next.scene!==where)next=null;
+      if(next){
+        const old=f.active;
+        // Let an ordinary pickup sound through without replacing a finale.
+        if(!old||next.rank>=old.rank||old.age>old.duration*.76||old.cut&&old.age>.44){
+          if(old?.photo&&!next.photo)next.photo=old.photo;
+          f.active=next;
+          deliver('perform',next);
+        }else{
+          if(next.photo&&!old.photo)old.photo=next.photo;
+          if(next.level===1)deliver('sound',next.kind==='fish'?'bubble':'pick');
+        }
+        next=null;
+      }
+      const m=f.active;if(!m)return;
+      m.age+=dt;
+      if(moving||Math.hypot(g.x-m.startX,g.z-m.startZ)>.45||m.kind==='fish'&&g.minnow!==m.fish)m.cut=true;
+      if(m.cut)m.weight*=Math.exp(-dt*14);
+      if(m.photo&&!where&&(m.cut||m.age>=Math.min(m.duration*.71,m.kind==='picnic'?2.37:1.95))){
+        deliver('portrait',m.photo);m.photo=null;
+      }
+      if(m.age>=m.duration)f.active=null;
+    }
+    return Object.assign(f,{offer,tick,interrupt,clear,restore,records,landFish});
+  }
+  T.moments=moments;
+  T.fishNames=['银鳞溪鱼','赤尾鳟','青背鲤','金鳍锦鲤'];
+  function newGame(deliver=()=>{}){
     const map=T.world(), goose={...pos(6.7,4.93),yaw:1.18,route:[],stride:0,holding:null,peck:0,honk:0};
+    const feedback=moments(goose,deliver,()=>cave.active);
+    function send(kind,p,v,n){
+      if(kind==='reward'){feedback.offer(p,v,n);return;}
+      if(kind==='landed'){feedback.landFish(p);return;}
+      if(kind==='secret'){
+        const key=p[0],all=life.stamps.size===T.secrets.length;
+        const special=['roam','bridge','friend','gallery','loot','mischief','express','sunrise'].includes(key);
+        feedback.offer('secret',all?5:special?3:2,{key,full:all,priority:all?6:0});
+      }
+      deliver(kind,p,v,n);
+    }
     const npcs=residents.map(([key,name,routine])=>({
       key,name,routine,x:routine[0][0],z:routine[0][1],yaw:routine[0][2],mode:'work',
       index:0,timer:4,route:[],stride:0,alert:0,think:0,cool:0,carrying:null,focus:null,
@@ -55,7 +144,38 @@
     let noise=null,manual=null,shy=false,fast=false;
     function complete(id){
       if(done.has(id)||!jobs.some(j=>j[0]===id))return;
-      done.add(id);goose.proud=time+1.32;
+      done.add(id);
+      const full=done.size===jobs.length,card=done.size===4;
+      const big=['watch','water','catch','crown','slide','ball','boat','pen','nest','ducks','cafeBirds'].includes(id);
+      const picnic=id==='picnic';
+      const photo=full?'七区通关 · 山谷捣蛋大师':picnic?'湖畔长桌':card?'第一张山谷明信片':null;
+      feedback.offer(picnic?'picnic':'task',full||picnic?5:card||big?3:2,
+        {key:id,full,photo,priority:full?9:picnic?7:2,at:picnic?sites.picnic:goose});
+      if(picnic){
+        life.feastTime=12;
+        // Keep a space around the player and reserve a different seat for
+        // each guest. The near edge stays clear for the picnic photograph.
+        const mat=sites.picnic,bearing=T.bearing||0;
+        const seats=[];
+        for(const radius of [2.18,2.87])for(let j=-6;j<=6;j++){
+          const a=bearing+Math.PI+j*.31;
+          const p=pos(mat.x+Math.sin(a)*radius,mat.z+Math.cos(a)*(radius-.17));
+          if(dist(p,goose)<1.74||map.blocked(p.x,p.z,true)||map.hides.some(h=>dist(h,p)<1.58))continue;
+          seats.push(p);
+        }
+        for(const n of npcs){
+          if(!seats.length||dist(n,mat)>12||n.carrying||n.mode==='chase'||n.focus)continue;
+          const cost=p=>dist(p,n)+dist(p,mat)*1.42;
+          seats.sort((a,b)=>cost(a)-cost(b));
+          for(const seat of seats){
+            const route=map.path(n,seat,true);
+            if(!route?.length&&dist(n,seat)>.45)continue;
+            n.seat=seat;n.joinUntil=time+10;n.route=route;
+            for(let i=seats.length-1;i>=0;i--)if(dist(seat,seats[i])<1.34)seats.splice(i,1);
+            break;
+          }
+        }
+      }
       if(tracked===id)tracked=null;
       send('win',jobs.find(j=>j[0]===id));
       if(done.size===jobs.length)send('complete');
@@ -145,7 +265,7 @@
       send('burst',goose,'call');
       const close=k=>dist(goose,sites[k])<sites[k].range+.18;
       if(close('flock')){scatter=4.4;complete('sheep');send('sound','baa');}
-      if(close('clock')){complete('bell');bell=2.2;send('sound','happy');}
+      if(close('clock')){complete('bell');bell=2.2;send('sound','bellTower');}
       if(close('tree')){eco.event('tree',sites.tree);complete('shake');send('burst',sites.tree,'apple');}
       if(close('spring')){send('burst',sites.spring,'blue');send('sound','splash');}
       if(map.hidden(goose))send('burst',goose,'pink');
@@ -222,7 +342,7 @@
       else honk();
       return true;
     }
-    function nearest(list=actions(),target=guide()){ 
+    function nearest(list=actions(),target=guide()){
       if(target&&list.includes(target)&&dist(goose,target)<reach(target))return target;
       return list.filter(a=>dist(goose,a)<reach(a)).sort((a,b)=>dist(goose,a)-dist(goose,b))[0];
     }
@@ -252,7 +372,9 @@
     }
     function go(p,interact=false){
       if(!p)return;
+      feedback.interrupt();
       if(cave.active){
+        if(cave.travel||cave.opening)return;
         const path=cave.route(p);
         pending=interact&&path.length?p:null;goose.route=path;
         if(!path.length)send('field',cave.hint(),2.5);
@@ -269,13 +391,13 @@
     }
     function walk(x,z,run=false,quiet=false){
       goose.rush=!!(run&&(x||z));goose.quiet=quiet;manual=x||z?{x,z}:null;fast=run;shy=quiet;
-      if(manual){life.interrupt();goose.route=[];pending=null;}
+      if(manual){feedback.interrupt();life.interrupt();goose.route=[];pending=null;}
     }
     function player(dt){
       if(goose.speed||goose.honk||life.flap||goose.peck)goose.snooze=0;
       goose.speed=0;goose.honk=Math.max(0,goose.honk-dt);goose.peck=Math.max(0,goose.peck-dt);
       if(cave.active){
-        if(cave.opening)return;
+        if(cave.opening||cave.travel)return;
         const speed=life.dive?4:shy?1.84:fast?6.3:4.23;
         if(manual)move(goose,manual.x,manual.z,dt,speed);
         else if(pending&&dist(goose,pending)<reach(pending)){
@@ -503,6 +625,10 @@
       }
     }
     function tick(dt){
+      advance(dt);
+      feedback.tick(dt,cave.active,!!manual||goose.speed>.55);
+    }
+    function advance(dt){
       if(cave.active){
         player(dt);
         if(cave.active){
@@ -521,6 +647,14 @@
       player(dt);if(cave.active)return;
       life.tick(dt);trip.update(dt,time);beak.tick(dt);eco.tick(dt);
       for(const n of npcs){
+        if(n.seat){
+          if(time<n.joinUntil&&!n.focus&&!n.carrying&&n.mode!=='chase'&&!n.flinch){
+            if(n.route.length)follow(n,dt,2.48,true);
+            else{n.speed=0;n.yaw=turn(n.yaw,angle(n,sites.picnic),Math.min(1,dt*5));}
+            continue;
+          }
+          n.seat=null;if(!n.focus&&!n.carrying&&n.mode!=='chase')resume(n);
+        }
         n.elapsed=(n.elapsed||0)+dt;
         if(dist(n,goose)<19||n.elapsed>=.1||n.focus||n.carrying){
           think(n,n.elapsed);yieldSpace(n,n.elapsed);n.elapsed=0;
@@ -572,7 +706,7 @@
     function save(){
       const l=life;
       const location=cave.active||(!trip.roof.on&&trip.flight&&map.blocked(goose.x,goose.z)?map.near(goose,false)||goose:goose);
-      return {version:2,ecology:eco.save(),expedition:trip.save(),time,tracked,x:location.x,z:location.z,done:[...done],held:goose.holding?.id,
+      return {version:2,records:feedback.records(),ecology:eco.save(),expedition:trip.save(),time,tracked,x:location.x,z:location.z,done:[...done],held:goose.holding?.id,
         incidents:npcs.map(n=>n.incidents),opened:map.lock.open,slots:l.slots.slice(),
         ...Object.fromEntries(['memories','stamps','food','friends','bridges','seen'].map(k=>[k,[...l[k]]]))};
     }
@@ -592,14 +726,18 @@
         friends:['Bird','Squirrel','Duck','Sheep','Cat','fish','birds'],bridges:[0,1,2],seen:T.areas.map((a,i)=>i)})){
         if(Array.isArray(data[k]))for(const id of data[k])if(allowed.includes(id))life[k].add(id);
       }
-      if(Array.isArray(data.slots))life.slots.forEach((_,i)=>{if(life.memories.has(data.slots[i]))life.slots[i]=data.slots[i];});
       npcs.forEach((n,i)=>{if(Number.isSafeInteger(data.incidents?.[i]))n.incidents=clamp(data.incidents[i],0,1e6);});
       if(data.opened===true)map.lock.open=true;
       const held=allItems.find(o=>o.id===data.held);
       if(held){goose.holding=held;Object.assign(held,{state:'held',x:goose.x,z:goose.z});}
-      eco.restore(data.ecology);trip.restore(data.expedition);life.foundWatch=done.has('watch');life.setSky();return true;
+      eco.restore(data.ecology);trip.restore(data.expedition);
+      feedback.restore(data.records);
+      // Repair the pre-22 gap where a cave chest could be the tenth keepsake.
+      if(life.memories.size>=10)life.stamps.add('loot');
+      if(Array.isArray(data.slots))life.slots.forEach((_,i)=>{if(life.memories.has(data.slots[i]))life.slots[i]=data.slots[i];});
+      life.foundWatch=done.has('watch');life.setSky();return true;
     }
-    return {trip,cave,eco,beak,snap,nip,map,goose,npcs,items,sites,done,life,save,restore,rest,releaseItem(){pending=null;goose.route=[];drop();},nearest,actions,go,walk,honk,use,tick,guide,see,reach,
+    return {trip,cave,eco,beak,feedback,snap,nip,map,goose,npcs,items,sites,done,life,save,restore,rest,releaseItem(){pending=null;goose.route=[];drop();},nearest,actions,go,walk,honk,use,tick,guide,see,reach,
       track(id){tracked=id;},get tracked(){return tracked;},get time(){return time;},
       get bell(){return bell;},get scatter(){return scatter;},get spray(){return spray;}};
   }

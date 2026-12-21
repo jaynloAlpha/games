@@ -69,12 +69,10 @@
     if(kind==='atlas'){worldAtlas();return;}
     if(kind==='base'){collection(true);return;}
     if(kind==='save'){save();return;}
-    if(kind==='secret'){mark();sound.stamp();save();return;}
-    if(kind==='win'){
-      mark();view.burst(g,'gold',9);sound.stamp();save();
-      if(game.done.size===4)showPhoto('第一张山谷明信片');
-    }
-    if(kind==='complete')showPhoto('七区通关 · 山谷捣蛋大师');
+    if(kind==='perform'){sound.perform(p);return;}
+    if(kind==='portrait'){showPhoto(p);return;}
+    if(kind==='secret'){mark();save();return;}
+    if(kind==='win'){mark();view.burst(g,'gold',9);save();}
     if(kind==='burst')view.burst(p,value,amount);
     if(kind==='voice')sound.voice(p,value);
     if(kind==='sound')sound[p]?.(p==='honk'?g.streak:undefined);
@@ -85,8 +83,12 @@
   }
   function showPhoto(title){
     requestAnimationFrame(()=>{
-      photos.set(title,view.postcard());mark();sound.happy();
-      try{localStorage.setItem('clayplay.honktrail.save.v1',JSON.stringify({postcards:1}));}catch{}
+      if(game.cave.active||resetting)return;
+      let shot;
+      try{shot=view.postcard();}catch{tip('明信片没拍成，游戏进度已保留');return;}
+      photos.set(title,shot);mark();
+      // Store photographs separately so the main save can take priority.
+      try{localStorage.setItem(albumKey,JSON.stringify([...photos]));}catch{}
     });
   }
   const overlay=$('overlay'),sheet=overlay.querySelector('.sheet');
@@ -115,11 +117,23 @@
   $('close').onclick=close;
   overlay.onclick=e=>{if(e.target===overlay)close();};
   const L=game.life,saveKey='clayplay.honktrail.valley.2';
+  const albumKey=saveKey+'.postcards';
   let restored=false,canSave=true,resetting=false,lastSave=-1,lastBeat=-1;
   try{restored=game.restore(JSON.parse(localStorage.getItem(saveKey)));}catch{canSave=false;}
+  if(restored)try{
+    const saved=JSON.parse(localStorage.getItem(albumKey));
+    if(Array.isArray(saved))for(const [title,src] of saved.slice(-3)){
+      if(typeof title==='string'&&typeof src==='string'&&src.startsWith('data:image/jpeg;base64,'))photos.set(title,src);
+    }
+  }catch{}
   function save(){
     if(!playing||resetting)return;
-    try{localStorage.setItem(saveKey,JSON.stringify(game.save()));lastSave=game.time+game.cave.clock;}
+    try{
+      const data=JSON.stringify(game.save());
+      try{localStorage.setItem(saveKey,data);}
+      catch{localStorage.removeItem(albumKey);localStorage.setItem(saveKey,data);}
+      lastSave=game.time+game.cave.clock;
+    }
     catch{if(canSave)tip('浏览器没有存储空间，这一局只能暂时保留');canSave=false;}
   }
   window.addEventListener('pagehide',save);
@@ -127,7 +141,7 @@
   let page=0,lastShelf=0,unfinished=false;
   function section(title,album=false){
     const buttons=album
-      ?[['山野珍藏',()=>fieldbook(lastShelf)],['芦苇收藏 '+L.memories.size+'/'+L.treasures.length,()=>collection(false)]]
+      ?[['山野珍藏',()=>fieldbook(lastShelf)],['芦苇收藏 '+L.memories.size+'/'+(L.treasures.length+T.caveRelics.length),()=>collection(false)]]
       :[['任务 '+game.done.size+'/'+T.jobs.length,()=>journal(page)],['秘密 '+L.stamps.size+'/'+T.secrets.length,secrets]];
     panel(title,'<div class="tabs"></div><div id="pages"></div>',album?'album':'book');
     if(photos.size&&!album)buttons.push(['明信片',()=>{
@@ -151,11 +165,25 @@
     const page=$('pages');
     const tabs=document.createElement('div');tabs.className='shelves';
     const content=document.createElement('div');page.append(tabs,content);
-    const choices=['胸针 '+f.badges.size+'/16','物藏 '+f.samples.size+'/48','登高 '+f.seen.size+'/8','生灵 '+trip.fauna.seen.size+'/'+T.wildlife.list.length];
+    const choices=['胸针 '+f.badges.size+'/16','物藏 '+f.samples.size+'/48','登高 '+f.seen.size+'/8','生灵 '+trip.fauna.seen.size+'/'+T.wildlife.list.length,'鱼谱 '+Object.keys(game.feedback.fish).length+'/4'];
     choices.forEach((name,i)=>{
       const b=document.createElement('button');b.textContent=name;
       b.classList.toggle('selected',i===which);b.onclick=()=>fieldbook(i);tabs.append(b);
     });
+    if(which===4){
+      const record=game.feedback;
+      const text=document.createElement('p');
+      text.textContent=record.caught?'捕获 '+record.caught+' 次　最长 '+T.fishNames[record.leader]+' '+record.best+' 厘米':'轻步靠近鱼群，或潜到水下截住它。';
+      content.append(text);
+      T.fishNames.forEach((name,i)=>{
+        const p=record.fish[i],row=document.createElement('div');row.className='quest'+(p?' done':'');
+        const label=document.createElement('strong'),desc=document.createElement('small');
+        label.textContent=(p?name:'？')+(p?'　'+p.cm+' 厘米　× '+p.count:'');
+        desc.textContent=['湖边成群游动，撒面包能引来一群。','红尾巴常在码头下出没。','体型大，听见快步声会避开。','偶尔在野外的水塘中闪过金光。'][i];
+        row.append(label,desc);content.append(row);
+      });
+      return;
+    }
     if(which===3){
       const note=document.createElement('p');
       note.textContent='切换轻步，在附近停一会儿就能记录。点已发现的鸟或雨蛙，听听它的声音。';
@@ -294,6 +322,12 @@
       b.onclick=()=>{if(todo.length){close();game.track(null);game.go(todo[0],true);tip('去寻找'+todo[0].label);}};
       p.querySelector('.grid').append(b);
     });
+    for(const site of game.cave.sites){
+      const shelf=T.caveRelics.slice(4*site.i,4*site.i+4);
+      const row=document.createElement('button');
+      row.className='quest';row.innerHTML='<strong>'+site.label+'　'+shelf.filter(p=>L.memories.has(p.id)).length+'/4</strong><small>'+shelf.map(p=>L.memories.has(p.id)?p.label:'·').join(' ')+'</small>';
+      row.onclick=caveBook;p.querySelector('.grid').append(row);
+    }
   }
   function book(){
     $('book').classList.remove('unread');
@@ -519,30 +553,44 @@
       }
       return;
     }
-    const i=c.active.i;
-    const names=[['分水厅','西井','引水阀','水轮厅','泄洪闸','东渠','珠室'],
-      ['三钟厅','西号','前句','穹顶','后句','东号','玉室'],
-      ['花圃','西风车','转帆台','中庭','种荚','吊篮','花门']][i];
-    const tones=c.cipher.map((h,j)=>c.has(j<2?4:8)?['西¹','中²','东³'][h]:'？');
-    const song=i===1?'<p>钟上的黑点代表音高　'+tones.join('　')+'　已应 '+c.state.song+'/4</p>':'';
-    panel(c.active.label,'<canvas id="map" width="780" height="584" style="max-height:50vh;width:100%;object-fit:contain" aria-label="洞内地图"></canvas><p>'+c.hint()+'</p>'+song+'<button class="gold" id="resumeCave">继续探索</button> <button id="exitCave">返回洞口</button>');
+    const i=c.active.i,s=c.state;
+    const tide=['退潮','中水','满水'][s.level];
+    const detail=s.open?'遗迹已接通':!i?tide+' · '+(s.free?'松缆':'系泊'):i===1?(s.loop?'下层声道':'上层声道'):(s.up?'上升风':'横风')+(s.dust?' · 沾着花粉':s.wet?' · 羽毛湿润':'')+(s.shell?' · 衔着果壳':'');
+    const count=c.relics[i].filter((_,j)=>s.cache&(1<<j)).length+Number(s.claimed);
+    panel(c.active.label+' · '+detail,'<canvas id="map" width="970" height="608" style="display:block;width:100%;height:auto;max-width:min(100%,86vh);margin:auto;cursor:pointer;border-radius:12px" aria-label="选择探过的地点步行前往"></canvas>'+
+      '<p class="fine">橙点是你　实线可走　点已探过的地方步行　宝箱 '+count+'/5</p>'+
+      '<div class="footer"><button id="exitCave">返回洞口</button><button id="clue">想一想</button><button id="resumeCave" class="gold">继续探索</button></div><p id="riddle" hidden></p>');
     $('resumeCave').onclick=close;
-    $('exitCave').onclick=()=>{close();c.exit();save();};
-    const ctx=$('map').getContext('2d'),x=p=>390+p.x*19,z=p=>490+p.z*14;
-    ctx.fillStyle=['#19394a','#382b46','#203e38'][i];ctx.fillRect(0,0,780,584);
-    function circle(p,r,color){
-      ctx.fillStyle=color;ctx.beginPath();ctx.arc(x(p),z(p),r,0,2*Math.PI);ctx.fill();
+    $('exitCave').onclick=()=>{close();c.exit();};
+    let depth=0;
+    $('clue').onclick=()=>{
+      $('riddle').hidden=false;$('riddle').textContent=c.hint(depth++>0);
+      $('clue').textContent='再给一点提示';$('riddle').scrollIntoView({block:'nearest'});
+    };
+    const canvas=$('map'),ctx=canvas.getContext('2d'),x=p=>472+p.x*18,z=p=>500+p.z*17;
+    ctx.fillStyle=['#153641','#312539','#173936'][i];ctx.fillRect(0,0,970,608);
+    for(const k of c.edges){
+      ctx.strokeStyle=k.open()?'#c6a96e':'#8a9193';ctx.lineWidth=k.open()?11:6;
+      ctx.setLineDash(k.open()?[]:[11,11]);ctx.beginPath();ctx.moveTo(x(k.a),z(k.a));ctx.lineTo(x(k.b),z(k.b));ctx.stroke();
     }
-    for(const edge of c.edges){
-      ctx.lineWidth=11;ctx.strokeStyle=edge.open()?'#e8c484':'#827677';ctx.setLineDash(edge.open()?[]:[12,9]);
-      ctx.beginPath();ctx.moveTo(x(edge.a),z(edge.a));ctx.lineTo(x(edge.b),z(edge.b));ctx.stroke();
+    ctx.setLineDash([]);ctx.textAlign='center';ctx.font='bold 25px Pen,sans-serif';
+    for(const p of c.rooms){
+      const seen=s.seen&p.bit,u=x(p),v=z(p);
+      ctx.fillStyle=seen?'#92b69c':'#56696d';
+      ctx.fillRect(u-p.w*15,v-p.d*14,p.w*30,p.d*28);
+      ctx.fillStyle=seen?'#153531':'#eeead8';ctx.fillText(seen?p.name:'?',u,v+7);
+      const chest=c.props.find(a=>a.room===p.id&&a.kind==='chest');
+      if(chest&&seen){ctx.fillStyle='#ffdb77';ctx.fillText(c.collected(chest)?'✓':'◇',u,v-p.d*14-6);}
     }
-    ctx.font='bold 23px sans-serif';ctx.textAlign='center';
-    c.rooms.forEach((p,j)=>{
-      circle(p,39,c.state.seen&(1<<j)?'#78a186':'#5b6b73');
-      ctx.fillStyle='#fff5ce';ctx.fillText(names[j],x(p),z(p)+8);
-    });
-    circle(g,11,'#ef7842');circle(g,7,'white');
+    ctx.beginPath();ctx.arc(x(g),z(g),12,0,Math.PI*2);ctx.fillStyle='#f68238';ctx.fill();
+    ctx.strokeStyle='#fff1cb';ctx.lineWidth=4;ctx.stroke();
+    canvas.onclick=ev=>{
+      const r=canvas.getBoundingClientRect(),u=(ev.clientX-r.left)*970/r.width,v=(ev.clientY-r.top)*608/r.height;
+      const q=c.rooms.find(a=>Math.abs(u-x(a))<a.w*18&&Math.abs(v-z(a))<a.d*17);
+      if(!q||!(q.bit&s.seen)||c.travel||c.opening)return;
+      if(!c.route(q).length){$('riddle').hidden=false;$('riddle').textContent='这里的路暂时没通。';return;}
+      close();game.go(q);
+    };
   }
   function atlas(){
     if(game.cave.active)return caveBook();
@@ -626,7 +674,7 @@
     }
     $('restart').onclick=()=>{
       panel('重开这次探险？','<p>此浏览器的任务、秘密印章和收藏会清空。</p><button id="cancel">取消</button> <button id="again">确定重开</button>','settings',settings);
-      $('again').onclick=()=>{resetting=true;try{localStorage.removeItem(saveKey);}catch{}location.reload();};
+      $('again').onclick=()=>{resetting=true;try{localStorage.removeItem(saveKey);localStorage.removeItem(albumKey);}catch{}location.reload();};
       $('cancel').onclick=settings;
     };
     $('back').onclick=close;
@@ -730,7 +778,7 @@
   canvas.onpointerdown=e=>{
     if(!playing||paused||e.button!==0&&e.button!==2)return;
     if(!$('uses').hidden){$('uses').hidden=true;return;}
-    hover=null;trip.explore.panorama=0;
+    hover=null;trip.explore.panorama=0;game.feedback.interrupt();
     if(!gestures.start(e,app.clientWidth))return;
     canvas.setPointerCapture(e.pointerId);
     if(gestures.zooming)stopStick();
@@ -764,7 +812,7 @@
     game.go(view.ground(e.clientX,e.clientY));
   };
   canvas.onwheel=e=>{
-    if(playing&&!paused){e.preventDefault();view.scale(Math.exp(T.clamp(e.deltaY*(e.deltaMode?16:1),-126,126)*.0012));}
+    if(playing&&!paused){e.preventDefault();game.feedback.interrupt();view.scale(Math.exp(T.clamp(e.deltaY*(e.deltaMode?16:1),-126,126)*.0012));}
   };
   $('quiet').onclick=()=>{
     quiet=!quiet;$('quiet').classList.toggle('on',quiet);
@@ -814,13 +862,13 @@
     const road=trip.road;
     const gust=trip.explore.local?.j===13&&!trip.explore.unlocked(trip.explore.local)
       ||close?.findable&&close.k===2&&!close.wet;
-    label('skill',game.cave.active?close?.kind==='pool'?'潜水':'扇风':trip.roof.on?'起飞':trip.flight?'收翅':road.heat&&!road.current?'扑火':road.snow&&!road.current?'抖雪':(road.current||gust)&&!T.wet(g.x,g.z)?'扇风':trip.inside&&!g.holding&&!T.wet(g.x,g.z)?'借风':T.wet(g.x,g.z)&&!L.ride?'潜水':L.braced?'威慑':'展翅');
+    label('skill',game.cave.active?close?.key==='wing'?close.word:'展翅':trip.roof.on?'起飞':trip.flight?'收翅':road.heat&&!road.current?'扑火':road.snow&&!road.current?'抖雪':(road.current||gust)&&!T.wet(g.x,g.z)?'扇风':trip.inside&&!g.holding&&!T.wet(g.x,g.z)?'借风':T.wet(g.x,g.z)&&!L.ride?'潜水':L.braced?'威慑':'展翅');
     if(wing.getAttribute('aria-label')!==wing.textContent){
       wing.setAttribute('aria-label',wing.textContent);
-      wing.title=game.cave.active?close?.kind==='pool'?'潜过水下栅栏':'扇动翅膀给风车送风':trip.roof.on?'从屋顶再次起飞':road.current?'在地面扇风，离开谜题后可借风飞行':trip.flight?'收翅落地':trip.inside?'借风飞行，F 收翅':'按住展翅，嘎叫威慑';
+      wing.title=game.cave.active?wing.textContent:trip.roof.on?'从屋顶再次起飞':road.current?'在地面扇风，离开谜题后可借风飞行':trip.flight?'收翅落地':trip.inside?'借风飞行，F 收翅':'按住展翅，嘎叫威慑';
     }
     wing.classList.toggle('spread',L.braced||trip.flight);
-    wing.hidden=!!L.ride;
+    wing.hidden=!!L.ride||!!game.cave.active&&(!!game.cave.travel||!!game.cave.opening||close?.key==='wing');
     const act=UI.action(game,close,game.beak.target());
     const use=$('use'),nip=$('nip');
     use.hidden=!act.word;
@@ -889,13 +937,15 @@
         const j=Math.floor(g.stride/Math.PI);
         if(j!==stepIndex){
           stepIndex=j;
-          if(!quiet&&!trip.flight)sound.step(j%2,game.cave.active?L.dive?'water':'stone':trip.roof.on?'wood':T.wet(g.x,g.z)?'water':T.bridge(g.x,g.z)||T.dock(g.x,g.z)?'wood':T.dist(g,game.sites.spring)<3.8?'stone':'grass');
+          if(!quiet&&!trip.flight)sound.step(j%2,game.cave.active?L.dive||game.cave.wet()?'water':game.cave.room()?.style==='timber'?'wood':'stone':trip.roof.on?'wood':T.wet(g.x,g.z)?'water':T.bridge(g.x,g.z)||T.dock(g.x,g.z)?'wood':T.dist(g,game.sites.spring)<3.8?'stone':'grass');
         }
         const beat=Math.floor(game.time*3.6),area=T.area(g),region=trip.region;
         const chase=game.npcs.some(n=>n.mode==='chase'&&T.dist(g,n)<11);
         const night=L.period==='夜晚',local=trip.towns.active;
         sound.score({area,region,chase,night,flight:trip.flight,cave:!!game.cave.active,
           dive:L.dive>0,listen:trip.road.current?.k===10||local?.i===7&&!local.stage});
+        sound.advance(game.feedback.active);
+        if(game.cave.active)sound.grotto(game.cave);
         if(!game.cave.active&&beat!==lastBeat){
           lastBeat=beat;
           sound.music(region>=0?region:area,beat,chase,L.rain>.4,night,

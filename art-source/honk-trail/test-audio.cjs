@@ -52,6 +52,40 @@ const s=window.HonkSound;
   s.toggle();s.step(0,'wood');s.step(1,'wood');assert.equal(starts.length,hit+1);
   document.hidden=true;listeners.visibilitychange();assert.equal(context.state,'suspended');
   document.hidden=false;listeners.visibilitychange();assert.equal(context.state,'running');
+  for(let i=0;i<3;i++){
+    const cave={clock:0,active:{i},state:{}},before=starts.length;
+    s.grotto(cave);assert(starts.length>before);
+    const count=starts.length;
+    s.grotto(cave);assert.equal(starts.length,count);
+    cave.clock=10;cave.call={};s.grotto(cave);assert.equal(starts.length,count);
+  }
+  // Keep complete and intermediate cues distinct, including when muted
+  // or when the player changes areas in the middle of a performance.
+  function record(kind,level,zone=0){
+    const m={kind,level,zone,step:3,big:true,rare:true,full:level===5,duration:[0,.24,.72,1.44,2.26,3.48][level],age:.01};
+    const off=starts.length;
+    s.perform(m);
+    for(let j=1;j<=360;j++){
+      context.currentTime+=.01;m.age+=.01;
+      s.advance(m.age<m.duration?m:null);
+    }
+    return starts.slice(off);
+  }
+  assert(record('fish',4).length>record('fish',1).length);
+  assert(record('partner',4).some(q=>q.buffer===bank));
+  assert(record('sample',5).length>record('sample',1).length);
+  assert(record('gift',4).length>record('coffer',3).length);
+  const species=['task','picnic','secret','village','summit','road','lamp','ring','badge','vista','ruin','wildlife','plume','museum'];
+  for(const key of species)assert(record(key,3).length,key);
+  const gates=[0,1,2].map(zone=>record('gate',4,zone));
+  assert.equal(new Set(gates.map(q=>q.length)).size,3);
+  assert(record('summit',5).length>record('vista',5).length);
+  s.bellTower();s.bounce();
+  const gate={kind:'gate',level:4,zone:1,duration:2.26,age:0};
+  s.perform(gate);const off=starts.length;s.advance(null);
+  gate.age=1.4;s.advance(gate);assert.equal(starts.length,off);
+  s.setMuted(true);assert.equal(record('summit',5).length,0);s.setMuted(false);
+  assert(starts.every(s=>Number.isFinite(s.args[0])));
   assert(!starts.some(t=>t.loop));
   console.log('OK sample bank, short and long honks, echo, no constant loops, mixer, mute, footsteps and suspend');
 })().catch(err=>{console.error(err);process.exitCode=1});

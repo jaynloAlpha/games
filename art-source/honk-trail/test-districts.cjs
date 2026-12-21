@@ -3,7 +3,8 @@ const assert=require('node:assert/strict');
 for(const name of ['world','wild','townships','explore','wildlife','chapter','life','districts','roads','expedition','beak','roofs','caves','ecology','simulation'])require('../../games/honk-trail/'+name+'.js');
 const T=globalThis.Trail,W=T.wild;
 let notices=[];
-const game=T.newGame((kind,p)=>{if(kind==='field')notices.push(p);});
+const arrivals=[];
+const game=T.newGame((kind,p)=>{if(kind==='field')notices.push(p);if(kind==='perform'&&p.kind==='partner')arrivals.push([p.zone,p.level]);});
 const {goose:g,trip:e}=game,{towns:d}=e,dt=1/40;
 const advance=t=>{for(let i=0;i<t/dt;i++)game.tick(dt);};
 const until=(f,msg,t=22)=>{
@@ -84,6 +85,7 @@ for(const r of W.regions){
   }
   until(()=>s.stage===2,'second act',8);
   assert.equal(d.buddy,r.i);
+  assert.deepEqual(arrivals.at(-1),[r.i,r.i===7?5:4]);
   console.log('OK',p.label,p.story.slice(2,5).join(' / '));
   assert.ok(e.jump(W.home));advance(.26);
 }

@@ -60,7 +60,7 @@
       }
       if(d<2.41){
         e.rings.shift();e.streak++;send('burst', {...ring,h:4.91},'gold',10);
-        send('sound',e.streak===3?'chime':'pick');
+        send('reward','ring',e.streak===3?(e.chains?2:3):1,{step:e.streak});
         if(e.streak===3){
           e.surge=has(1)?9.2:6.2;e.chains++;e.wind=max(e.wind,14);
           if(e.chains===1)notify('三环连穿 · 疾风加速');
@@ -123,11 +123,17 @@
       go(q);g.route=[];l.dive=0;l.flap=.65;
       refresh();send('sound','chime');send('save');return true;
     }
-    function reward(p){
+    function reward(p,puzzleIndex){
       if(lit.has(p.id)){notify(p.label+' · 再次解开');return;}
       lit.add(p.id);e.pin=null;e.recent=p.kind;
       e.wind=max(e.wind,(post(p)?42:24)+(has(3)?10:0));
-      send('sound',post(p)?'chime':'happy');send('burst',p,'gold',16);
+      const all=crown(p)&&W.summits.every(q=>lit.has(q.id));
+      const puzzle=Number.isInteger(puzzleIndex);
+      const lastRoad=puzzle&&W.riddles.every(q=>lit.has(q.id));
+      const level=all||lastRoad?5:crown(p)?4:puzzle?3:2;
+      send('reward',crown(p)?'summit':puzzle?'road':post(p)?'lamp':'stop',level,
+        {at:p,zone:puzzle?puzzleIndex:p.i,full:!!(all||lastRoad),priority:4});
+      send('burst',p,'gold',puzzle?12:8);
       let label=p.label+' · 顺风';
       if(p.stop)label=p.label+' · 已可从街区地图飞回';
       if(crown(p))label=W.regions[p.i].gift+' · '+W.regions[p.i].benefit;
@@ -150,7 +156,7 @@
         localStop=p;return;
       }
       if(action==='wing')l.flap=1.16;
-      send('sound',['wings','chime','splash','baa','clatter','chirp','pick','petal2'][p.i]);
+      send('sound',['wings','knock','splash','baa','clatter','chirp','rustle','petal2'][p.i]);
       send('burst',p,p.i===2?'blue':p.i===7?'pink':'gold',13);
       reward(p);
     }
@@ -279,7 +285,7 @@
       for(const p of e.floats){
         if(plumes.has(p.id)||dist(g,p)>(has(7)?4.2:1.68))continue;
         plumes.add(p.id);e.wind=max(e.wind,has(0)?20:10);
-        send('sound','pick');send('burst',p,'gold');
+        send('reward','plume',plumes.size%10===0?2:1,{at:p});send('burst',p,'gold');
         if(plumes.size===1||plumes.size%10===0)notify('风羽 × '+plumes.size+' · 顺风加速');
         send('save');
       }

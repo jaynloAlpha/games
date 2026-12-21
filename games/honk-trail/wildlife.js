@@ -294,7 +294,9 @@
       }
       if(next!==focus){still=0;focus=next;}
       if(next&&(still+=dt)>.79){
-        seen.add(next);send('save');send('field','观察到 · '+species.get(next).name,1.53);
+        seen.add(next);
+        send('reward','wildlife',seen.size===list.length?5:2,{full:seen.size===list.length,key:next});
+        send('save');send('field','观察到 · '+species.get(next).name,1.53);
       }
     }
     function restore(ids){

@@ -257,13 +257,25 @@
       const title=s.p.story[2+s.stage];
       s.stage++;reset(s);s.cheer=1.6;s.next=2.55;
       e.wind=max(e.wind,38);e.pin=null;
-      feedback(g,'gold','happy');send('burst',s.people[s.stage-1],'leaf',15);
+      const party=s.stage===2&&all.every(q=>q.stage===2);
+      send('reward',s.stage===1?'village':'partner',s.stage===1?3:party?5:4,
+        {zone:s.i,at:g,full:party,priority:6});
+      send('burst',s.people[s.stage-1],'leaf',10);
       if(s.stage===1){
         if(s.i===3)for(const a of s.animals.slice(0,2))a.speed=0;
         e.lit.add(s.p.id);
         say(s,title+' · 可从地图回访',true);
       }else{
-        d.buddy=s.i;d.friend=null;
+        d.buddy=s.i;
+        // Join from the side of the host, then turn to face the goose.
+        const a=T.angle(g,s.people[1]);
+        let from=pos(g.x,g.z);
+        for(const u of [a,a+1.34,a-1.34,a+PI]){
+          const step=r=>pos(g.x+sin(u)*r,g.z+cos(u)*r);
+          if([.65,1.3,1.95,2.6].some(r=>{const p=step(r);return W.solid(p.x,p.z,.16);}))continue;
+          from=step(2.6);break;
+        }
+        d.friend={...from,yaw:T.angle(from,g),stride:0,speed:0,hello:2.36};
         say(s,title+' · '+s.p.story[4]+'加入旅途',true);
         if(e.returnTo){e.pin=e.returnTo;e.returnTo=null;}
       }
@@ -617,18 +629,30 @@
         villagers(s,dt,!!s.call);s.call=false;
         for(const n of s.people)blendPose(n,dt);
       }
-      if(d.buddy>=0&&!e.flight&&!e.roof.on&&!active&&e.inside){
+      if(d.buddy>=0&&!e.flight&&!e.roof.on&&(!active||active.stage===2&&active.i===d.buddy)&&e.inside){
         if(!d.friend||dist(d.friend,g)>12)d.friend={...pos(g.x-1.21,g.z+.48),yaw:g.yaw,stride:0};
         const a=d.friend;
-        if(a.playUntil>e.age&&a.fleeTo&&!W.solid(a.fleeTo.x,a.fleeTo.z,.22))steer(a,a.fleeTo,3.78,dt);
+        if(a.hello>0){
+          a.hello=max(0,a.hello-dt);
+          const gap=dist(a,g);
+          if(gap>1.17)steer(a,g,min(3.22,(gap-1.17)/dt),dt);
+          else{a.speed=0;a.yaw=T.turn(a.yaw,T.angle(a,g),1-Math.exp(-dt*8));}
+        }
+        else if(a.playUntil>e.age&&a.fleeTo&&!W.solid(a.fleeTo.x,a.fleeTo.z,.22))steer(a,a.fleeTo,3.78,dt);
         else if(d.buddy===5&&l.eco?.get('fallen')&&dist(a,l.eco.get('fallen'))<6)
           steer(a,l.eco.get('fallen'),2.97,dt);
         else if([0,7].includes(d.buddy)&&g.speed<.4&&l.rain<.44&&l.eco?.beds.some(p=>p.open>.68&&dist(g,p)<4)){
           const p=l.eco.beds.find(p=>p.open>.68&&dist(g,p)<4);
           steer(a,p,2.11,dt);if(dist(a,p)<.52)p.pollen=min(1,p.pollen+dt*.31);
         }
-        else if(dist(g,a)>1.53)steer(a,g,min(10,dist(a,g)*3.6),dt);
+        else if(dist(g,a)>1.53)steer(a,g,min(10,(dist(a,g)-1.13)*4.1),dt);
         else{a.speed=0;a.yaw=T.turn(a.yaw,T.angle(a,g),min(1,dt*4));}
+        if(g.honk>.59&&!(a.reply>0)&&!(a.wait>0)){a.reply=.48;a.wait=2.5;}
+        a.wait=max(0,(a.wait||0)-dt);
+        if(a.reply>0&&(a.reply-=dt)<=0){
+          a.nod=.59;sound(['rustle','chirp','paddle','bark','knock','rustle','drop','petal1'][d.buddy]);
+        }
+        a.nod=max(0,(a.nod||0)-dt);
       }else d.friend=null;
     }
     function assist(){

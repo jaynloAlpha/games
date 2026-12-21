@@ -1,5 +1,24 @@
 # 嘎嘎山道 · 美术工作流
 
+## 第二十二版 · 山谷的回应
+
+- 在玩法确认成功时调用 `send('reward', kind, level, meta)`。物体接触、失败和重试保留现场声音。第 1 到 5 档依次是轻触、发现、突破、重奖、圆满，对应 0.24、0.72、1.44、2.26、3.48 秒。可用 `at` 指定演出位置，`zone` 选择地方主题，`priority` 只用于同档取舍。
+- [simulation.js](../../games/honk-trail/simulation.js) 负责同一时刻的优先级、切场、照片和鱼谱。进度在玩法里结算。读档时根据收藏重建花环，避免重播领奖演出。明信片单独保存，容量不足时优先保进度。
+- [gander.js](../../games/honk-trail/gander.js) 把身体、颈部、尾羽和翅膀的反应叠加到原有步态。野外和洞窟共用 [village-view.js](../../games/honk-trail/village-view.js) 的光效。检查玩家接管镜头时手感，竖屏检查远处开门后大鹅是否仍在画面内。
+- [sound.js](../../games/honk-trail/sound.js) 随游戏时钟推进乐句，预排 60 毫秒。对比三种开门、普通鱼和纪录鱼，检查音乐压低与恢复、动作静音、切换后台、快速连续拾取。
+- 运行 `node art-source/honk-trail/test-feedback.cjs pose.csv` 检查分级、合影、存档和动作曲线。最后一个参数可省。运行 `node art-source/honk-trail/test-art.cjs wings.csv gait.csv glide.csv catch.csv` 检查实际骨架并导出含翼展的轨迹。洞窟和音频另见 `test-caves.cjs` 与 `test-audio.cjs`。
+- 发布前运行 `python art-source/honk-trail/release.py`，再运行 `python art-source/honk-trail/release.py --check` 和 `node art-source/honk-trail/test-cache.cjs`。分发用 `python art-source/honk-trail/bundle.py honk-valley-22.html`。
+
+## 第二十一版 · 三座洞窟
+
+用 Blender 后台运行 `blender --background --factory-startup --python-exit-code 1 --python art-source/honk-trail/grotto.py`。脚本从空场景导出 `games/honk-trail/art/grotto.glb`，包含 14 个建筑、机关与植物部件，12 件鹅窝藏品和 3 件主宝物。保留轮轴、钟冠、花瓣根和箱盖后沿的局部原点。鹅窝、收藏册与开箱共用同名网格。
+
+- [caves.js](../../games/honk-trail/caves.js) 记录厅室、高度、连接和机关状态。每个平面位置对应一个行走高度，斜坡连续连接高低平台。水位影响水面和坡端。穿过风井时单独计算飞行高度，步行和点地图都不能穿过空气。
+- [cave-view.js](../../games/honk-trail/cave-view.js) 首次进入时组装洞窟，回访时复用。重复的石层和蕨叶按网格实例化，静止的栏杆和墙体合并。移动的箱盖、船、吊桥和乐器保持独立。改动模型时检查机关两端的支点、遮挡和大鹅落脚处。
+- [test-caves.cjs](test-caves.cjs) 从大地图进入，覆盖三洞五条路线、错误尝试、旧档、开箱和途中读档。[test-grotto.cjs](test-grotto.cjs) 用项目自带的 Three.js 解码 GLB，检查宽窄相机、模型尺寸、变换和场景规模。该测试不创建 WebGL 上下文。[test-art.cjs](test-art.cjs) 的三个可选参数依次输出振翅、步态、风井滑翔的逐帧 CSV。
+- 人工试玩时分别测试静音辨认钟声顺序、低水位时的船底、花萼两种授粉路线以及开箱后的陈列。用手机竖屏和平板横屏检查点地、捏合、转镜头、离洞后重新进入。真机记录首次进入与回访帧耗时。
+- 在仓库根目录运行 `python art-source/honk-trail/release.py` 更新缓存标记，再运行 `python art-source/honk-trail/release.py --check`。分发命令为 `python art-source/honk-trail/bundle.py honk-valley-21.html`。
+
 ## 第二十版 · 界面和输入
 
 - [field-ui.js](../../games/honk-trail/field-ui.js) 管理双指手势，以及主动作和鹅嘴动作的先后次序。增加玩法时同步检查 `simulation.use()`、`nip()` 和场景里的提示，避免同一件事出现两次。运行 `node art-source/honk-trail/test-ui.cjs` 检查输入和提示。

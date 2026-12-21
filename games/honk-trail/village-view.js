@@ -1,7 +1,102 @@
 (function(T){
   'use strict';
   T.bearing=-.236;
+  const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)');
+  T.rewardMotion=()=>!reduced.matches;
   const G=THREE, v=new G.Vector3();
+  // Local reactions live in the same coordinate space as the thing that
+  // changed. Both scenes reuse a single batch of small illuminated meshes.
+  T.rewardView=function(scene,game,inside){
+    const g=game.goose,c=game.cave,pi=Math.PI,{sin,cos}=Math;
+    const marks=new G.InstancedMesh(new G.OctahedronGeometry(1),new G.MeshBasicMaterial(),40);
+    marks.frustumCulled=false;marks.visible=false;scene.add(marks);
+    const leaf=new G.Object3D(),palette=[0xffc34c,0xfff9cb,0x66eadd,0xff9174,0xaad55e,0xa8caff,0xfbd6ed,0xf6a340]
+      .map(k=>new G.Color(k).convertSRGBToLinear());
+    let count;
+    function dab(x,y,z,sx,sy,sz,a,b,color){
+      leaf.position.set(x,y,z);leaf.scale.set(sx,sy,sz);leaf.rotation.set(0,a,b,'YXZ');leaf.updateMatrix();
+      marks.setMatrixAt(count,leaf.matrix);marks.setColorAt(count++,palette[color]);
+    }
+    return function animate(catchAt){
+      count=0;marks.visible=false;
+      const m=game.feedback?.active;
+      if(!m||m.level<2)return;
+      const t=m.age,u=t/m.duration;
+      // Signals tied to a fixed mechanism keep playing at their source.
+      // A personal flourish fades out as soon as control is taken back.
+      const anchored=['gate','summit','road','ruin','picnic','partner'].includes(m.kind);
+      const end=(1-T.smooth(.68,1,u))*(anchored?1:m.weight);
+      if(end<.002)return;
+      const y=inside?c.ground():game.trip.roof.y??T.floor(g.x,g.z);
+      const h=game.trip.flight&&game.trip.roof.y==null?4.4:0;
+      if(inside&&m.kind==='gate'){
+        const glow=[2,0,4][m.zone],height=[1.7,1.14,5.8][m.zone];
+        // The impulse follows the lock, both bridge halves or the new shoot.
+        for(let j=0;j<26;j++){
+          const v=j/25,age=t-v*1.11;
+          if(age<0||age>.81)continue;
+          const k=sin(age*pi/.81),d=j%2?1:-1;
+          let x=m.x,z=m.z;
+          if(!m.zone){x+=d*(.55+v*1.27);z+=4.55*(1-v);}
+          else if(m.zone===1){x+=1.45*d;z+=(1-v)*(j%4<2?-3.6:3.6);}
+          else{x+=d*(.75+.27*sin(v*pi*4));z+=2.3-4.6*v;}
+          dab(x,height+k*.67,z,.053,.19*k,.09,0,d*k,glow);
+        }
+      }else if(m.kind==='summit'&&m.full){
+        // Eight local beacon echoes. Match the bearings of the peaks from
+        // the valley centre and ignite each on its own plucked note.
+        const settle=T.rewardMotion()?1:0,base=T.floor(m.x,m.z);
+        for(let j=0;j<8;j++){
+          const peak=T.wild.summits[j],a=Math.atan2(peak.x,peak.z);
+          const age=t-.23-j*.17;
+          if(age<0)continue;
+          const rise=T.smooth(0,.48,age),pulse=sin(pi*T.clamp(age/.4,0,1));
+          const r=3.6+settle*(1.8*rise-.69+.38*sin(2.9*age));
+          const x=m.x+r*sin(a),z=m.z+r*cos(a),high=base+1.54+settle*(rise*1.3+.1*sin(4*age));
+          const size=(.28+.17*pulse)*end*T.smooth(0,.09,age);
+          dab(x,high,z,size,size*1.58,size,a,0,j);
+          dab(x,high,z,size*.22,size*2.64,size*.22,a,0,1);
+          for(let i=1;i<=3;i++){
+            const d=.35*i,k=size*(1-i*.21);
+            dab(x-d*sin(a),high-.29*i,z-d*cos(a),k*.63,k*1.22,k*.63,a,.16,j%2?1:0);
+          }
+        }
+      }else if(m.kind==='fish'||m.kind==='partner'){
+        const friend=game.trip.towns.friend;
+        const p=m.kind==='partner'&&friend?friend:g;
+        for(let j=0;j<12;j++){
+          const a=pi*j/6,r=.33+.68*u;
+          const k=.064*end*sin(pi*T.clamp((t-.023*j)*1.85,0,1));
+          if(k>0)dab(p.x+sin(a)*r,y+.38+8*k,p.z+cos(a)*r,k,1.7*k,k,a,.64,j%2?1:m.big?2:0);
+        }
+        if(catchAt&&m.kind==='fish'&&m.level>=3){
+          for(let j=0;j<8;j++){
+            const v=T.clamp((t-.57-.057*j)/.72,0,1);
+            if(!v||v>=1)continue;
+            const a=j*2.4,r=.44+v*.36,k=.052*sin(pi*v)*end;
+            dab(catchAt.x+sin(a)*r,catchAt.y+.14+v*.57,catchAt.z+cos(a)*r,k,2*k,k,a,v*pi,m.rare?j%2:2);
+          }
+        }
+      }else if(m.level>=3){
+        const fixed=m.kind==='road'||m.kind==='ruin'||m.kind==='picnic';
+        const point=fixed?m:g;
+        const floor=inside?y:fixed?T.floor(point.x,point.z):y+h;
+        const petals=m.kind==='sample'||m.kind==='picnic';
+        const n=m.level===5?32:m.level===4?18:10;
+        for(let j=0;j<n;j++){
+          const v=(t-(j%8)*.066)/(m.duration*.82);
+          if(v<=0||v>=1)continue;
+          const crest=m.kind==='summit'||m.kind==='vista';
+          const a=2*pi*j/n+(crest?2.81:petals?.94:.34)*v;
+          const r=crest?1.17+v*6.2:petals?1.8+.44*sin(4*a):.72+1.37*v;
+          const lift=crest?.14+1.75*v:.29+sin(v*pi)*(1.29+.28*sin(j*3));
+          const k=(m.level===5?.106:.077)*sin(pi*v)*end;
+          dab(point.x+sin(a)*r,floor+lift,point.z+cos(a)*r,k*(crest?5:1),k*(petals?2:1.37),k*.52,a,v*6+j,m.level===5?j%8:petals?4:j%2);
+        }
+      }
+      if(count){marks.visible=true;marks.count=count;marks.instanceMatrix.needsUpdate=true;marks.instanceColor.needsUpdate=true;}
+    };
+  };
   // Track root translation instead of neck direction or the last simulation
   // substep. Integrate the moving target over dt so mixed frame times give
   // the same offset at a steady gait. Never feed foot lift into the camera.
@@ -42,12 +137,28 @@
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.radius=2.8;sun.shadow.bias=-.00031;sun.shadow.normalBias=.018;
     const sky=new G.HemisphereLight(0xcde3ff,0xffd2b4,.75);scene.add(sun,sun.target,sky);
-    const glb=await new G.GLTFLoader().loadAsync('art/village.glb?v=edd19fd82b0965b7',progress);
-    const library=glb.scene;T.roofs.load(library);T.palette(library);
+    const loader=new G.GLTFLoader();
+    const [glb,ruins]=await Promise.all([loader.loadAsync('art/village.glb?v=edd19fd82b0965b7',progress),
+      loader.loadAsync('art/grotto.glb?v=77fa3c08b8ce9f9f')]);
+    const library=glb.scene;
+    // The palette pass bakes all six trout materials into one vertex stream.
+    // Keep the two enamel swatches so the eye and markings stay independent.
+    const enamel={};
+    library.getObjectByName('Trout').traverse(m=>{
+      if(m.isMesh&&/^MatEnamel(Fish|Fin)$/.test(m.material.name))enamel[m.material.name]=m.material.color.clone();
+    });
+    T.roofs.load(library);T.palette(library);
     const roof=game.trip.roof,cave=game.cave;
     if(roof.checkpoint){roof.restore(roof.checkpoint.x,roof.checkpoint.z);delete roof.checkpoint;}
     const models=new Map();
     library.traverse(node=>{if(node.name&&!models.has(node.name))models.set(node.name,node);});
+    const keepsakePaint=new G.MeshLambertMaterial({vertexColors:true,side:G.DoubleSide});
+    for(const {shape} of T.caveRelics){
+      const original=ruins.scene.getObjectByName(shape);
+      const model=new G.Mesh(original.geometry,keepsakePaint);
+      model.castShadow=model.receiveShadow=true;
+      models.set(shape,model);
+    }
     function spawn(name){
       const src=models.get(name);
       if(!src){const m=T.accessory(name);if(!m)throw new Error('Missing model '+name);scene.add(m);return m;}
@@ -69,6 +180,53 @@
     props.letter.scale.multiplyScalar(1.4);props.hat.scale.setScalar(1.38);props.apple.scale.setScalar(1.25);
     const catchModel=spawn('Trout');catchModel.scale.multiplyScalar(.86);
     const troutSize=catchModel.scale.clone();
+    const fishColors=[0xd5eeff,0xffaa78,0x6ac6ad,0xffc84b].map(c=>new G.Color(c).convertSRGBToLinear());
+    const fins=[0x719ebe,0xed6545,0x488c87,0xff8431].map(c=>new G.Color(c).convertSRGBToLinear());
+    const coatings=[];
+    catchModel.traverse(m=>{
+      if(!m.isMesh)return;
+      // Rotate around the bite, not the origin on the fish's belly.
+      m.geometry=m.geometry.clone().translate(.043,-.168,0);
+      const {color,position}=m.geometry.attributes,paint=new G.Color();
+      const skin=[],tail=[];
+      for(let i=0;i<color.count;i++){
+        paint.fromBufferAttribute(color,i);
+        const matches=a=>a&&Math.abs(a.r-paint.r)+Math.abs(a.g-paint.g)+Math.abs(a.b-paint.b)<.0001;
+        if(matches(enamel.MatEnamelFish))skin.push(i);
+        if(matches(enamel.MatEnamelFin))tail.push(i);
+      }
+      coatings.push(k=>{
+        for(const i of skin){
+          const v=T.smooth(-.13,.14,position.getY(i));
+          paint.copy(fishColors[k]).lerp(fins[k],v*.56).multiplyScalar(.72+v*.28);
+          color.setXYZ(i,paint.r,paint.g,paint.b);
+        }
+        for(const i of tail)color.setXYZ(i,fins[k].r,fins[k].g,fins[k].b);
+        color.needsUpdate=true;
+      });
+    });
+    let heldFish=null;
+    const flecks=new G.InstancedMesh(new G.OctahedronGeometry(1),new G.MeshBasicMaterial(),14);
+    flecks.frustumCulled=false;scene.add(flecks);
+    const fin=new G.Object3D(),pond=l.animals.filter(a=>a.key==='Minnow');
+    function fishMarks(t){
+      let n=0;
+      for(const list of [pond,game.beak.field])for(const a of list){
+        if(a.caught||a.hiddenUntil>game.time||T.dist(g,a)>12||!a.species)continue;
+        const k=a.scaleFish,dx=sin(a.yaw),dz=cos(a.yaw);
+        const y=T.floor(a.x,a.z)+.024;
+        fin.position.set(a.x-dx*.168*k,y,a.z-dz*.168*k);
+        fin.rotation.set(0,a.yaw+.34*sin(a.stride),0);
+        fin.scale.set(.096*k,.027,.153*k);
+        fin.updateMatrix();flecks.setMatrixAt(n,fin.matrix);flecks.setColorAt(n++,fishColors[a.species]);
+        if(a.species===3){
+          fin.scale.setScalar(.036+.023*sin(t*5));fin.position.set(a.x+.08,y+.084,a.z);
+          fin.updateMatrix();flecks.setMatrixAt(n,fin.matrix);flecks.setColorAt(n++,fishColors[3]);
+        }
+      }
+      flecks.visible=n>0;flecks.count=n;
+      if(n){flecks.instanceMatrix.needsUpdate=true;flecks.instanceColor.needsUpdate=true;}
+    }
     const gate=spawn('Rail');
     const birds=[],sheep=[];
     for(const id of T.wildlife.square){
@@ -145,20 +303,36 @@
     const sin=Math.sin,cos=Math.cos;
     const animateValley=T.valleyView(scene,game,spawn,actors,sun,sky,burst,props);
     const pose=T.gander(game,hero,part,burst),fauna=T.faunaView(scene,game,low);
-    const grotto=T.caveView(scene,game,renderer,cam,hero,head,low);
+    const celebrate=T.rewardView(scene,game,false);
+    const grotto=T.caveView(scene,game,renderer,cam,hero,head,low,ruins.scene);
     let idle=0;
     function animate(dt){
       const t=game.time+idle,w=roof.y===null&&T.wet(g.x,g.z);
       grotto.outside(t);
-      pose(t,dt,w);fauna(t);
+      pose(t,dt,w);fauna(t);fishMarks(t);
       const bite=g.minnow?1:T.smooth(.49,.79,(g.swallow||0)-game.time);
       catchModel.visible=bite>.01;
       if(catchModel.visible){
-        catchModel.scale.copy(troutSize).multiplyScalar(bite);
-        catchModel.position.set(0,-.067,.29+.305*bite).applyMatrix4(head.matrixWorld);
-        catchModel.rotation.set(.159*sin(t*17),hero.rotation.y,.29*sin(t*13),'YXZ');
+        if(g.minnow&&g.minnow!==heldFish){
+          heldFish=g.minnow;
+          for(const paint of coatings)paint(heldFish.species);
+        }
+        catchModel.scale.copy(troutSize).multiplyScalar(bite*(heldFish?.scaleFish||1));
+        catchModel.position.set(0,-.099,.235+.279*bite).applyMatrix4(head.matrixWorld);
+        catchModel.quaternion.copy(head.getWorldQuaternion(fin.quaternion));
+        const hold=game.feedback.active;
+        if(hold?.kind==='fish'&&hold.level>=3){
+          // The grip stays fixed while a struggling fish rolls broadside.
+          const angle=cos(g.yaw-T.bearing);
+          const show=T.smooth(.36,.84,hold.age)*(1-T.smooth(.75,1,hold.age/hold.duration));
+          catchModel.rotateY(-.69*hold.side*show*hold.weight*T.smooth(.32,.94,Math.abs(angle)));
+        }
+        catchModel.rotateX(.13*sin(t*17));catchModel.rotateZ(.22*sin(t*13));
       }
-      accent(cues[0],active===tracked?null:active,t,0);accent(cues[1],tracked,t,1);
+      celebrate(g.minnow?catchModel.position:null);
+      const holding=game.feedback.active;
+      const presenting=holding?.kind==='fish'&&holding.weight>.1;
+      accent(cues[0],presenting||active===tracked?null:active,t,0);accent(cues[1],presenting?null:tracked,t,1);
       if(w&&!l.ride&&!game.trip.flight&&t-lastWake>(g.speed>.3?.31:1.36)){
         const m=wakes.find(q=>!q.visible);
         if(m){m.visible=true;m.position.set(g.x,-.241,g.z);lastWake=m.userData.start=t;}
@@ -183,7 +357,10 @@
         const jump=sin(Math.PI*actor.startle/.42);
         obj.position.set(n.x,T.floor(n.x,n.z)+jump*.138,n.z);obj.rotation.y=n.yaw;
         const chest=get('Chest');
-        const watching=game.see(n,g)&&(n.alert>0||shocked||T.dist(n,g)<3.75);
+        const beat=game.feedback.active;
+        const cheer=!shocked&&!carry&&!searching&&n.mode!=='chase'&&beat?.level>=3&&T.dist(n,g)<7?
+          T.smooth(.16,.52,beat.age)*(1-T.smooth(.62,1,beat.age/beat.duration)):0;
+        const watching=!!cheer||game.see(n,g)&&(n.alert>0||shocked||T.dist(n,g)<3.75);
         const delta=T.angle(n,g)-n.yaw;
         const tilt=watching?T.clamp(Math.atan2(sin(delta),cos(delta)),-.91,.91):
           (n.mode==='search'?.68:n.mode==='listen'?.41:.16)*sin(t*2.5+i);
@@ -226,7 +403,8 @@
           const reach=shocked?-1.74-.82*jump+.21*side:doing==='call'?-2.09+.34*sin(t*6):doing==='cast'&&side>0?-1.46+.79*sin(t*4):doing==='rest'?-.17:doing==='warm'?-.92+.16*side*sin(t*4):doing==='look'?-2.08:carry||bend?-1.24:work?
             (i===0?-1.79+.12*sin(1.9*t):-1.15+.17*sin(3*t+i)):
             searching&&!inspecting&&side===1?-2.27+sin(t*2.5+i)*.12:chase?-.84-side*stride*.71:-.12-side*stride*.53;
-          arm.rotation.x+=(reach-arm.rotation.x)*mix;
+          const greet=side===1?cheer:0;
+          arm.rotation.x+=(reach*(1-greet)+(-2.21+.34*sin(t*10+i))*greet-arm.rotation.x)*mix;
           arm.rotation.y+=(side*(work||carry?-.345:0)-arm.rotation.y)*mix;
           arm.rotation.z+=(side*(shocked?.47+.35*jump:searching&&side===1?.39:work||carry?-.106:chase?.28:.12)-arm.rotation.z)*mix;
         }
@@ -358,7 +536,21 @@
         x+=(chest.a.box.x*.55+g.x*.45-x)*reveal;
         z+=(chest.a.box.z*.55+g.z*.45-z-.11)*reveal;
       }
-      const target=base+(Math.min(base,Math.max(2.78,2.06/aspect))-base)*reveal+overlook*6.41;
+      const m=game.feedback.active;
+      const focus=T.rewardMotion()&&!intro&&!chest&&m&&m.level>=3&&!game.trip.flight?
+        m.weight*T.smooth(.02,.43,m.age)*(1-T.smooth(.61,1,m.age/m.duration)):0;
+      let extra=0;
+      if(focus>0){
+        const friend=game.trip.towns.friend;
+        const at=m.kind==='partner'&&friend?friend:m;
+        const distance=T.dist(at,g);
+        if(distance<10&&['road','ruin','partner','picnic'].includes(m.kind)){
+          x+=(at.x-x)*.38*focus;z+=(at.z-z)*.38*focus;
+        }
+        extra=focus*(m.kind==='fish'?-base*.24:m.kind==='partner'?-base*.12:m.kind==='summit'?(m.full?1.92:3.12):
+          m.kind==='picnic'?1.39:m.level===5&&!panorama?1.3:0);
+      }
+      const target=base+extra+(Math.min(base,Math.max(2.78,2.06/aspect))-base)*reveal+overlook*6.41;
       const k=dt===0||intro?1:1-Math.exp(-dt*7);
       half+=(target-half)*k;
       const elev=intro?.339:(narrow?.69:.567)+.14*(zoom-1)+.087*altitude+.111*plaza+(relic?.047:.298)*survey-.167*reveal-(narrow?.33:.253)*overlook;
@@ -394,14 +586,21 @@
         const dx=p.x-g.x,dz=p.z-g.z,c=cos(T.bearing),s=sin(T.bearing);
         return {x:width/2+(dx*c-dz*s)*width,y:height/2+(dx*s+dz*c)*width*.72,behind:false};
       }
-      v.set(p.x,(cave.active?0:T.floor(p.x,p.z))+h,p.z).applyMatrix4(cam.matrixWorldInverse);
+      v.set(p.x,(cave.active?cave.floor(p.x,p.z):T.floor(p.x,p.z))+h,p.z).applyMatrix4(cam.matrixWorldInverse);
       const behind=v.z>=0;v.applyMatrix4(cam.projectionMatrix);
       return {x:(v.x+1)*width/2,y:(1-v.y)*height/2,behind};
     }
     function ground(u,w){
       mouse.set(2*u/width-1,1-2*w/height);ray.setFromCamera(mouse,cam);
       const {origin:a,direction:b}=ray.ray;
-      if(cave.active)return T.pos(a.x-a.y*b.x/b.y,a.z-a.y*b.z/b.y);
+      if(cave.active){
+        // Hit the first visible walkable surface, including raised bridges.
+        for(let t=.1;t<90;t+=.12){
+          const p=ray.ray.at(t,v);
+          if(cave.pass(p.x,p.z)&&Math.abs(p.y-cave.floor(p.x,p.z))<.16)return T.pos(p.x,p.z);
+        }
+        return T.pos(g.x,g.z);
+      }
       const surface=p=>roof.y!==null?T.roofs.at(p.x,p.z)??T.floor(p.x,p.z):T.floor(p.x,p.z);
       let p;
       // March to the first intersection, then bisect. Fixed point iteration
@@ -417,7 +616,7 @@
     const daylight=T.daylight(renderer,scene,cam,sun,low,hero,sky);
     const frustum=new G.Frustum(),projection=new G.Matrix4(),clipped=[];
     scene.matrixWorldAutoUpdate=false;
-    function draw(){
+    function draw(output=null,focus=half/Math.tan(cam.fov*Math.PI/360)){
       // Character rigs have already been updated before attaching hand props.
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
       for(const obj of scene.children){
@@ -426,7 +625,7 @@
         }
         if(obj.visible&&!obj.userData.fixedWorld&&obj!==hero&&!obj.userData.posed)obj.updateMatrixWorld();
       }
-      daylight(half/Math.tan(cam.fov*Math.PI/360),ratio>1,g.minnow?catchModel:g.holding?props[g.holding.id]:null,veil);
+      daylight(focus,ratio>1,g.minnow?catchModel:g.holding?props[g.holding.id]:null,veil,output);
       for(const m of clipped)m.visible=true;
       clipped.length=0;
     }
@@ -434,7 +633,7 @@
       needsDraw=false;
       if(cave.active){
         const t=game.time+cave.clock;
-        pose(t,dt,!!l.dive);grotto.draw(t,dt,width/height,zoom);return;
+        pose(t,dt,!!l.dive||cave.wet());grotto.draw(t,dt,width/height,zoom);return;
       }
       if(intro)idle+=dt;
       if(!intro&&dt>0){
@@ -448,12 +647,30 @@
       animate(dt);T.artTime(game.time+idle,sun.intensity);camera(dt,intro,cover);draw();
     }
     function postcard(){
-      const old=cam.clone();
-      cam.aspect=1.6;cam.fov=39;cam.updateProjectionMatrix();
-      draw();
-      const out=document.createElement('canvas');out.width=960;out.height=600;
-      out.getContext('2d').drawImage(canvas,0,0,960,600);
-      cam.copy(old);return out.toDataURL('image/jpeg',.91);
+      // A fixed landscape exposure even when the player is in portrait.
+      // Never replace the live framebuffer, resize the canvas or steer the rig.
+      const old=cam.clone(),w=960,h=600;
+      const print=new G.WebGLRenderTarget(w,h,{depthBuffer:false,encoding:G.sRGBEncoding});
+      try{
+        const feast=l.feastTime>0&&T.dist(g,sites.picnic)<4;
+        const at=feast?sites.picnic:g;
+        const centre=new G.Vector3(at.x,(feast?T.floor(at.x,at.z):hero.position.y)+.81,at.z);
+        const yaw=feast?.34:T.bearing,angle=feast?.712:.565,focus=feast?12.2:13.6;
+        const r=focus*cos(angle);
+        cam.aspect=w/h;cam.fov=37;cam.updateProjectionMatrix();
+        cam.position.set(centre.x+r*sin(yaw),centre.y+focus*sin(angle),centre.z+r*cos(yaw));
+        cam.lookAt(centre);cam.updateMatrixWorld();
+        draw(print,focus);
+        const raw=new Uint8Array(w*h*4);
+        renderer.readRenderTargetPixels(print,0,0,w,h,raw);
+        const out=document.createElement('canvas');out.width=w;out.height=h;
+        const ctx=out.getContext('2d'),pixels=ctx.createImageData(w,h);
+        for(let j=0;j<h;j++)pixels.data.set(raw.subarray(j*w*4,(j+1)*w*4),(h-1-j)*w*4);
+        ctx.putImageData(pixels,0,0);
+        return out.toDataURL('image/jpeg',.91);
+      }finally{
+        renderer.setRenderTarget(null);print.dispose();cam.copy(old);
+      }
     }
     // A single offscreen contact sheet, rendered only on first opening the diary.
     // Use the same artwork as the objects the player needs to find.
@@ -471,6 +688,7 @@
           if(!catalog.has(k))catalog.set(k,names[k]||sites[k]?.shape||'Posy');
         }
         for(const [,shape] of T.treasures)catalog.set(shape,shape);
+        for(const {shape} of T.caveRelics)catalog.set(shape,shape);
         for(const s of T.wildlife.list)catalog.set('wild/'+s.id,'wild/'+s.id);
         const catalogScene=new G.Scene(),tile=72,cols=Math.ceil(Math.sqrt(catalog.size)),size=cols*tile;
         const light=new G.DirectionalLight(0xfff1ce,.84);light.position.set(-7,10,6);

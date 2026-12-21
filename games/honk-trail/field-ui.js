@@ -29,6 +29,7 @@
     const road=e.road.current,local=e.towns.active;
     // Mirror the order in simulation.use(). Only offer an extra peck when
     // it actually does something different from the main action.
+    if(cave.active&&(cave.travel||cave.opening))return {};
     if(cave.active)return {word:near?.word||'线索',object:near};
     if(e.roof.on)return {word:'起飞'};
     if(g.minnow)return {word:hit?.word||'放生',extra:'吃鱼',object:hit?.p};

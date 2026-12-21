@@ -98,7 +98,7 @@
     }
     const sound=k=>send('sound',k);
     function spark(q,color='gold',n=9,h=.78){send('burst',{x:q.x,z:q.z,h},color,n);}
-    function flash(q,c='gold',tone='chime'){q.pulse=.62;spark(q,c);sound(tone);}
+    function flash(q,c='gold',tone='knock'){q.pulse=.62;spark(q,c);sound(tone);}
     function sing(s,j){
       const q=s.parts[j];q.pulse=.62;spark(q,'gold');
       send('voice',T.wildlife.chorus[j],1.32);
@@ -111,7 +111,7 @@
       if(s.done)return;
       s.done=true;s.carry=null;
       for(const q of s.parts)q.on=true;
-      reward(s.p);
+      reward(s.p,s.k);
     }
     function hint(s){send('field',hints[s.k],3.9);}
     function cool(){
@@ -224,7 +224,7 @@
       const mask=(1<<((j+4)%5))|(1<<((j+1)%5))|(self?1<<j:0);
       s.bits^=mask;
       s.parts.forEach((o,i)=>{o.on=!!(s.bits&(1<<i));if(mask&(1<<i))o.pulse=.62;});
-      sound('chime');if(s.bits===31)done(s);
+      if(s.bits===31)done(s);else sound('petal1');
     }
     function slide(s){
       const [q,b]=s.parts;if(s.dest||dist(g,q)>2.8||dist(g,q)<.22)return;

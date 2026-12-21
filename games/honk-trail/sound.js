@@ -3,6 +3,13 @@
 
   var ctx = null;
   var master = null;
+  let chamber=null,lastPulse=-1;
+  const songs=[
+    // Plucked minor sixths between splashes, open fifths, fluttering pentatonic runs.
+    [146.83,.46,[0,null,7,10,14,null,12,null,7,null,null,5,3,7,null,null]],
+    [110,.64,[0,null,null,7,null,null,14,null,12,null,null,null,5,null,7,null]],
+    [196,.355,[0,4,7,null,11,14,16,null,12,11,7,4,null,2,7,null]]
+  ];
   var muted = false;
   var MUTE_KEY = "clayplay.honktrail.muted";
 
@@ -56,7 +63,8 @@
       limiter.threshold.value=-8;limiter.ratio.value=8;limiter.knee.value=6;
       limiter.attack.value=.003;limiter.release.value=.16;
       master.connect(limiter).connect(ctx.destination);
-      under=ctx.createGain();under.connect(master);
+      bed=ctx.createGain();bed.connect(master);
+      under=ctx.createGain();under.connect(bed);
       for(const k of Object.keys(levels)){
         bus[k]=ctx.createGain();bus[k].gain.value=levels[k];
         bus[k].connect(k==='action'?master:under);
@@ -142,6 +150,114 @@
     src.stop(t0 + opts.dur + 0.03);
   }
 
+  // Score on the simulation clock. Only schedule the next 60 ms into Web
+  // Audio, so another achievement or leaving a cave can take over cleanly.
+  let line=null,bed=null;
+  function compose(m){
+    const notes=[];
+    const note=(t,f0,dur=.44,vol=.094,type='sine',f1)=>notes.push({t,f0,dur,vol,type,f1,attack:.014});
+    const brush=(t,f0,f1,dur,vol=.14)=>notes.push({t,f0,f1,dur,vol,noise:true,attack:.022});
+    const play=(t,id)=>notes.push({t,id});
+    const pluck=(t,f,d=.54,v=.104)=>{
+      note(t,f,d,v,'triangle');note(t+.004,f*2.004,d*.61,v*.22);note(t+.095,f,d*.88,v*.14);
+    };
+    function phrase(t,base,steps,beat){
+      steps.forEach((step,i)=>pluck(t+beat*i,base*2**(step/12),i===steps.length-1?.86:.44));
+    }
+    const {kind,level,zone=0}=m;
+    if(kind==='fish'){
+      play(0,'bubble');
+      if(m.big){
+        brush(.024,1670,431,.38,.165);
+        note(.245,218,.15,.123,'triangle',134);brush(.32,698,1700,.19,.14);
+      }
+      if(level>=3){
+        phrase(.53,440,m.rare?[0,7,11,14,19]:[0,7,9,12],m.rare?.19:.164);
+        note(1.04,329.63,.55,.07);
+      }else if(m.first)pluck(.34,784);
+    }else if(kind==='ring'){
+      pluck(0,[0,440,554.37,659.25][m.step]);
+      if(m.step===3){pluck(.14,880);brush(.13,1440,270,.64);}
+    }else if(level===1)play(0,'pick');
+    else if(kind==='gate'){
+      if(zone===0){
+        play(0,'knock');note(.13,183,.46,.135,'triangle',86);
+        for(let j=0;j<4;j++){const t=.28+j*.128;brush(t,1200,548,.134,.13);note(t,360+j*37,.126,.054,'triangle',185);}
+        brush(.72,1780,247,.86,.23);pluck(.51,293.66);pluck(.86,440);
+        pluck(1.04,659.25);pluck(1.2,880,1.08);note(1.205,293.66,1.03,.115);
+      }else if(zone===1){
+        // The player's two bells have just sounded. Resolve their fifth.
+        note(.23,196,1.44,.102);note(.36,293.66,1.24,.079);
+        brush(.65,640,113,.53,.134);play(1.13,'knock');
+        for(const f of [392,493.88,587.33,987.8])note(1.17,f,1.35,.062);
+      }else{
+        brush(0,540,2340,1.32,.18);
+        phrase(.18,392,[0,4,7,12,16],.247);note(1.17,196,.99,.085);
+      }
+    }else if(kind==='gift'){
+      if(!zone){note(0,436,.195,.084,'sine',1137);note(.17,515,.193,.082,'sine',1270);}
+      if(zone===2)brush(0,1880,490,.56);
+      const root=[293.66,220,392][zone];
+      phrase(.27,root,[[0,7,12,16],[7,12,19,24],[0,4,9,14]][zone],.18);
+      note(.86,root,1.24,.092);note(.91,root*3,1.07,.052);
+    }else if(kind==='partner'){
+      pluck(0,392);pluck(.19,493.88);
+      play(.47,['rustle','chirp','paddle','bark','knock','rustle','drop','petal1'][zone]);
+      play(.88,'answer');pluck(1.25,587.33,.76);note(1.26,392,.69,.07);
+    }else if(kind==='secret'){
+      play(0,'stamp');
+      if(m.key==='bridge'||m.key==='echo'){play(.35,'reply');play(.86,'reply');}
+      else if(level>2)phrase(.31,523.25,[7,12],.16);
+    }else if(kind==='road'||kind==='ruin'){
+      const root=[329.63,392,293.66,440][zone%4];
+      phrase(.12,root,[[0,7,12],[4,7,9],[7,4,12],[0,9,16]][zone%4],.18);
+      if(kind==='ruin'){brush(.44,306,144,.76);pluck(.95,root*2,.99);}
+    }else if(kind==='sample'&&m.full){
+      play(0,'pick');phrase(.35,329.63,[0,3,7,10,5,7,12,15],.156);
+    }else if(kind==='summit'||kind==='vista'){
+      brush(0,440,1560,.88,.1);
+      if(kind==='summit'&&m.full)phrase(.23,392,[0,7,4,9,7,14,12,19],.17);
+      else phrase(.23,392,[0,7,14,19],.214);
+    }else if(kind==='picnic'){
+      play(.11,'drop');phrase(.34,349.23,[0,4,7,9,12],.187);play(1.36,'chirp');
+    }else if(kind==='coffer'||kind==='badge'){
+      phrase(0,[293.66,329.63,392,440][zone%4],level===3?[7,12,16]:[0,7,12,16,19],.141);
+    }else if(kind==='village')phrase(0,392,[0,4,7],.145);
+    else if(kind==='task'){
+      if(m.key==='bell')phrase(.48,392,[7,12],.22);
+      else{play(0,'stamp');if(level>=3)phrase(.24,392,[4,7,12],.14);}
+    }
+    else if(kind==='wildlife')phrase(.06,493.88,[0,7],.102);
+    else if(level>1)phrase(0,440,level>2?[0,4,7,12]:[0,7],.132);
+    if(level===5){
+      // A recurring cadence links the long-term achievements.
+      pluck(1.67,987.77,.94,.081);pluck(1.92,783.99,1.06,.09);
+      note(1.68,246.94,.82,.062);note(1.92,196,1.19,.101);
+      note(1.92,392,1.11,.06);note(2.2,587.33,1.04,.064);pluck(2.54,1174.66,.98,.052);
+    }
+    return notes.sort((a,b)=>a.t-b.t);
+  }
+  function perform(m){
+    if(!ctx||muted||document.hidden||!levels.action)return;
+    if(line&&line.m.level>=3&&m.level<3)gain(bed,1,.16);
+    line={m,notes:compose(m),cursor:0};
+    if(m.level>=3){
+      gain(bed,m.level===5?.28:.47,.052);
+      bed.gain.setTargetAtTime(1,ctx.currentTime+m.duration*.8,.29);
+    }
+    advance(m);
+  }
+  function advance(m){
+    if(!line)return;
+    if(m!==line.m||document.hidden||muted||!levels.action){line=null;gain(bed,1,.16);return;}
+    const {notes}=line;
+    while(line.cursor<notes.length&&notes[line.cursor].t<=m.age+.06){
+      const q=notes[line.cursor++],delay=Math.max(0,q.t-m.age);
+      if(q.id==='answer'||q.id==='reply')call(2,q.id==='reply'?.71:1.14,.16,delay);
+      else if(q.id)api[q.id]();
+      else (q.noise?noiseBurst:tone)({...q,delay});
+    }
+  }
   const phrases=[
     {0:12,3:14,4:16,7:19,11:16,14:14,16:12,21:7,24:9,26:12},
     {1:19,4:21,6:19,8:16,12:14,15:16,19:12,22:9,24:7,28:14},
@@ -150,7 +266,7 @@
   ];
   const nocturne={0:12,6:19,9:17,13:15,17:10,20:12,27:7};
   var api = {
-    volume,
+    perform,advance,volume,
     init: init,
     isMuted: function () { return muted; },
     setMuted: function (m) {
@@ -175,6 +291,13 @@
     petal0: function(){tone({f0:392,vol:.19,dur:.58});},
     petal1: function(){tone({f0:493.88,vol:.19,dur:.58});},
     petal2: function(){tone({f0:587.33,vol:.19,dur:.58});},
+    bellTower(){
+      for(const [i,f] of [392,784,1178,2104].entries())
+        tone({f0:f,dur:1.81-i*.39,vol:.147/(i+1),delay:.09,attack:.007});
+    },
+    bounce(){
+      for(let j=0;j<3;j++)tone({f0:303+31*j,f1:96,dur:.14,vol:.16/(1+j),delay:[0,.21,.35][j],type:'triangle'});
+    },
     chime: function(){[660,990,1320].forEach((f,i)=>tone({f0:f,vol:.11,dur:.85,delay:.08*i}));},
     echo(){for(let i=1;i<=2;i++)call(2,.96-.07*i,.19/i,.45*i);},
     nip(){
@@ -203,6 +326,25 @@
       for(const delay of [0,.125])tone({f0:1275,f1:935,dur:.123,vol:.069,delay});
     },
     meow(){tone({f0:592,f1:381,dur:.46,attack:.079,vol:.11,type:'triangle'});},
+    grotto(cave){
+      if(!ctx||muted||document.hidden)return;
+      const i=cave.active.i,[base,interval,melody]=songs[i];
+      const pulse=Math.floor(cave.clock/interval);
+      if(chamber===i&&lastPulse===pulse)return;
+      lastPulse=pulse;chamber=i;
+      if(cave.call||cave.opening||cave.dive||line?.m.level>=4)return;
+      const k=pulse%16,bar=(pulse>>4)%4;
+      const root=base*2**([0,-5,3,-2][bar]/12);
+      const n=melody[k],vel=cave.state.open?.086:.065;
+      if(n!==null){
+        const pitch=root*2**((n+(cave.state.open?12:0))/12);
+        tone({bus:'music',f0:pitch,vol:vel,dur:i===1?1.92:1.09,attack:.04});
+        tone({bus:'music',f0:pitch*2.004,vol:.017,dur:.66,attack:.035,delay:i===0?.147:.044});
+      }
+      if(k%8===0)tone({bus:'music',f0:root*.5,type:'triangle',vol:.067,attack:.24,dur:interval*6});
+      if(!i&&k===13)tone({bus:'world',f0:765,f1:1340,dur:.148,vol:.043});
+      if(i===2&&k===6)noiseBurst({bus:'world',dur:.44,f0:1300,f1:320,vol:.018,attack:.15});
+    },
     score(state){
       if(score&&!document.hidden){
         state.disabled=muted||!levels.music;

@@ -367,6 +367,36 @@
     const treatsOnMat=T.feast.map((id,i)=>[id,put(spawn(game.items[id].model),
       {x:sites.picnic.x+(i%3-1)*.766,z:sites.picnic.z+(i<3?-.412:.412)},.128)]);
     const display=Array.from({length:6},()=>({}));
+    // A living wreath outside the six player-owned slots. Derive it from
+    // the existing album on each visit, including pre-upgrade saves.
+    const trip=game.trip;
+    const honours=[
+      ()=>game.done.size===T.jobs.length,()=>l.stamps.size===T.secrets.length,
+      ()=>trip.explore.samples.size===48,()=>trip.explore.badges.size===16,
+      ()=>trip.fauna.seen.size===T.wildlife.list.length,()=>trip.explore.seen.size===8,
+      ()=>trip.towns.all.every(q=>q.stage===2),()=>T.wild.summits.every(q=>trip.lit.has(q.id)),
+      ()=>game.cave.sites.every(p=>game.cave.done(p.i)),()=>Object.keys(game.feedback.fish).length===4,
+      ()=>l.memories.size===l.treasures.length+T.caveRelics.length,()=>T.wild.riddles.every(q=>trip.lit.has(q.id))
+    ];
+    const buds=honours.map((test,i)=>{
+      const a=2*PI*i/honours.length;
+      const stem=new G.Group();
+      put(stem,{x:sites.nest.x+sin(a)*1.37,z:sites.nest.z+cos(a)*1.28});scene.add(stem);
+      const hue=[0xf5ac31,0xf48d73,0x87b2e4,0xf3d277,0xc382c4,0x88c997][i%6];
+      const oval=(c,x,y,z,w,h,d)=>{
+        const o=new G.Mesh(new G.SphereGeometry(1,8,5),new G.MeshLambertMaterial({color:new G.Color(c).convertSRGBToLinear()}));
+        o.position.set(x,y,z);o.scale.set(w,h,d);stem.add(o);return o;
+      };
+      oval(green,0,.166,0,.027,.207,.028);
+      for(const u of [-1,1])oval(green,.078*u,.121,0,.061,.147,.049).rotation.z=-u*.79;
+      for(let j=0;j<5;j++){
+        const b=j*PI*.4;
+        oval(hue,.105*cos(b),.38,.105*sin(b),.082,.064,.092);
+      }
+      oval(cream,0,.416,0,.073,.071,.073);
+      T.bakeScenery(stem);stem.visible=false;
+      return {stem,test,i};
+    });
     // Leave a walkable gap at the west of the nest and at the pier landing.
     const rushes=[
       [-12.61,20.57,1.14],[-12,20.51,.9],[-11.46,20.56,.68],[-13.39,21.23,.87],
@@ -481,6 +511,11 @@
         if(near(p,3)&&Math.random()<dt*.67)burst(p,'gold',2);
       }
       for(const [id,m] of treatsOnMat)m.visible=l.food.has(id)&&near(sites.picnic);
+      const home=near(sites.nest,22);
+      for(const {stem,test,i} of buds){
+        stem.visible=home&&test();
+        if(stem.visible)stem.rotation.z=.14*sin(t*2.21+i*.82);
+      }
       for(let i=0;i<display.length;i++){
         const d=display[i],id=l.slots[i];
         if(d.id!==id){

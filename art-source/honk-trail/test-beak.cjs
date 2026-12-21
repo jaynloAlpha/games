@@ -14,6 +14,7 @@ for(const meal of [false,true]){
   s.use();assert.equal(s.goose.minnow,fish);assert(!s.snap());advance(s);
   assert.equal(T.dist(fish,fish.base),before);
   assert.equal(s.items.fish.state,'home');
+  assert.equal(s.feedback.caught,1);assert.equal(s.feedback.fish[fish.species].cm,fish.cm);
   if(meal)near(s,s.sites.bowl);
   assert.equal(s.beak.target().word,meal?'喂猫':'放生');
   s.use();assert(!s.goose.minnow&&!fish.caught);
@@ -21,6 +22,7 @@ for(const meal of [false,true]){
   if(meal){assert(s.done.has('catch'));assert(fish.hiddenUntil>s.time);}
   else assert(T.wet(fish.x,fish.z));
   const restored=T.newGame();assert(restored.restore(s.save()));assert(!restored.goose.minnow);
+  assert.equal(restored.feedback.caught,1);assert.equal(restored.feedback.best,fish.cm);
 }
 {
   const s=T.newGame();near(s,W.sites.find(a=>a.kind==='pond'));advance(s);

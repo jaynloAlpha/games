@@ -197,12 +197,15 @@
     function spark(q,c='gold',n=10,h=.74){send('burst',{x:q.x,z:q.z,h},c,n);}
     function unlock(a){
       if(unlocked(a))return;
-      solved.add(a.j);sound('chime');spark(a.box,'gold',18);
+      solved.add(a.j);send('reward','ruin',4,{at:a.box,zone:a.j-12});spark(a.box,'gold',18);
       send('field','锁开了 · '+a.p.label,1.9);send('save');
     }
     function collect(q){
       if(samples.has(q.token))return;
-      samples.add(q.token);sound('pick');spark(q,q.wet?'blue':'gold');
+      samples.add(q.token);spark(q,q.wet?'blue':'gold');
+      const first=q.token-q.token%6;
+      const regionDone=[0,1,2,3,4,5].every(j=>samples.has(first+j));
+      send('reward','sample',samples.size===48?5:regionDone?3:1,{at:q,full:samples.size===48});
       send('field',q.label+'　'+samples.size+' / 48',1.63);send('save');
     }
     function inspect(q){
@@ -216,7 +219,9 @@
       if(q.lookout){
         f.panorama=f.panorama?0:6.4;
         if(f.panorama){
-          g.yaw=Math.PI;seen.add(q.i);spark(q,'leaf');sound('chime');
+          g.yaw=Math.PI;
+          const first=!seen.has(q.i);seen.add(q.i);spark(q,'leaf');
+          send('reward','vista',first?(seen.size===8?5:3):1,{at:q,full:first&&seen.size===8});
           send('field',q.label+'　'+seen.size+' / 8',1.72);send('save');
         }
         return;
@@ -299,8 +304,9 @@
       if(o){
         o.t+=dt;
         if(o.t>=.55&&!badges.has(o.a.j)){
-          badges.add(o.a.j);f.display=o.a.j;g.proud=time+1.4;
-          spark(o.a.box,'gold',21,1.08);sound('happy');send('save');
+          badges.add(o.a.j);f.display=o.a.j;
+          send('reward','badge',badges.size===16?5:o.a.j>=12?4:3,{at:o.a.box,full:badges.size===16,zone:o.a.j%4,priority:5});
+          spark(o.a.box,'gold',21,1.08);send('save');
           send('field','获得胸针 · '+names[o.a.j]+'　'+badges.size+' / 16',2.1);
         }
         if(o.t>1.98)f.opening=null;

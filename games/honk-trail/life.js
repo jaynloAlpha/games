@@ -55,7 +55,7 @@
     makePet('Dog',-16,-13,1.17);makePet('Dog',-13,19);
     makePet('Squirrel',19.1,-16,.85);makePet('Rabbit',16,-17,.91);
     makePet('Cat',8,20,.92);makePet('Hen',-18,4);makePet('Hen',-19,4.3);
-    const find=id=>treasures.find(o=>o.id===id);
+    const find=id=>treasures.find(o=>o.id===id)||T.caveRelics?.find(o=>o.id===id);
     const nextFood=()=>T.feast.find(k=>!food.has(k));
     function decorate(id,slot){
       if(!Number.isInteger(slot)||slot<0||slot>=slots.length||!memories.has(id))return;
@@ -92,7 +92,6 @@
     }
     function place(o,p){
       const id=p.id,k=o.id;
-      
       const base={spring:.91,straw:k==='hat'?2.077:.22,flowers:.68,birds:.17,crate:.42,pump:.29,
         plates:.97,oven:.84,basket:.34,redbox:1.23,chair:.64,pole:1.97,sail:2.33,tub:.4,rod:1.05,pot:.65,hollow:.48,trough:.32,millBox:.56};
       Object.assign(o,{x:p.x+(id==='spring'?.32:id==='pump'?.42:0),z:p.z+(id==='spring'?.65:id==='straw'?.14:id==='pump'?.24:0),
@@ -106,7 +105,11 @@
         home(o);send('save');
       }
       if(id==='birds'){send('sound','chirp');friend('birds');}
-      if(id==='redbox'){if(k==='letter')secret('express');send('sound','stamp');}
+      if(id==='redbox'){
+        // A successful delivery owns the stamp. Repeats are plain contacts.
+        if(k==='letter'&&!stamps.has('express'))secret('express');
+        else if(k!=='parcel'||!job)send('sound','stamp');
+      }
       if(pair==='key-flowers')secret('key');
       if(id==='oven')bake(o,p);
       if(id==='lock'){map.lock.open=true;send('sound','pick');send('save');}
@@ -120,12 +123,17 @@
       if(id==='pole'||id==='sail')effect('wind',9);
       if(id==='rod'&&!npcs[7].carrying){mode(npcs[7],'listen',6,p);send('say',npcs[7],'咦，我的鱼呢？');}
     }
-    function collect(o){
+    function collect(o,fromCave=false){
       if(!memories.has(o.id)){
         memories.add(o.id);
-        send('burst',o,'gold');send('sound','pick');send('tip','收藏了'+o.label+'，可以带回鹅窝布置了');
+        const completeSet=memories.size===treasures.length+T.caveRelics.length;
+        if(!fromCave){
+          send('burst',o,'gold');send('tip','收藏了'+o.label+'，可以带回鹅窝布置了');
+          send('reward','keepsake',treasures.filter(q=>q.a===o.a).every(q=>memories.has(q.id))?3:1,{at:o});
+        }
         if(memories.size>=10)secret('loot');
-        send('save');
+        if(completeSet)send('reward','museum',5,{full:true,priority:8});
+        if(!fromCave)send('save');
       }
     }
     function requestDive(){
@@ -232,7 +240,7 @@
         p.roll=m.age*9;p.lift=ball?.59*Math.abs(Math.sin(m.age*7.15)):0;
         if(d<.52||m.age>4){
           m.stopped=true;p.lift=0;emit(p,6);
-          if(ball){complete('ball');send('say',npcs[9],'再来一球！');send('sound','happy');}
+          if(ball){complete('ball');send('say',npcs[9],'再来一球！');send('sound','bounce');}
           else{complete('slide');send('burst',p,'gold');send('sound','baa');effect('scare',4);}
         }
       }
@@ -257,6 +265,7 @@
       a.yaw+=a.spin*dt;
     }
     function ecology(dt){
+      l.feastTime=Math.max(0,(l.feastTime||0)-dt);
       for(const a of animals){
         if(a.caught||a.hiddenUntil>clock())continue;
         const t=clock()+a.phase;
@@ -302,7 +311,11 @@
           }
         }
         if(a.nipped>clock()&&a.fleeTo){target=a.fleeTo;speed=3.15;roam=0;}
-        if(key==='Minnow'&&!g.quiet&&!l.dive&&(g.rush||g.honk>.41)&&dist(a,g)<2.3){
+        if(!attract&&!(a.nipped>clock())&&!(a.startle>clock())&&l.feastTime>0&&dist(a,sites.picnic)<14&&['Dog','Cat','Bird','Butterfly'].includes(key)){
+          target=pos(sites.picnic.x+Math.cos(a.phase)*1.7,sites.picnic.z+.73*Math.sin(a.phase));
+          roam=.35;speed=2.7;
+        }
+        if(key==='Minnow'&&!g.quiet&&!l.dive&&(g.rush||g.honk>.41||a.cm>=46&&!active('crumbs'))&&dist(a,g)<2.3){
           target=pos(a.x+1.3*(a.x-g.x),a.z+1.3*(a.z-g.z));speed=3.8;roam=0;
         }
         if(!attract&&dist(a,g)<2.45&&(l.flap>.1||g.honk>.18)&&key!=='Minnow'){
