@@ -51,7 +51,7 @@
       parts.push(['Hall'+suffix,1],[model==='Workshop'?'Shop'+suffix:model,1]);
       if(model==='Workshop'||model==='PorchLog')parts.push(['Crown'+suffix,model==='PorchLog'&&i!==2?-1:1]);
     }
-    const b={...q,sy,parts,base:base||q};buildings.push(b);
+    const b={...q,sy,parts,base:base||q};if(!q.submerged)buildings.push(b);
     for(let u=W.ix(q.x-14);u<=W.ix(q.x+14);u++)for(let v=W.iz(q.z-14);v<=W.iz(q.z+14);v++){
       const k=W.code(u,v);if(!blocks.has(k))blocks.set(k,[]);blocks.get(k).push(b);
     }
@@ -69,10 +69,27 @@
       if(p.frame==='gate'&&b.i===1)add(simple(p.x,p.z-3.41,'WatchDial',.793),b.i,p);
     }
   }
+  for(const q of W.shelters)add(q,q.i);
+  for(const q of W.ways[7].street)add(q,2);
   const empty=[],near=(x,z)=>blocks.get(W.code(W.ix(x),W.iz(z)))||empty;
-  const level=b=>b.levelY??(b.levelY=T.floor(b.base.x,b.base.z));
+  const level=b=>b.levelY??(b.levelY=b.submerged?T.land(b.x,b.z):T.floor(b.base.x,b.base.z));
   function surface(x,z){
     let y=-Infinity;
+    const p=W.passAt(x,z);
+    if(p){
+      const u=abs(x-p.x),v=z-p.z,n=p.i*3+p.j;
+      if(n===16){
+        if(abs(v+5)<2&&abs(u-6)<2.04)y=p.base+8.12-.67*abs(u-6);
+        else if(abs(v+5)<.87&&u<3.69||abs(v+4.72)<2.51&&abs(u-6)<2.44||
+          abs(v+3.95)<1.74&&abs(u-3.13)<.94)y=p.base+4.53;
+      }
+      if(n===10&&abs(v+5)<1.39&&u<5.96)y=p.base+9.46-.077*u*u;
+      if(n===7&&abs(v+7)<1.54&&u<4.67)y=p.base+7.46-.46*abs(v+7);
+      if(n===7&&abs(v+13.68)<1.42&&u<2.78)y=T.land(p.x,p.z-13.68)+4.9-.54*abs(v+13.68);
+      if(n===20&&abs(v+13.68)<1.49&&u<3.34)y=T.land(p.x,p.z-13.68)+4.94-.51*abs(v+13.68);
+      if(n===20&&abs(v+17.4)<1.26&&u<2.99)y=T.land(p.x,p.z-17.4)+3.59-.5*abs(v+17.4);
+      if(n===17&&abs(v+7)<1&&u<4.31)y=p.base+6.71;
+    }
     for(const b of near(x,z)){
       const dx=x-b.x,dz=z-b.z;
       if(abs(dx)>6||abs(dz)>6)continue;
@@ -91,6 +108,11 @@
   }
   function sky(x,z){
     let y=T.floor(x,z)+4.32;
+    const p=W.passAt(x,z);
+    if(p){
+      const n=p.i*3+p.j,span=[1,4,7,10,13,15,16,17,19,22].includes(n)?12:0;
+      if(span)y=max(y,p.base+span*(1-T.smooth(8,21,hypot(x-p.x,z-p.z+5))));
+    }
     for(const b of near(x,z)){
       const d=hypot(x-b.x,z-b.z);
       if(d>13)continue;
@@ -103,8 +125,12 @@
   }
   function create(g,e,map,send){
     const a={on:false,y:null,fall:0};
+    function support(x,z){
+      const y=at(x,z);
+      return y!==null&&y>map.floor(x,z)+.06?y:null;
+    }
     function land(){
-      const h=at(g.x,g.z);
+      const h=support(g.x,g.z);
       a.on=h!==null;
       if(a.y==null)a.y=sky(g.x,g.z);
       a.fall=0;
@@ -112,34 +138,34 @@
     }
     function reset(){a.on=false;a.y=null;a.fall=0;}
     function tick(dt){
-      const floor=W.footing(g.x,g.z);
+      const floor=map.footing(g.x,g.z);
       if(e.flight){
-        const to=sky(g.x,g.z),solid=at(g.x,g.z);
+        const to=sky(g.x,g.z),solid=support(g.x,g.z);
         a.on=false;a.fall=0;
         a.y=max(floor,solid??-Infinity,(a.y??floor)+T.clamp(to-(a.y??floor),-dt*11,dt*23));
         return;
       }
       if(a.y===null)return;
-      const h=a.on?at(g.x,g.z):null;
+      const h=a.on?support(g.x,g.z):null;
       if(a.on&&h===null)a.on=false;
       const to=h??floor;
       if(a.y>to+.009){
         a.fall=min(15,a.fall+dt*25);a.y=max(to,a.y-a.fall*dt);
       }else a.y=to;
       if(a.y<=to+.009){
-        if(a.fall>6)send('sound',a.on?'knock':T.wet(g.x,g.z)?'splash':'drop');
+        if(a.fall>6)send('sound',a.on?'knock':map.wet(g.x,g.z)?'splash':'drop');
         a.fall=0;a.y=a.on?to:null;
       }
     }
     function pass(x,z){
       if(!W.inside(x,z))return false;
       if(e.flight)return true;
-      const h=at(x,z);
+      const h=support(x,z);
       if(a.on&&h!==null)return h<=a.y+.54;
       return !map.blocked(x,z)&&(h===null||a.y>h);
     }
     return Object.assign(a,{tick,land,reset,pass,restore(x,z){
-      const h=at(x,z);if(h===null)return false;
+      const h=support(x,z);if(h===null)return false;
       Object.assign(g,{x,z});a.on=true;a.y=h;return true;
     }});
   }

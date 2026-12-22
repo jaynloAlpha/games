@@ -38,4 +38,22 @@ for(const b of T.roofs.buildings){
 }
 assert(count>=152);
 assert.equal(T.roofs.at(6.7,4.93),null);
+const before=T.newGame(),after=T.newGame();
+after.stories.restore({lake:'pull'});
+for(const q of T.wild.ways[7].street){
+  const basin=T.wild.ways[7];
+  assert.ok(basin.piers.every(x=>Math.abs(q.x-basin.x-x)>2.47||Math.abs(q.z-basin.z+7)>2.47));
+  for(const game of [before,after]){
+    const roof=game.trip.roof;
+    roof.reset();Object.assign(game.goose,{x:q.x,z:q.z});
+    const h=T.roofs.at(q.x,q.z);
+    assert.ok(h!==null&&h>T.land(q.x,q.z)+1.1);
+    roof.land();
+    assert.equal(roof.on,game===after);
+    if(roof.on){
+      for(let i=0;i<60;i++)roof.tick(.02);
+      assert.equal(roof.y,h);
+    }
+  }
+}
 console.log('OK',count,'solid roofs, drop, walk, restore and takeoff');

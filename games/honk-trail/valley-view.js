@@ -26,6 +26,19 @@
     const roof=(c,x,y,z,r,h)=>lump(new G.ConeGeometry(1,1,12),c,x,y,z,r,h,r);
     const sides=[-1,1];
     switch(name){
+      case 'Laundry':
+        for(const d of sides){
+          tube(wood,d*1.41,.86,0,.071,1.88,.071);
+          tube(cream,d*1.41,1.81,0,.08,.05,.08);
+        }
+        tube(cream,0,1.51,0,.022,2.84,.022,0,0,PI/2);
+        for(const x of [-1.05,-.49,.08,.74])box(wood,x,1.52,.063,.066,.194,.061,0,0,.1);
+        break;
+      case 'Sock':
+        box(cream,0,.307,0,.229,.43,.078);
+        box(blue,0,.456,0,.248,.079,.084);
+        orb(cream,-.071,.111,0,.185,.106,.054);
+        orb(blue,-.209,.116,0,.085,.093,.059);break;
       case 'Cloth':case 'Rug':case 'Ribbon':case 'Picnic':
         {const size=name==='Picnic'?2.58:name==='Ribbon'?.45:.79;
         box(cream,0,.04,0,size,.066,size*.72);
@@ -183,8 +196,8 @@
         m.rotation.set(roll,s*.47*p,s*.49*sin(PI*p));
       });
       const hot=l.active('bake'),batch=l.batch;
-      fire.visible=glow.visible=near(oven,24);
-      tray.visible=fire.visible&&batch?.target==='oven';
+      fire.visible=glow.visible=near(oven,24)&&!game.trip.road.hearths[0].doused;
+      tray.visible=near(oven,24)&&batch?.target==='oven';
       const wave=sin(t*14)+.67*sin(t*21.7);
       fire.scale.set(1+.04*wave,(hot?1.43:.89)+.131*wave,1);
       glow.scale.set(hot?1.84:1.26,hot?1.42:1.07,1);
@@ -282,11 +295,11 @@
 
     return (t,night,snow,width,height,ratio)=>{
       const aspect=width/height,area=T.clamp(width*height/830000,.67,3.6);
-      const frost=Number(snow),wet=l.rain*(1-.89*frost);
+      const frost=Number(snow),wet=Math.min(1,l.rain+game.nature.storm*.27)*(1-.89*frost);
       const amount=flight(),drift=.004*g.x/aspect;
       drops.visible=wet>.01;
       if(drops.visible){
-        const n=Math.min(seeds.length,Math.floor(354*area*amount));
+        const n=Math.min(seeds.length,Math.floor((354+280*game.nature.storm)*area*amount));
         rain.setDrawRange(0,n*2);streak.uniforms.weight.value=wet;
         for(let i=0;i<n;i++){
           const [u,v,k]=seeds[i],d=.61+.91*k,j=i*6;
@@ -313,7 +326,7 @@
       }
       if(l.weather==='彩虹'&&!rainbow.visible){
         const x=g.x+3,z=g.z-21;
-        rainbow.position.set(x,T.floor(x,z)-.72,z);
+        rainbow.position.set(x,game.map.floor(x,z)-.72,z);
         born=t;
       }
       rainbow.visible=l.weather==='彩虹';
@@ -341,7 +354,7 @@
         const x=g.x+2*radius*(wrap(u-g.x/(2*radius))-.5)+.61*sin(i+t*.63);
         const z=g.z+2*radius*(wrap(v-g.z/(2*radius))-.5)+.68*cos(i+t*.51);
         const r=(.72+.45*sin(i*3.73+t*(1.2+k)))*weight*(1-T.smooth(radius*.78,radius,Math.max(Math.abs(x-g.x),Math.abs(z-g.z))));
-        pose.makeScale(r,r,r).setPosition(x,T.floor(x,z)+.39+1.66*k+.32*cos(i+t),z);
+        pose.makeScale(r,r,r).setPosition(x,game.map.floor(x,z)+.39+1.66*k+.32*cos(i+t),z);
         swarm.setMatrixAt(i,pose);
       }
       swarm.instanceMatrix.needsUpdate=true;
@@ -349,9 +362,10 @@
   };
   T.valleyView=function(scene,game,spawn,actors,sun,sky,burst,props){
     const {life:l,sites,goose:g}=game;
-    function put(obj,p,h=0){obj.position.set(p.x,T.floor(p.x,p.z)+h,p.z);return obj;}
+    function put(obj,p,h=0){obj.position.set(p.x,game.map.floor(p.x,p.z)+h,p.z);return obj;}
     const near=(p,d=20)=>T.dist(g,p)<d;
     const stations=Object.values(sites).filter(p=>p.shape).map(p=>[p,put(spawn(p.shape),p)]);
+    const racks=T.racks.map(([model,x,z])=>put(spawn(model),{x,z}));
     const treats=l.treasures.map(p=>[p,spawn(p.shape)]);
     // Fish are drawn below the highlights in the water material.
     const pets=l.animals.filter(a=>a.key!=='Minnow').map(a=>{
@@ -427,7 +441,7 @@
     return (t,dt,width,height,ratio)=>{
       const night=T.smooth(328,395,l.clock)*(1-T.smooth(465,480,l.clock));
       const amber=(1-T.smooth(35,107,l.clock))+T.smooth(245,331,l.clock);
-      sun.intensity=(1.20-.95*night)*(1-.59*l.rain);sky.intensity=.52-.104*night+.17*l.rain;
+      sun.intensity=(1.20-.95*night)*(1-.59*l.rain-.19*game.nature.storm);sky.intensity=.52-.104*night+.17*l.rain;
       sky.color.setHex(0xc0d6fe).lerp(nightColor,night*.55);
       sun.color.setHex(0xffe2ae).lerp(dusk,amber).lerp(moon,night).lerp(overcast,l.rain*.72);
       scene.fog.color.copy(dayColor).lerp(nightColor,night).lerp(cloud,l.rain*.66);scene.background.copy(scene.fog.color);
@@ -435,7 +449,7 @@
       const altitude=T.smooth(178,318,Math.hypot(g.x,g.z));
       const highland=T.wild.climate(g.x,g.z,6)*altitude;
       const maple=T.wild.climate(g.x,g.z,1)*altitude;
-      const groundY=T.floor(g.x,g.z);
+      const groundY=game.map.floor(g.x,g.z);
       dust.visible=(highland>.01||maple>.01)&&!game.trip.flight;
       if(dust.visible){
         dust.material.opacity=maple?.74*maple:highland*(.46+.46*l.rain);
@@ -472,8 +486,8 @@
         const offset=.119*p.side;
         m.position.x+=offset*cos(p.yaw);m.position.z-=offset*sin(p.yaw);
         m.rotation.set(-PI/2,p.yaw+offset*1.6,0,'YXZ');
-        m.material.color.setHex(p.white?0xfff9de:0x492a1a);
-        m.material.opacity=(p.white?.97:.52)*(p.strength??1)*(1-T.smooth(2,6,game.time-p.t));
+        m.material.color.setHex(p.white?0xfff9de:p.mud?0x66371e:0x492a1a);
+        m.material.opacity=(p.white?.97:p.mud?.88:.52)*(p.strength??1)*(1-T.smooth(2,6,game.time-p.t));
       });
       for(const [p,m] of stations){
         m.visible=near(p,25)&&!(p.id==='glint'&&l.foundWatch);
@@ -499,16 +513,15 @@
         if(m.visible)m.rotation.z=.023+.053*sin(1.78*t+m.position.x*.707+m.position.z);
       }
       animateBakery(t,dt);
+      for(const m of racks)m.visible=near(m.position,25);
       for(const [p,m] of treats){
-        m.visible=!l.memories.has(p.id)&&near(p,10);
+        const distance=T.dist(g,p);
+        m.visible=!l.memories.has(p.id)&&distance<3.8&&!game.trip.flight;
         if(!m.visible)continue;
-        const nearGoose=1-T.smooth(1.8,4.6,T.dist(g,p));
-        const hover=.084+.038*sin(2.48*t+p.kind);
-        put(m,p,.012+nearGoose*hover);
-        m.rotation.y=p.kind*1.57+.29*nearGoose*sin(t*1.61);
-        m.rotation.x=.31*nearGoose;
-        m.scale.setScalar((.42+.58*nearGoose)*(p.shape==='Boat'?.199:p.shape==='Bell'?.57:.92));
-        if(near(p,3)&&Math.random()<dt*.67)burst(p,'gold',2);
+        const reveal=1-T.smooth(1.32,3.8,distance);
+        put(m,p,.008);
+        m.rotation.y=p.kind*1.57;
+        m.scale.setScalar(reveal*(p.shape==='Boat'?.142:p.shape==='Bell'?.45:.69));
       }
       for(const [id,m] of treatsOnMat)m.visible=l.food.has(id)&&near(sites.picnic);
       const home=near(sites.nest,22);
@@ -539,7 +552,7 @@
           tail.rotation.y=.13*p.kick;
           continue;
         }
-        const air=a.key==='Butterfly',floating=T.wet(a.x,a.z),flight=a.altitude>0;
+        const air=a.key==='Butterfly',floating=game.map.wet(a.x,a.z),flight=a.altitude>0;
         const beat=sin(a.stride),walking=a.speed>.12,phase=t+a.phase;
         const rabbit=a.key==='Rabbit',sheep=a.key==='Sheep';
         const hop=walking?(rabbit?.164:.054)*Math.abs(beat):0;

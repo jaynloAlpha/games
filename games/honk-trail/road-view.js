@@ -80,7 +80,7 @@
         box(envelope,ivory,0,.019,0,.924,.131,.655);
         for(const d of [-1,1])cord(envelope,[d*.434,.09,-.27],[0,.09,.08],.025,wood);
         ball(envelope,red,0,.11,.081,.119,.042,.119);
-        animate=t=>{m.visible=!s.done;envelope.position.y=.164+(s.dest?.103:.012)*sin(5*t);envelope.rotation.z=.065*sin(t*3);};
+        animate=t=>{m.visible=!s.done;envelope.position.y=.125+(s.dest?.082:0)*sin(5*t);envelope.rotation.z=s.dest?.08*sin(t*3):0;};
       }
       if(k==='post'){
         pole(m,wood,0,.38,0,.074,.8);
@@ -223,8 +223,13 @@
           cord(man,[.52*d,.84,0],[1.05*d,1.2,0],.043,bark);
         }
         const scarf=hoop(m,red,.13,.526);scarf.scale.z=.86;
-        box(m,red,.44,.104,.52,.213,.097,.72).rotation.y=-.29;
-        animate=()=>{man.visible=s.done;scarf.position.y=s.done?1.187:.13;};
+        const tail=box(m,red,.44,.104,.52,.213,.097,.72);
+        const snowBase=ball(m,white,0,.075,0,.629,.354,.576);
+        animate=()=>{
+          man.visible=s.done;snowBase.visible=!s.done;
+          scarf.position.y=s.done?1.187:.286;
+          tail.position.y=s.done?.91:.221;tail.rotation.set(s.done?1.28:.42,-.29,0);
+        };
       }
       if(k==='star'){
         pole(m,indigo,0,.116,0,.54,.24);hoop(m,gold,.248,.48);
@@ -252,7 +257,11 @@
         if(carried){
           const head=part('Head');head.updateWorldMatrix(true,false);
           o.position.set(0,-.28,.635).applyMatrix4(head.matrixWorld);
-        }else o.position.set(q.x,T.floor(q.x,q.z)+(q.at?k==='hat'?1.335:.21:0),q.z);
+        }else{
+          const shelf=k==='hat'?.47:k==='gourd'||k==='weight'?.183:0;
+          const height=q.at?k==='hat'?1.335:.205:shelf;
+          o.position.set(q.x,T.floor(q.x,q.z)+height,q.z);
+        }
         if(o.userData.beak!==carried){
           o.userData.beak=carried;o.traverse(m=>carried?m.layers.enable(1):m.layers.disable(1));
         }
@@ -402,14 +411,14 @@
           put('Hedge',3.08*d,-3.46,.66);
           garden(d*4.11,-.83,0xac8cff,8);put('Mushroom',d*3.49,-.62,1.29);
         }
-        put('Basket',-3.61,2.12,.93);put('Fleece',-3.66,2.21,.75,0,.42);
+        put('Basket',-2.7,2.21,1.31);put('Fleece',-2.7,2.21,.89,0,.25);
       }
       if(k===6){
         for(let j=0;j<9;j++)rock(-4.01+j,-3.83+.59*cos(.67*j),.56+rand()*.48);
         rails(3.85,-2.91,1.21,2);put('Lantern',3.68,-2.58,.86);
         for(let j=0;j<6;j++)ball(o,white,-3.34+.49*cos(j),.094,-1+.71*sin(j),.61,.27,.47);
-        put('Boot',3.61,1.78,.91,-.56);put('Boot',3.81,1.92,.94,.09);
-        put('Pot',3.61,.86,.92);
+        // A second drift under the scarf shows where the new snowball belongs.
+        for(let j=0;j<4;j++)ball(o,white,2.83+.36*cos(j),.043,.94+.41*sin(j),.49,.19,.421);
       }
       if(k===7){
         // Weathered observatory, bronze sight on the meridian.
@@ -444,6 +453,11 @@
         const table=stall(0,-3.05,leaf);
         for(let j=-2;j<=2;j++)prop(table,j%2?'Pear':'Apple',j*.389,.876,.22,.91);
         put('Crate',-2.12,-3.33,.77,-.22);put('Basket',2.26,-3.21,1.26);
+        // Low produce trays leave the aisle open for carrying either weight.
+        for(const d of [-1,1]){
+          for(let k=-2;k<=2;k++)box(o,k%2?wood:0xbc7849,1.23*d+.254*k,.074,1.62,.247,.183,1.23);
+          for(const side of [-1,1])box(o,bark,1.23*d+.63*side,.134,1.62,.07,.238,1.29);
+        }
         for(const d of [-1,1]){
           put('Planter',d*3.61,-1.46,.86);
           box(o,bark,d*1.31,.062,-.96,2.52,.1,.198);

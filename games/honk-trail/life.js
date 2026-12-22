@@ -2,6 +2,7 @@
   'use strict';
   const {dist,pos,clamp,wet}=T;
   function life({map,goose:g,npcs,items,sites,item,site,destinations,complete,send,emit,mode,go,pickup,done,clock,home}){
+    const wet=(x,z)=>map.wet(x,z);
     const memories=new Set(),seen=new Set(),stamps=new Set(),food=new Set(),friends=new Set(),bridges=new Set();
     const slots=Array(6).fill(null), treasures=[], animals=[],prints=[],motion=[],effects={};
     const l={memories,seen,stamps,food,friends,bridges,slots,treasures,animals,prints,effects,
@@ -17,7 +18,7 @@
       animals.push({key,x,z,species,base:pos(x,z),scale,yaw,stride:0,route:[],plan:0,phase:animals.length*1.789});
     }
     for(const [id,label,model,x,z,who,targets] of T.cargo){
-      item(id,label,model,x,z,T.foodStands[id]?.[1]??.076,who);destinations[id]=targets.split(' ');
+      item(id,label,model,x,z,T.foodStands[id]?.[1]??T.resting[id]??.076,who);destinations[id]=targets.split(' ');
     }
     Object.assign(destinations,{apple:['crate','trough','oven','picnic'],bread:['birds','plates','lily','bowl'],letter:['flowers','redbox']});
     for(const o of Object.values(items)){
@@ -31,16 +32,25 @@
       Object.assign(sites[id],{shape,verb,home:pos(x,z)});
     }
     sites.flourBag.range=.79;
-    // Distinct keepsakes distributed around each hub, with a clear approach.
+    // Hide the seven keepsakes at actual landmarks in each neighbourhood.
+    // Their album ids do not depend on a change of position.
     const taken=[...Object.values(sites),...Object.values(items)];
+    const anchors=[...map.decor.filter(q=>/^(Tree|Hedge|Verge|Rail|Bench|Planter|Lantern|OrchardWall|Hay)/.test(q.model)),
+      ...Object.values(sites).filter(q=>q.shape||q.id==='spring'||q.id==='tree')];
     T.areas.forEach(([name,x,z],a)=>{
+      const choices=anchors.filter(q=>dist(q,{x,z})<12).sort((q,r)=>dist(q,{x,z})-dist(r,{x,z}));
       T.treasures.forEach(([label,shape],kind)=>{
-        for(let i=0;i<100;i++){
-          const angle=kind*.898+a*.585+i*.31,r=4.46+(i%6)*.55;
-          const p=pos(x+Math.cos(angle)*r,z+Math.sin(angle)*r);
-          if((p.x< -17.4&&p.x> -23.6&&p.z< -15.8&&p.z> -20.7)||T.area(p)!==a||map.blocked(p.x,p.z,true,.58)||taken.some(q=>dist(p,q)<1.3))continue;
-          const o={...p,id:'souvenir'+a+kind,label:name.slice(0,2)+label,shape,kind,a,h:.58,verb:'keep',range:1.32};
-          treasures.push(o);taken.push(o);break;
+        for(const source of choices){
+          const model=source.model||source.shape||source.id;
+          for(let i=0;i<12;i++){
+            const angle=i*2.4+kind*.89,r=(source.model?.startsWith('Tree')?1.06:1.36)+(i%3)*.18;
+            const p=pos(source.x+Math.cos(angle)*r,source.z+Math.sin(angle)*r);
+            if((p.x< -17.4&&p.x> -23.6&&p.z< -15.8&&p.z> -20.7)||T.area(p)!==a||map.blocked(p.x,p.z,true,.54)||
+               taken.some(q=>dist(p,q)<(q.verb==='keep'?2.48:1.34)))continue;
+            const o={...p,id:'souvenir'+a+kind,label:name.slice(0,2)+label,shape,kind,a,h:.34,
+              anchor:model,verb:'keep',word:'翻找',range:1.32};
+            treasures.push(o);taken.push(o);return;
+          }
         }
       });
     });
@@ -79,6 +89,9 @@
     function tickOven(t){
       const batch=l.batch;
       if(!batch)return;
+      if(l.trip?.road.hearths[0].doused&&batch.target==='oven'){
+        l.trip.road.hearths[0].doused=0;send('sound','rustle');
+      }
       if(batch.target!=='oven'){l.batch=null;effects.bake=0;return;}
       if(l.served||effects.bake-t>5.4)return;
       if(batch===items.apple&&items.pie.state==='home'){
@@ -99,6 +112,10 @@
       const pair=k+'-'+id;
       const job=T.jobs.find(j=>j[3]===k&&j[4]===id);
       if(job&&!['water','picnic','cafeBirds','nuts','ducks','catch','grazing'].includes(job[0]))complete(job[0]);
+      if(pair==='letter-redbox'||pair==='parcel-redbox')l.social?.help('Post','mail');
+      if(pair==='nut-hollow')l.social?.help('Ranger','forage');
+      if(pair==='apple-trough')l.social?.help('Shepherd','feed');
+      if(pair==='cloth-picnic')l.social?.help('Gran','picnic');
       if(id==='picnic'){
         food.add(k);send('tip','湖边野餐　'+food.size+' / 6');
         if(!nextFood())complete('picnic');
@@ -145,6 +162,7 @@
     function dustFeet(){
       if(l.dusted)return;
       l.dusted=true;l.steps=3;l.flour=8;l.lastStep=g.stride;
+      l.social?.spill();
       send('burst',{x:g.x,z:g.z,h:.21},'flour');
     }
     function brace(on){
@@ -154,10 +172,15 @@
       if(!on&&l.windup>.21)l.flap=Math.min(l.flap,.22);
       l.braced=on&&!wet(g.x,g.z)&&!l.ride;
       l.windup=0;
-      if(on)ability();
+      if(on){
+        const e=l.trip;
+        if(g.quiet&&!e.flight&&!e.road.current&&!e.road.heat&&!wet(g.x,g.z)&&!l.ride)flap();
+        else ability();
+      }
     }
     function flap(){
       l.flap=1.12;emit(g,8.6);send('sound','wings');send('burst',g,'call');
+      l.body?.gust();
       if(map.hidden(g)||dist(g,sites.tree)<2.71)send('burst',g,'leaf');
       if(dist(g,sites.flourBag)<2.2)send('burst',sites.flourBag,'flour');
       if(l.weather==='彩虹')secret('bow');
@@ -187,7 +210,7 @@
     }
     function action(p,honk){
       switch(p.verb){
-        case 'keep':collect(p);break;
+        case 'keep':g.peck=.38;collect(p);break;
         case 'step':dustFeet();go(pos(p.x+1.73,p.z+2.51));break;
         case 'flap':flap();break;
         case 'call':honk();break;
@@ -384,7 +407,7 @@
       if(spread){
         if(l.flap<.46)l.flap=.46;
         if(!active('gustBeat')){
-          effect('gustBeat',.79);emit(g,6);send('sound','wings');
+          effect('gustBeat',.79);l.body?.gust();emit(g,6);send('sound','wings');
           if(g.speed>1)send('burst',g,'call');
         }
         if((dist(g,sites.plates)<2&&!active('crash'))||(dist(g,sites.sail)<2&&!active('wind')))flap();
@@ -423,9 +446,9 @@
       if(flour<.67)dustFeet();
       else if(flour>1.04)l.dusted=false;
       if(swimming)l.steps=l.flour=0;
-      if((l.flour>0||l.rain>.26)&&!swimming&&g.stride-(l.lastStep||0)>2.66){
+      if((l.body?.mud>.12||l.flour>0||l.rain>.26)&&!swimming&&g.stride-(l.lastStep||0)>2.66){
         l.foot=-(l.foot||1);
-        prints.push({x:g.x,z:g.z,t,yaw:g.yaw,side:l.foot,white:l.flour>0,strength:l.flour>0?Math.min(1,l.flour*.25):1});
+        prints.push({x:g.x,z:g.z,t,yaw:g.yaw,side:l.foot,mud:l.body?.mud||0,white:l.flour>0,strength:l.flour>0?Math.min(1,l.flour*.25):1});
         if(l.flour>0)l.flour--;
         if(l.steps>0&&!--l.steps)complete('flour');
         l.lastStep=g.stride;
@@ -473,6 +496,7 @@
     }
     function feedCat(meal){
       friend('fish');
+      l.social?.help('Fisher','cat');
       if(meal===sites.bowl){
         l.bowlFood='fish';effect('bowl',14);
       }else friend('Cat');

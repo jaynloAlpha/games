@@ -151,6 +151,19 @@
           lane+=smoothstep(51.,115.,length(p))*vec2(sin(p.y*.083)*5.+cos(p.y*.031)*12.,sin(p.x*.071)*6.+cos(p.x*.044)*11.);
           vec2 gap=abs(mod(lane+55.,110.)-55.);
           float track=(1.-smoothstep(.23,1.49,min(gap.x,gap.y)+.46*broad));
+          // Keep survey-grid roads out of courtyards and open water.
+          vec2 local=p-roadPlot.xy;
+          if(roadPlot.z>=20. && dot(local,local)<676.){
+            float k=roadPlot.z-20.;
+            float lane=abs(local.x+.62*sin(local.y*.46)+.4*broad);
+            float road=(1.-smoothstep(.36,1.53,lane))*smoothstep(-4.,1.,local.y);
+            if(abs(k-4.)<.4)road=(1.-smoothstep(.49,1.4,abs(local.y+5.)+.086*broad))*smoothstep(7.,10.,abs(local.x));
+            if(abs(k-6.)<.4)road=1.-smoothstep(.11,.88,abs(local.x-3.4*sin(local.y*.25)));
+            if(abs(k-3.)<.4||abs(k-9.)<.4||abs(k-11.)<.4)
+              road=max(road,(1.-smoothstep(.65,2.4,abs(local.y+.84)+broad))*(1.-smoothstep(5.,10.,abs(local.x))));
+            if(abs(k-18.)<1.6||k>20.5||abs(k-12.)<1.6)road=0.;
+            track=mix(road*.72,track,smoothstep(11.,24.,length(local)));
+          }
           vec3 paths=vec3(track,0.,0.);
           for(int i=0;i<8;i++){
             vec2 delta=p-hamlets[i].xy;
@@ -192,7 +205,17 @@
         // Paint a worn approach and an irregular verge under each small
         // work site. The snowy track compresses to blue instead of brown.
         vec2 q=p-roadPlot.xy;
-        if(dot(q,q)<92.){
+        if(abs(roadPlot.z-39.)<.4){
+          // Snow banks taper around the glacial channel. Keep skate marks in
+          // the ice pigment so they follow the terrain, even at its far end.
+          vec2 bay=vec2(q.x+.21*sin(q.y*1.21),max(0.,abs(q.y+7.)-6.15));
+          float ice=1.-smoothstep(1.86,2.84,length(bay)+.57*broad+.36*tufts.r);
+          float seam=abs(sin(q.x*3.3+q.y*1.72+.36*field.r+.14*dirt.g));
+          float streak=(1.-smoothstep(.02,.136,seam))*smoothstep(.046,.36,field.g+.28*broad);
+          vec3 blue=mix(vec3(.19,.44,.63),vec3(.47,.78,.89),clamp(.58+.91*broad+.42*field.g,0.,1.));
+          ground=mix(ground,blue+vec3(.25,.21,.17)*streak+.15*dirt.b,ice);
+        }
+        if(dot(q,q)<92. && roadPlot.z<20.){
           float k=roadPlot.z;
           float lane=abs(q.x-.053*q.y*q.y+.51*sin(q.y*1.11));
           float gate=(1.-smoothstep(.55,1.4,lane+.71*broad))*smoothstep(0.,3.,q.y)*(1.-smoothstep(5.,9.,q.y));
@@ -411,8 +434,8 @@
       seed:(...args)=>{
         const paint=verges(scene,game,mobile,rand,...args);
         return (p,t)=>{
-          const site=game.trip.near.find(q=>q.kind==='riddle'&&T.dist(q,p)<55);
-          if(site)plot.value.set(site.x,site.z,site.riddle);
+          const site=game.trip.near.find(q=>(q.kind==='riddle'||q.pass)&&T.dist(q,p)<64);
+          if(site)plot.value.set(site.x,site.z,site.pass?20+site.i*3+site.j:site.riddle);
           else plot.value.set(1e4,1e4,-1);
           paint(p,t);
         };

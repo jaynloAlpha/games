@@ -234,9 +234,6 @@
         if(T.wild.reserve?.(x,z,1))continue;
         props.push(o);if(n<count)trees.push(o);
       }
-      const x=x0+5+rand()*22,z=z0+5+rand()*22;
-      if(inside(x,z)&&!refuge(x,z)&&free(x,z,5)&&!trees.some(o=>hypot(o.x-x,o.z-z)<1.8))
-        feathers.push({x,z,id:'f'+key});
     }
     if(T.wild.populate)T.wild.populate(data,insideTown);
     if(cells.size>=180)cells.delete(cells.keys().next().value);
@@ -247,6 +244,8 @@
   // field, including the breaks for paths and the sloping lips of ponds.
   function cover(x,z,y=T.land(x,z)){
     if(edge(x,z)<8||y<-.54||!inside(x,z))return 0;
+    const marsh=T.wild.border?.(x,z);
+    if(marsh!==undefined)return marsh;
     if(T.wild.reserve?.(x,z,0))return 0;
     const town=T.wild.inTown(x,z,1);
     if(town&&(town.i!==2||y>.32||hypot(x-town.p.x,z-town.p.z+4.65)<4.3))return 0;

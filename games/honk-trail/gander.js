@@ -122,6 +122,8 @@
     });
     let floorY, yaw=g.yaw,lean=0,brake=0,pace=0,spread=0,phase=0,alert=0,rest=0,water=0,dip=0,dry=0;
     let liftOff=0,look=0,focus=0,quiet=0,drag=0,tuck=0,sleep=0,preen=0;
+    const state=game.body||{};
+    let low=0,roll=0,nest=0,tug=0;
     return function pose(t,dt,wet){
       const smooth=(a,b,k)=>a+(b-a)*(1-Math.exp(-k*dt));
       const flying=l.trip?.flight||['glide','return'].includes(l.trip?.cave?.travel?.style);
@@ -130,14 +132,19 @@
       lean=smooth(lean,T.clamp(turn/Math.max(.01,dt)*.108,-1,1),9);yaw=g.yaw;
       if(pace>5&&speed<.1&&!brake)brake=.32;
       brake=Math.max(0,brake-dt);
-      if(water>.65&&!wet&&!l.ride&&!dry){dry=.82;burst(g,'blue',9);}
-      dry=Math.max(0,dry-dt);
+      low=state.tucked?1:smooth(low,state.low?1:0,10);
+      roll=smooth(roll,state.dead?1:0,8);
+      nest=smooth(nest,state.brood?1:0,7);
+      tug=smooth(tug,state.grip?1:0,14);
+      dry=state.shake||0;
+      const extend=sin(PI*(state.reach||0)/.69),high=state.high?extend:0;
+      const trumpet=sin(PI*(state.long||0)/.91);
       pace=smooth(pace,speed,16);
       const walk=unit(pace*.61),run=T.smooth(4.15,6.35,pace),stop=sin(PI*brake/.32);
       const openingTime=l.trip?.cave?.opening||game.trip.explore?.opening?.t||0;
       const pull=openingTime?T.unlatch(openingTime).pull:0;
       const release=openingTime?sin(PI*T.smooth(.39,.93,openingTime)):0;
-      const call=sin(PI*g.honk/.74),peck=Math.max(sin(PI*g.peck/.38),pull),defend=l.display;
+      const call=Math.max(trumpet,sin(PI*g.honk/.74)),peck=Math.max(sin(PI*g.peck/.38),pull),defend=l.display;
       const m=game.feedback?.active;
       if(m?.kind==='partner'&&m.look==null&&game.trip.towns.friend){
         const a=T.angle(g,game.trip.towns.friend)-g.yaw;
@@ -151,8 +158,8 @@
       const action=strut+startle+walk+call+peck+l.flap+defend+(g.holding||g.minnow?1:0)+(m?.weight||0);
       rest=action>.04?0:rest+dt;
       sleep=smooth(sleep,g.snooze>game.time?1:0,5);
-      preen=smooth(preen,rest>3.6&&rest%9<1.35&&!wet?1:0,6);
-      quiet=smooth(quiet,g.quiet&&(walk||Math.abs(reaction.cover)>.68)&&!wet?1:0,10);
+      preen=smooth(preen,state.preen||!state.low&&!state.grip&&!state.brood&&rest>3.6&&rest%9<1.35&&!wet?1:0,6);
+      quiet=smooth(quiet,g.quiet&&!state.low&&(walk||Math.abs(reaction.cover)>.68)&&!wet?1:0,10);
       drag=smooth(drag,g.holding?.drag&&walk?1:0,11);
       tuck=smooth(tuck,l.duck?1:0,10);
       water=smooth(water,wet&&!flying&&!l.ride?1:0,12);
@@ -160,18 +167,18 @@
       const shakeTime=l.trip?.cave?.shake||0;
       const shake=.88*sin(shakeTime*37)*sin(PI*shakeTime/.84)+sin(dry*39)*sin(PI*dry/.82)+hop*sin(reaction.impact*25)*.68;
       const nearby=game.nearest();
-      const target=nearby&&!g.minnow&&!(m?.weight>.08&&m.level>=3)&&T.dist(g,nearby)>.38&&g.honk<=0&&g.peck<=0&&!l.flap&&!g.holding;
+      const target=nearby&&!state.tucked&&!g.minnow&&!(m?.weight>.08&&m.level>=3)&&T.dist(g,nearby)>.38&&g.honk<=0&&g.peck<=0&&!l.flap&&!g.holding;
       const direction=target?T.angle(g,nearby)-g.yaw:0;
       look=smooth(look,T.clamp(Math.atan2(sin(direction),cos(direction)),-1.04,1.04)*(1-.67*walk),7);
       focus=smooth(focus,target?1-.62*walk:0,7);
       const surprise=game.npcs.some(n=>n.mode==='chase'&&T.dist(n,g)<3.6);
-      alert=smooth(alert,surprise&&!defend?1:0,8);
+      alert=smooth(alert,surprise&&!defend&&!state.low?1:0,8);
       const wingBeat=l.flap>0?unit(l.flap*4):0;
       const opening=Math.max(react.spread,liftOff,release*.78,startle*.61,strut*.29,wingBeat,defend,run*.34,stop*.49,call*.24,abs(shake)*.42);
       spread=smooth(spread,opening,opening>spread?12:8);
       if(spread<.001)spread=0;
       phase=spread>.025?phase+dt*(flying?5.2+4.6*sin(.96*t):defend>.4?6.5+run*2:13):0;
-      const push=defend*(.89+.14*call),stretch=Math.max(liftOff*.87,quiet*.6,.06*walk+.46*run,peck,tuck,drag*.81,push);
+      const push=defend*(.89+.14*call),stretch=Math.max(.95*low,.76*tug,extend-.72*high,liftOff*.87,quiet*.6,.06*walk+.46*run,peck,tuck,drag*.81,push);
       // The pelvis shifts over the supporting foot. A small counter-roll
       // at the base of the neck keeps the bill steady, including carried items.
       const sway=sin(stride)*walk*(1-water)*(1-.37*run);
@@ -179,7 +186,7 @@
       const curl=Math.max(preen,sleep);
       // Follow the same surface as the foot contacts, including front steps.
       const roof=l.trip?.roof,inside=l.trip?.cave?.active;
-      const surface=inside?(x,z)=>{const c=l.trip.cave;return c.travel||!c.pass(x,z)?c.ground():c.floor(x,z);}:roof?.on?(x,z)=>T.roofs.at(x,z)??roof.y:flying?T.floor:T.wild.footing;
+      const surface=inside?(x,z)=>{const c=l.trip.cave;return c.travel||!c.pass(x,z)?c.ground():c.floor(x,z);}:roof?.on?(x,z)=>T.roofs.at(x,z)??roof.y:flying?game.map.floor:game.map.footing;
       const ground=inside?l.trip.cave.ground():roof?.y??surface(g.x,g.z);
       if(inside||roof?.y!=null||floorY===undefined||!dt||l.ride||abs(ground-floorY)>4)floorY=ground;
       else if(flying)floorY=smooth(floorY,ground,6.67);
@@ -198,6 +205,16 @@
       head.rotation.set(-.103-.69*stretch-.49*peck-.37*push+.23*focus-.13*call+.37*curl+.094*sin(t*12)*preen,
         .54*look+.29*sin(1.64*t)*(1-walk)*(g.holding||g.minnow?0:1-(m?.weight||0))+.33*shake,.164*lean+.123*focus*sin(t*2)+.153*curl);
       tail.rotation.set(-.111+.274*stop+.173*run+.147*sin(15*t)*walk,.138*sin(t*4)+.386*shake,0);
+      // Compression precedes the sideways roll. Fold the legs towards
+      // the breast and leave the bill clear of the ground at full reach.
+      body.position.y+=-.185*low-.136*nest+.074*roll+.11*high;
+      body.rotation.z+=roll*1.29;
+      body.rotation.x+=.084*tug+.088*low-.07*nest;
+      if(neck.scale)neck.scale.y=1-.15*low+.44*extend+.16*trumpet+.09*tug;
+      neck.rotation.x+=.073*low+.11*extend-.16*high-.16*trumpet+.16*nest;
+      head.rotation.x+=.18*roll+.24*tug-.18*high;
+      head.rotation.z+=.19*roll+.12*preen*sin(t*15);
+      tail.rotation.x+=.3*tug+.13*nest;
       body.position.y+=react.lift;body.rotation.x+=react.pitch;body.rotation.z+=react.roll;
       if(m?.kind==='fish'&&wet){
         // Turn the swimming torso with the display, without steering the player.
@@ -212,10 +229,10 @@
         scarf.rotation.set(-.56*neck.rotation.x-.11*run+flutter*sin(8.3*t+.5*phase)+.08*stop,
           .18*lean+flutter*sin(6.4*t)+.15*shake,.032*cos(5.4*t)-.13*lean);
       }
-      const open=unit(react.chirp+.32*pull+.59*release+call*(1+.12*(g.streak||0))+.48*defend);
+      const open=unit(.23*tug+.38*extend+react.chirp+.32*pull+.59*release+call*(1+.12*(g.streak||0))+.48*defend);
       top.rotation.x=-.312*open-(g.minnow?.082:0);jaw.rotation.x=.546*open+(g.holding?.1:g.minnow?.285:0);
       for(const {d,leg,foot,wing,eye} of halves){
-        eye.scale.y=Math.max(.055,1-sleep-.83*react.blink-unit(1-abs((t+1.21)%3.4-.125)/.094));
+        eye.scale.y=Math.max(.055,1-sleep-roll-.83*react.blink-unit(1-abs((t+1.21)%3.4-.125)/.094));
         // World-distance phase. The planted foot travels back exactly half a stride.
         const phaseFoot=(stride/PI+(d>0?1:0))%2,air=phaseFoot>=1;
         const swing=air?phaseFoot-1:0;
@@ -230,6 +247,9 @@
         leg.rotation.x=a;leg.position.z=along+.297*sin(a);
         leg.position.y=.063+.297*cos(a)+lift+slope+.118*water+.148*startle+.184*liftOff;
         foot.rotation.x=-a+.41*sin(swing*2*PI)*sin(PI*swing)*walk+water*(.37+sin(t*8+d)*.52);
+        leg.position.y+=.09*nest+.065*low+.23*roll;
+        leg.rotation.x+=.66*low+.42*nest+.41*roll;
+        foot.rotation.x-=.64*low+.4*nest;
         wing(unit(spread+lean*d*.22*spread),phase,run,defend);
       }
       hero.updateMatrixWorld(true);

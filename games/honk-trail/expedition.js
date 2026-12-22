@@ -2,11 +2,149 @@
 (function(T){
   'use strict';
   const {sin,cos,hypot,abs,max,min,PI}=Math,{dist,pos,clamp}=T,W=T.wild;
+  // These are repeatable interactions with the scenery. Their moving parts
+  // belong to this game, never to the shared terrain or the quest log.
+  function outings(g,l,e,send){
+    const a={cartX:-2.46,race:0,brake:false,gate:0,sluice:0,swing:0,hoist:0,
+      caught:false,focus:0,stars:0,climb:null,slip:{x:0,z:0}};
+    const point=(n,x,z,word,h=.69)=>({x:W.ways[n].x+x,z:W.ways[n].z+z,
+      id:'scenery'+n+'_'+x,outing:n,word,label:word,range:1.69,h});
+    const cart=point(5,-2.46,-2,'推车'),brake=point(5,7.4,-2,'刹车');
+    const crane=point(13,-3,-3,'下斗',1.16);
+    const ladders=[-6,6].map(x=>point(16,x,-2.08,'攀梯',1.5));
+    const gust=point(10,0,-5,'乘风'),roots=point(1,0,-5,'穿林');
+    const bell=point(7,0,-7,'鸣钟',2.36);
+    const sound=k=>send('sound',k),burst=(p,c,n=9)=>send('burst',p,c,n);
+    function actions(list){
+      if(e.flight||e.roof.y!==null||g.minnow||l.ride)return;
+      const p=W.passAt(g.x,g.z);
+      if(!p||dist(p,g)>21)return;
+      switch(p){
+        case W.ways[1]:list.push(roots);break;
+        case W.ways[5]:
+          if(!a.race)list.push(cart);
+          else if(a.race<2.65&&!a.brake)list.push(brake);
+          break;
+        case W.ways[7]:if(!a.sluice&&!l.stories.basin.method)list.push(bell);break;
+        case W.ways[10]:list.push(gust);break;
+        case W.ways[13]:if(!a.hoist)list.push(crane);break;
+        case W.ways[16]:list.push(...ladders);break;
+      }
+    }
+    function lift(){
+      if(dist(g,roots)>2.08&&dist(g,gust)>3.3)return;
+      e.surge=max(e.surge,4.2);e.wind=max(e.wind,13);
+      burst(g,'leaf',17);sound('rustle');
+    }
+    function ring(){
+      if(dist(g,bell)>7.5)return false;
+      e.resonance=1.7;a.sluice=6;
+      sound('chime');burst(g,'blue',5);return true;
+    }
+    function use(q){
+      if(e.flight||g.holding||g.minnow||e.roof.on||dist(g,q)>q.range+.18)return;
+      if(q===bell){ring();return;}
+      if(q===roots||q===gust){e.skill(false);return;}
+      if(q===cart&&!a.race){
+        a.race=.001;a.brake=false;g.peck=.34;sound('clatter');
+      }else if(q===brake&&a.race>0&&a.race<2.65&&!a.brake){
+        a.brake=a.race/2.65;g.peck=.31;sound('knock');
+      }else if(q===crane&&!a.hoist){
+        // Stop the swinging grab over the ore wagon before lowering it.
+        a.hoist=.001;a.caught=abs(a.swing+1.75)<.84;g.peck=.38;sound('knock');
+      }else if(ladders.includes(q)){
+        a.climb={x:q.x,z:q.z-.46,t:0,from:pos(g.x,g.z)};
+        l.flap=.76;sound('wings');
+      }
+    }
+    function gateBlocks(x,z){
+      if(l.stories.basin.method||e.flight||l.dive||a.gate>.7||abs(x-bell.x)>2.61)return false;
+      // A closing grille must never pin a swimmer inside the gate.
+      const v=z-bell.z+1.17;
+      return abs(v)<.36&&abs(v)<abs(g.z-bell.z+1.17);
+    }
+    function slide(dt,input){
+      const p=W.ways[19],v=a.slip;
+      if(e.flight||g.quiet||g.route.length||!l.nature.frozen(g.x,g.z)&&(abs(g.x-p.x)>2.34||abs(g.z-p.z+7)>8.2)){
+        v.x=v.z=0;return null;
+      }
+      const f=1-Math.exp(-dt*(input?3.2:1.23));
+      v.x+=((input?.x||0)-v.x)*f;v.z+=((input?.z||0)-v.z)*f;
+      return hypot(v.x,v.z)>.045?v:null;
+    }
+    let crossed=false,soaked=false,phase=0;
+    function tick(dt,time){
+      const p=W.passAt(g.x,g.z);
+      if(a.climb){
+        const c=a.climb;
+        if(e.flight||p!==W.ways[16]||g.speed>.1||g.route.length){a.climb=null;}
+        else{
+          c.t=min(1,c.t+dt/1.24);
+          const k=T.smooth(0,.33,c.t);
+          g.x=c.from.x+(c.x-c.from.x)*k;g.z=c.from.z+(c.z-c.from.z)*k;g.yaw=PI;
+          e.roof.y=p.base+4.55*T.smooth(.14,1,c.t);g.stride+=dt*15;l.flap=.46;
+          if(c.t===1){a.climb=null;e.roof.restore(c.x,c.z);sound('knock');}
+          return true;
+        }
+      }
+      if(a.race){
+        if(p!==W.ways[5]){a.race=0;a.brake=false;a.cartX=-2.46;}
+        else{
+          const old=a.race;
+          a.race+=dt;
+          const t=min(1,a.race/2.65);
+          // Match both position and speed on the frame the lever is pulled.
+          const stop=a.brake?(t-a.brake)/(1-a.brake):0;
+          const run=t*t+2*(1-a.brake)*stop*stop*(1-stop);
+          a.cartX=-2.46+8.53*run*(1-T.smooth(4.4,9,a.race));
+          if(old<2.65&&a.race>=2.65){
+            sound(a.brake?'chime':'clatter');burst(brake,a.brake?'gold':'flour');
+            if(a.brake)e.wind=max(e.wind,36);
+          }
+          if(a.race>=9){a.race=0;a.brake=false;}
+        }
+      }
+      if(p===W.ways[7]){
+        a.sluice=max(0,a.sluice-dt);
+        const open=l.stories.basin.method||a.sluice>0||a.gate>.7&&abs(g.x-bell.x)<2.63&&abs(g.z-bell.z+1.17)<.43;
+        a.gate=clamp(a.gate+dt*(open?1.12:-.69),0,1);
+        if(g.z>bell.z+.8)crossed=false;
+        if(!crossed&&!e.flight&&l.nature.wet(g.x,g.z)&&abs(g.x-bell.x)<2.45&&
+           g.z<bell.z-1.58&&g.z>bell.z-2.82&&(l.dive||a.gate>.7)){
+          crossed=true;g.full=max(g.full||0,time+18);burst(g,'blue',13);sound('bubble');
+        }
+      }else{a.gate=a.sluice=0;crossed=false;}
+      if(p===W.ways[13]){
+        if(!a.hoist){phase+=dt*.8;a.swing=1.97*sin(phase);}
+        else{
+          const old=a.hoist;a.hoist+=dt;
+          if(old<1.2&&a.hoist>=1.2)sound('clatter');
+          if(old<2.8&&a.hoist>=2.8&&a.caught){
+            sound('chime');burst(crane,'gold');e.wind=max(e.wind,36);
+          }
+          if(a.hoist>6.1){a.hoist=0;a.caught=false;}
+        }
+      }else{a.hoist=0;a.caught=false;}
+      const spring=p===W.ways[18]&&!e.flight&&l.nature.wet(g.x,g.z)&&hypot(g.x-p.x-1,g.z-p.z+8)<6;
+      if(spring&&!soaked){burst(g,'blue');sound('bubble');g.full=max(g.full||0,time+30);}
+      soaked=spring;
+      const watching=p===W.ways[22]&&!e.flight&&abs(g.x-p.x)<1.96&&abs(g.z-p.z+4)<1.55&&g.speed<.1;
+      const before=a.focus;
+      a.focus=clamp(a.focus+dt*(watching?.43:-.67),0,1);
+      if(before<1&&a.focus===1&&a.stars<=0){
+        a.stars=12;sound('chime');burst(g,'pink',12);e.wind=max(e.wind,36);
+      }
+      a.stars=max(0,a.stars-dt);
+      return false;
+    }
+    return Object.assign(a,{tick,actions,use,lift,ring,gateBlocks,slide});
+  }
   T.expedition=function(g,l,map,send,go,oven){
     const lit=new Set(),plumes=new Set(),visited=new Set();
     const e={lit,plumes,visited,flight:false,wind:0,pin:null,region:-1,
       detour:null,returnTo:null,near:[],floats:[],tracks:[],inside:false,rings:[],streak:0,surge:0,chains:0};
     const roof=e.roof=T.roofs.create(g,e,map,send);
+    const outing=e.outing=outings(g,l,e,send);
     const cave=e.cave=T.caves(g,l,e,send);
     const towns=e.towns=T.districts(g,l,e,send,go);
     const road=e.road=T.roads(g,l,e,send,reward,oven);
@@ -83,7 +221,7 @@
       }
       refX=g.x;refZ=g.z;
     }
-    let refX,refZ,age=0,lastTrack=0,wet=T.wet(g.x,g.z),lastSplash=-10,zoneTime=0;
+    let refX,refZ,age=0,lastTrack=0,wet=map.wet(g.x,g.z),lastSplash=-10,zoneTime=0;
     let arrival=null;
     function prepare(p){
       arrival=null;
@@ -103,7 +241,7 @@
       if(p.scenery){go(pos(p.x,p.z));return;}
       // Approaching a locked beacon ends at the trial. Leave its solution
       // to the player, even when the whole flight was automatic.
-      if(post(p)||p.haven||p.stop)e.returnTo=null;
+      if(post(p)||p.haven||p.stop||p.pass)e.returnTo=null;
       if(p.cave){
         e.pin=p;e.flight=true;e.still=0;go(p,false);arrival=p;return;
       }
@@ -116,7 +254,7 @@
       }
     }
     function jump(p){
-      if(l.ride||!p||(p!==W.home&&(!(post(p)||p.haven||p.stop)||!lit.has(p.id))))return false;
+      if(l.ride||!p||(p!==W.home&&(!(post(p)||p.haven||p.stop||p.pass)||!lit.has(p.id))))return false;
       land();roof.reset();e.pin=null;e.returnTo=null;
       const q=p===W.home?pos(6.7,4.93):pos(p.x,p.z+1.38);
       Object.assign(g,q,{speed:0,route:[],yaw:PI});
@@ -135,6 +273,7 @@
         {at:p,zone:puzzle?puzzleIndex:p.i,full:!!(all||lastRoad),priority:4});
       send('burst',p,'gold',puzzle?12:8);
       let label=p.label+' · 顺风';
+      if(p.pass)label=p.label+' · 已记下落脚处';
       if(p.stop)label=p.label+' · 已可从街区地图飞回';
       if(crown(p))label=W.regions[p.i].gift+' · '+W.regions[p.i].benefit;
       else if(post(p))label=p.label+' · 已可从地图飞回';
@@ -161,6 +300,13 @@
       reward(p);
     }
     function act(p){
+      if(p.pass){
+        if(e.flight){aim(p);return;}
+        if(!lit.has(p.id))reward(p);
+        explore.panorama=explore.panorama?0:6.4;
+        if(explore.panorama)send('sound','chime');
+        return;
+      }
       if(p.haven||p.kind==='riddle'){aim(p);return;}
       if(p.kind==='launch'){
         e.flight=true;l.flap=1;
@@ -190,11 +336,13 @@
     function actions(list){
       if(refX===undefined||hypot(g.x-refX,g.z-refZ)>18)refresh();
       road.actions(list);explore.actions(list);
+      outing.actions(list);
       if(towns.active)list.push(...towns.active.targets);
       for(const p of e.near){
         if(p.scenery||road.current?.p===p)continue;
+        if(p.pass&&(e.flight||e.pin&&e.pin!==p||dist(g,p)>p.range))continue;
         if(p.haven&&(g.holding||towns.active?.p===p))continue;
-        if(dist(g,p)>30||lit.has(p.id)&&!post(p)&&p.kind!=='spring')continue;
+        if(dist(g,p)>30||lit.has(p.id)&&!post(p)&&!p.pass&&p.kind!=='spring')continue;
         list.push(p);
       }
     }
@@ -207,8 +355,9 @@
       if(towns.active&&call)towns.active.call=true;
       if(call&&currents(true))return;
       if(e.flight&&call)return;
-      if(e.flight&&!call){const pin=e.pin;go(pos(g.x,g.z));land();e.pin=pin;return;}
+      if(e.flight&&!call){l.stories.landing();const pin=e.pin;go(pos(g.x,g.z));land();e.pin=pin;return;}
       if(road.skill(call)||explore.skill(call))return;
+      if(call&&outing.ring())return;
       for(const p of e.near){
         if(p.scenery||dist(g,p)>p.range+.25||lit.has(p.id))continue;
         if(p.stop&&p.task===(call?'call':'wing')){visitStop(p,p.task);return;}
@@ -216,22 +365,29 @@
           act(p);return;
         }
       }
-      if(!call&&W.edge(g.x,g.z)>0&&!T.wet(g.x,g.z)&&!g.holding){
-        e.flight=true;e.still=0;send('sound','wings');
+      if(!call&&W.edge(g.x,g.z)>0&&!map.wet(g.x,g.z)&&!g.holding){
+        e.flight=true;e.still=0;outing.lift();send('sound','wings');
       }
     }
     function speed(base){
       if(e.flight)return (e.surge>0?42:e.wind>0||W.summits.every(q=>lit.has(q.id))?27:18)+(has(6)?5:0);
       if(!e.inside)return base;
-      if(T.wet(g.x,g.z)&&has(2))return base*1.67;
+      if(map.wet(g.x,g.z)&&has(2))return base*1.67;
       return base*(1+(e.wind>0?.37:0)+(has(4)?.21:0)+(has(5)&&g.quiet?.6:0));
     }
     function update(dt,time){
       if(e.flight&&!e.flyingLast&&cave.done(2))e.wind=max(e.wind,6);
       e.flyingLast=e.flight;
       age+=dt;e.surge=max(0,e.surge-dt);
+      if(e.resonance>0)e.resonance=max(0,e.resonance-dt);
       if(e.flight)currents();
       e.wind=max(0,e.wind-dt);
+      // A crest launch gives real lift, with no pickup or compulsory stop.
+      const ridge=W.rangeAt(g.x,g.z);
+      if(e.flight&&ridge&&W.ridgeHeight(ridge,g.x,g.z)>ridge.relief*.61){
+        if(e.wind<1)send('burst',g,ridge.i===6?'blue':'leaf',8);
+        e.wind=max(e.wind,8);
+      }
       if(refX===undefined||hypot(g.x-refX,g.z-refZ)>14)refresh();
       const edge=W.edge(g.x,g.z);
       e.inside=edge>0;
@@ -249,13 +405,13 @@
         arrival=null;
       }
       if(e.pin&&!e.pin.field&&dist(g,e.pin)<.35)e.pin=null;
-      roof.tick(dt);
+      if(!outing.tick(dt,time))roof.tick(dt);
       if(roof.on){
         e.detour=null;towns.active=null;
         fauna.tick(dt,time);e.age=age;towns.tick(dt);return;
       }
       road.tick(dt);explore.tick(dt,time);fauna.tick(dt,time);
-      const now=T.wet(g.x,g.z);
+      const now=map.wet(g.x,g.z);
       if(now!==wet&&!e.flight&&!l.ride&&age-lastSplash>.28){
         lastSplash=age;send('burst',g,'blue',min(24,6+floorSpeed()));send('sound','splash');
       }
@@ -273,11 +429,12 @@
       for(const p of e.near){
         const d=dist(g,p);
         if(p.stop&&d<p.range&&!e.flight&&!g.holding&&!l.ride&&(!e.pin||e.pin===p))visitStop(p,'near');
+        if(p.pass&&!lit.has(p.id)&&d<p.range&&!e.flight&&!l.ride&&!g.holding&&(!e.pin||e.pin===p))reward(p);
         if(!routeSite(p))continue;
         if(lit.has(p.id)||p===W.home||towns.active?.p===p)continue;
         const value=d*(post(p)?.72:1)*(p.kind===e.recent?1.74:1);
         // Offer one visible side trip. It never takes control until E or a tap.
-        if(e.flight&&e.pin&&p!==e.pin&&d<29&&dist(g,e.pin)>65&&value<sideCost&&
+        if(e.flight&&e.pin&&p!==e.pin&&d<(p.pass?49:29)&&dist(g,e.pin)>65&&value<sideCost&&
             !crown(p)&&!p.id.startsWith('field-trial')&&!g.holding){
           e.detour=p;sideCost=value;
         }

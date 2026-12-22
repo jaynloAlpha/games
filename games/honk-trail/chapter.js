@@ -65,24 +65,33 @@
   // An object can have multiple uses. Defaults are the first entry in each row.
   T.cargo=[
     ['roll','可颂','Croissant',-18,16.3,3,'oven plates picnic bowl lily'],
-    ['sheet','晾衣布','Cloth',22,17,4,'pole tub'],['soap','肥皂','Soap',18,19.5,4,'tub spring'],
-    ['parcel','蓝包裹','Parcel',20.6,16.6,4,'redbox chair'],['key','铜钥匙','Key',16,16.4,4,'lock flowers'],
-    ['glasses','眼镜','Specs',21.6,20.1,8,'chair redbox'],['bouquet','花束','Posy',11.4,6.8,1,'basket picnic'],
+    ['sheet','晾衣布','Cloth',22,17,4,'pole tub'],['soap','肥皂','Soap',19.05,20.3,4,'tub spring'],
+    ['parcel','蓝包裹','Parcel',20.32,16.6,4,'redbox chair'],['key','铜钥匙','Key',20.99,16.68,4,'lock flowers'],
+    ['glasses','眼镜','Specs',14.49,17.84,8,'chair redbox'],['bouquet','花束','Posy',11.4,6.8,1,'basket picnic'],
     ['cloth','野餐布','Rug',13,18.5,8,'picnic pole'],['fleece','羊毛','Fleece',-20.3,-14.4,5,'millBox basket'],
-    ['cheese','奶酪','Cheese',-13.83,-17.4,5,'picnic bowl'],['nut','榛子','Nut',17.1,-12,6,'hollow trough'],
+    ['cheese','奶酪','Cheese',-15.32,-14.17,5,'picnic bowl'],['nut','榛子','Nut',17.1,-12,6,'hollow trough'],
     ['cap','蘑菇','Mushroom',21.4,-15.6,6,'pot oven'],['kite','风筝','Kite',16,-17,6,'sail pole'],
     ['fish','鲜鱼','Trout',6.5,20.65,7,'bowl picnic pot'],['shoe','旧靴','Boot',8.2,23,7,'rod tub'],
     ['jar','蜂蜜','Honey',-23,19,3,'oven pot'],['tea','茶杯','Cup',-16,19.9,9,'plates chair'],
-    ['pear','青梨','Pear',-23,2.4,2,'crate trough'],['ribbon','发带','Ribbon',13,21,8,'pole basket'],
-    ['acorn','橡果','Nut',22.6,-12.6,6,'hollow pot'],['milk','牛奶','Milk',-10.5,-15.6,5,'bowl plates'],
+    ['pear','青梨','Pear',-23,2.4,2,'crate trough'],['ribbon','发带','Ribbon',23.51,17,8,'pole basket'],
+    ['acorn','橡果','Nut',22.6,-12.6,6,'hollow pot'],['milk','牛奶','Milk',-14.67,-14.2,5,'bowl plates'],
     ['rose','野花','Posy',-7,-13,5,'basket flowers'],['bag','旅行包','Parcel',3,-1.25,0,'redbox chair'],
-    ['sock','袜子','Boot',23,21.8,4,'tub pole'],['berry','野莓','Apple',12,-13.2,6,'pot trough'],
+    ['sock','袜子','Sock',22.85,17,4,'tub pole'],['berry','野莓','Apple',12,-13.2,6,'pot trough'],
     ['pie','果派','Pie',-21,20,3,'plates basket'],['melon','甜瓜','Pear',-19,3.6,2,'crate trough'],
     ['float','软木浮子','Float',5.9,24,7,'rod lily'],['pine','松果','Nut',22,-19,6,'hollow millBox']
   ];
   // Top of the actual board or tray in the Blender kit, in metres.
   T.foodStands={roll:['PastryCase',.836,1.15,.72],pie:['TeaStand',.48,.52,.52],
     jar:['TeaStand',.48,.52,.52],tea:['TeaStand',.48,.52,.52]};
+  // Source furniture stays behind after a theft. Items dropped later use
+  // the actual floor, even when dropped beside the original piece.
+  T.racks=[
+    ['Laundry',22.77,17,0,0],['Table',20.59,16.6,1.13,.91],['TeaStand',19.05,20.3,.54,.54],
+    ['Table',-15,-14.2,1.13,.91],['Crate',6.5,20.65,.64,.84],
+    ['Basket',-20.3,-14.4,.68,.65],['Basket',13,18.5,.68,.65]
+  ];
+  T.resting={sheet:1.23,sock:1.025,ribbon:1.35,soap:.46,parcel:.91,key:.97,
+    glasses:.625,cheese:.91,milk:.91,fish:.63,fleece:.29,cloth:.38};
   T.stations=[
     ['oven','烤炉',-22.4,15,'Oven'],['flourBag','踩面粉',-20.1,17,'Flour','step'],
     ['plates','餐桌',-17,18.1,'Table','flap'],['football','推球',-14.4,19.4,'Ball','push'],

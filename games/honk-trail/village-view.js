@@ -27,7 +27,7 @@
       const anchored=['gate','summit','road','ruin','picnic','partner'].includes(m.kind);
       const end=(1-T.smooth(.68,1,u))*(anchored?1:m.weight);
       if(end<.002)return;
-      const y=inside?c.ground():game.trip.roof.y??T.floor(g.x,g.z);
+      const y=inside?c.ground():game.trip.roof.y??game.map.floor(g.x,g.z);
       const h=game.trip.flight&&game.trip.roof.y==null?4.4:0;
       if(inside&&m.kind==='gate'){
         const glow=[2,0,4][m.zone],height=[1.7,1.14,5.8][m.zone];
@@ -45,7 +45,7 @@
       }else if(m.kind==='summit'&&m.full){
         // Eight local beacon echoes. Match the bearings of the peaks from
         // the valley centre and ignite each on its own plucked note.
-        const settle=T.rewardMotion()?1:0,base=T.floor(m.x,m.z);
+        const settle=T.rewardMotion()?1:0,base=game.map.floor(m.x,m.z);
         for(let j=0;j<8;j++){
           const peak=T.wild.summits[j],a=Math.atan2(peak.x,peak.z);
           const age=t-.23-j*.17;
@@ -80,7 +80,7 @@
       }else if(m.level>=3){
         const fixed=m.kind==='road'||m.kind==='ruin'||m.kind==='picnic';
         const point=fixed?m:g;
-        const floor=inside?y:fixed?T.floor(point.x,point.z):y+h;
+        const floor=inside?y:fixed?game.map.floor(point.x,point.z):y+h;
         const petals=m.kind==='sample'||m.kind==='picnic';
         const n=m.level===5?32:m.level===4?18:10;
         for(let j=0;j<n;j++){
@@ -214,7 +214,7 @@
       for(const list of [pond,game.beak.field])for(const a of list){
         if(a.caught||a.hiddenUntil>game.time||T.dist(g,a)>12||!a.species)continue;
         const k=a.scaleFish,dx=sin(a.yaw),dz=cos(a.yaw);
-        const y=T.floor(a.x,a.z)+.024;
+        const y=game.map.floor(a.x,a.z)+.024;
         fin.position.set(a.x-dx*.168*k,y,a.z-dz*.168*k);
         fin.rotation.set(0,a.yaw+.34*sin(a.stride),0);
         fin.scale.set(.096*k,.027,.153*k);
@@ -273,7 +273,7 @@
     function accent({ring,glint},p,t,i){
       const visible=!!p&&T.dist(g,p)<17;
       ring.visible=glint.visible=visible;if(!visible)return;
-      const h=T.floor(p.x,p.z),phase=sin(t*3.7);
+      const h=game.map.floor(p.x,p.z),phase=sin(t*3.7);
       ring.position.set(p.x,h+.061,p.z);
       ring.scale.setScalar((p.range>2?1.91:1)+.071*phase);
       ring.material.opacity=.84+.16*phase;
@@ -295,19 +295,20 @@
         const a=i*6.283/n+Math.random()*.32;
         const m=new G.Mesh(fragment,paints[col]),r=col==='apple'?.15:.056+Math.random()*.042;
         m.scale.setScalar(r);if(col==='leaf')m.scale.set(.057,.016,.159);
-        m.position.set(p.x,T.floor(p.x,p.z)+(col==='apple'?2.39:p.h||.92),p.z);
+        m.position.set(p.x,game.map.floor(p.x,p.z)+(col==='apple'?2.39:p.h||.92),p.z);
         scene.add(m);particles.push({m,x:Math.cos(a)*(1+Math.random()),z:Math.sin(a)*1.64,y:1.4+Math.random()*2,life:.87});
       }
     }
-    function move(p){ring.position.set(p.x,T.floor(p.x,p.z)+.076,p.z);ring.visible=true;ringTime=.46;}
+    function move(p){ring.position.set(p.x,game.map.floor(p.x,p.z)+.076,p.z);ring.visible=true;ringTime=.46;}
     const sin=Math.sin,cos=Math.cos;
     const animateValley=T.valleyView(scene,game,spawn,actors,sun,sky,burst,props);
     const pose=T.gander(game,hero,part,burst),fauna=T.faunaView(scene,game,low);
+    const contacts=T.contactView(scene,game,spawn,part,actors,props);
     const celebrate=T.rewardView(scene,game,false);
     const grotto=T.caveView(scene,game,renderer,cam,hero,head,low,ruins.scene);
     let idle=0;
     function animate(dt){
-      const t=game.time+idle,w=roof.y===null&&T.wet(g.x,g.z);
+      const t=game.time+idle,w=roof.y===null&&game.map.wet(g.x,g.z);
       grotto.outside(t);
       pose(t,dt,w);fauna(t);fishMarks(t);
       const bite=g.minnow?1:T.smooth(.49,.79,(g.swallow||0)-game.time);
@@ -348,14 +349,14 @@
         obj.visible=T.dist(n,g)<(low?14:23);tool.visible=false;
         if(!obj.visible)return;
         const work=n.mode==='work',doing=work&&n.task?.pose,bend=doing==='bend'?.57+.18*sin(t*3):n.mode==='bend'?sin(n.timer/.58*Math.PI):0;
-        const carry=!!n.carrying, watering=work&&i===2&&(!doing||n.task.id==='water');
+        const carry=!!n.carrying||!!n.basket||i===3&&['carry','tray'].includes(game.social.kitchen.stage), watering=work&&i===2&&(!doing||n.task.id==='water');
         const actor=actors[i],searching=n.mode==='search'||n.mode==='listen';
         // A single recoil when something registers. Don't bounce throughout a long alert.
         const enter=shocked&&!actor.wasShocked;
         actor.wasShocked=shocked;
         actor.startle=enter?.42:Math.max(0,actor.startle-dt);
         const jump=sin(Math.PI*actor.startle/.42);
-        obj.position.set(n.x,T.floor(n.x,n.z)+jump*.138,n.z);obj.rotation.y=n.yaw;
+        obj.position.set(n.x,game.map.floor(n.x,n.z)+jump*.138,n.z);obj.rotation.y=n.yaw;
         const chest=get('Chest');
         const beat=game.feedback.active;
         const cheer=!shocked&&!carry&&!searching&&n.mode!=='chase'&&beat?.level>=3&&T.dist(n,g)<7?
@@ -403,7 +404,7 @@
           const reach=shocked?-1.74-.82*jump+.21*side:doing==='call'?-2.09+.34*sin(t*6):doing==='cast'&&side>0?-1.46+.79*sin(t*4):doing==='rest'?-.17:doing==='warm'?-.92+.16*side*sin(t*4):doing==='look'?-2.08:carry||bend?-1.24:work?
             (i===0?-1.79+.12*sin(1.9*t):-1.15+.17*sin(3*t+i)):
             searching&&!inspecting&&side===1?-2.27+sin(t*2.5+i)*.12:chase?-.84-side*stride*.71:-.12-side*stride*.53;
-          const greet=side===1?cheer:0;
+          const greet=side===1?(n.posed&&i!==0||n.thanks>t?.92:cheer):0;
           arm.rotation.x+=(reach*(1-greet)+(-2.21+.34*sin(t*10+i))*greet-arm.rotation.x)*mix;
           arm.rotation.y+=(side*(work||carry?-.345:0)-arm.rotation.y)*mix;
           arm.rotation.z+=(side*(shocked?.47+.35*jump:searching&&side===1?.39:work||carry?-.106:chase?.28:.12)-arm.rotation.z)*mix;
@@ -413,7 +414,7 @@
         // The prop follows the midpoint between the two animated palms.
         hands.set(-.066,-.617,.11).applyMatrix4(left.matrixWorld);
         hands.lerp(v.set(.066,-.617,.11).applyMatrix4(right.matrixWorld),.5);
-        tool.visible=work&&!shocked&&!['rest','call','cast'].includes(doing)&&(i!==3||n.index===0)&&(i!==1||items.letter.state==='home');
+        tool.visible=!n.posed&&!carry&&!(n.broom>t)&&work&&!shocked&&!['rest','call','cast'].includes(doing)&&(i!==3||n.index===0)&&(i!==1||items.letter.state==='home');
         if(tool.visible){
           tool.scale.setScalar(i>=3?.72:1);tool.position.copy(hands);
           tool.position.y+=i===0?.088:i>=4?-.117:0;
@@ -428,7 +429,7 @@
         if(it.state==='held'){
           if(it.drag){
             obj.position.set(0,-.115,.65).applyMatrix4(head.matrixWorld);
-            obj.position.y=Math.max(T.floor(obj.position.x,obj.position.z)+.06,obj.position.y-.247);
+            obj.position.y=Math.max(game.map.floor(obj.position.x,obj.position.z)+.06,obj.position.y-.247);
           }
           else obj.position.set(0,-.075,it.id==='hat'?.788:.565).applyMatrix4(head.matrixWorld);
           obj.rotation.set(.084,g.yaw*.53,.14);
@@ -445,10 +446,15 @@
           obj.position.set(0,.324,.046).applyMatrix4(skull.matrixWorld);
           skull.getWorldQuaternion(obj.quaternion);
         }else{
-          const bob=it.target==='spring'||T.wet(it.x,it.z)?.051*sin(3.5*t):0;
-          const onGround=(it.state==='home'||it.state==='ground')&&it.h<.1&&it.h>0&&!T.wet(it.x,it.z);
-          obj.position.set(it.x,T.floor(it.x,it.z)+(onGround?.012:it.h)+bob,it.z);
+          const bob=it.target==='spring'||game.map.wet(it.x,it.z)?.051*sin(3.5*t):0;
+          const onGround=(it.state==='home'||it.state==='ground')&&it.h<.1&&it.h>0&&!game.map.wet(it.x,it.z);
+          obj.position.set(it.x,game.map.floor(it.x,it.z)+(onGround?.012:it.h)+bob,it.z);
           if(it.id==='letter'&&it.state!=='home')obj.rotation.x=-1;
+          if(it.state==='home'){
+            if(it.id==='sheet'||it.id==='ribbon')obj.rotation.set(1.57+.08*sin(t*2),0,0);
+            if(it.id==='key'||it.id==='glasses')obj.rotation.set(-1.57,0,1.41);
+            if(it.id==='cloth')obj.rotation.y=.34;
+          }
         }
       }
       gate.rotation.y=T.turn(gate.rotation.y,game.map.gate.open?0:-Math.PI/2,Math.min(1,dt*9));
@@ -460,7 +466,7 @@
         const u=birds[i],fed=items.bread.target==='birds',b=game.trip.fauna.plaza[i];
         const radius=fed?.472:.688;
         const hop=Math.max(0,sin(t*(4.91+i*.63)+i))**2;
-        u.position.set(b.x+(radius-.65)*cos(a),T.floor(b.x,b.z)+.11*hop+b.lift*(1.47+i*.29),b.z+(radius*.83-.49)*sin(a));
+        u.position.set(b.x+(radius-.65)*cos(a),game.map.floor(b.x,b.z)+.11*hop+b.lift*(1.47+i*.29),b.z+(radius*.83-.49)*sin(a));
         u.rotation.y=T.angle(u.position,sites.birds)+Math.PI*b.away;
         const peck=Math.max(0,sin((fed?6:3)*t+2*i))**5;
         T.animalPose(u,t+i*.4,b.air,peck*(1-b.air),b.call<.67?Math.sin(b.call*4.68):0);
@@ -474,7 +480,8 @@
         sheepObj.rotation.y=.29*sin(t+i*2)+(1-i)*.44+q*(i-1)*1.42;
       }
       animateValley(t,dt,width,height,ratio);
-      for(const {m,obj} of dark){const {x,y,z}=obj.position,h=T.floor(x,z);m.visible=obj.visible&&y<h+.39&&!T.wet(x,z);m.position.set(x,h+.028,z);}
+      contacts(game.time,dt);
+      for(const {m,obj} of dark){const {x,y,z}=obj.position,h=game.map.floor(x,z);m.visible=obj.visible&&y<h+.39&&!game.map.wet(x,z);m.position.set(x,h+.028,z);}
       if(game.spray>0&&Math.random()<dt*14)burst(sites.pump,'blue',4);
       if(ring.visible){ringTime-=dt;ring.scale.setScalar(1+ringTime);ring.visible=ringTime>0;}
       for(let i=particles.length-1;i>=0;i--){
@@ -523,7 +530,10 @@
         x+=(village.x-x)*(narrow?.61:.41)*plaza;
         z+=(village.z-4.42-z)*.49*plaza;
       }
-      const normal=cover?3.06:intro?(narrow?3.67/aspect:4.29):Math.min(21,Math.max(3.94,(3.74+.22*aim.run)/aspect)*zoom+open*1.78+plaza*(narrow?3.75:.62)+altitude*6.21+vista*(summit.i===6?4.36:3.12));
+      const pass=T.wild.passAt(g.x,g.z);
+      const vistaWeight=pass?(1-T.smooth(4,24,T.dist(pass,g)))*(1-altitude):0;
+      z-=vistaWeight*2.6;
+      const normal=cover?3.06:intro?(narrow?3.67/aspect:4.29):Math.min(21,Math.max(3.94,(3.74+.22*aim.run)/aspect)*zoom+open*1.78+plaza*(narrow?3.75:.62)+vistaWeight*(narrow?3.83:2.21)+altitude*6.21+vista*(summit.i===6?4.36:3.12));
       const sceneWidth=relic?6.36:4.94;
       const panorama=game.trip.explore.panorama;
       const overlook=smoothView(panorama);
@@ -550,19 +560,30 @@
         extra=focus*(m.kind==='fish'?-base*.24:m.kind==='partner'?-base*.12:m.kind==='summit'?(m.full?1.92:3.12):
           m.kind==='picnic'?1.39:m.level===5&&!panorama?1.3:0);
       }
-      const target=base+extra+(Math.min(base,Math.max(2.78,2.06/aspect))-base)*reveal+overlook*6.41;
+      let target=base+extra+(Math.min(base,Math.max(2.78,2.06/aspect))-base)*reveal+overlook*6.41;
+      // On portrait screens show both ends of the railway or walkway.
+      // Ease back to the normal chase view as soon as the goose leaves it.
+      if(narrow&&vistaWeight>0&&!intro){
+        const n=pass.i*3+pass.j;
+        if(n===4||n===5||n===16){
+          const width=n===4?10.64:8.76;
+          const weight=vistaWeight*(1-overlook);
+          x+=(pass.x-x)*weight*.51;
+          target+=weight*Math.max(0,Math.min(24,width*zoom/aspect)-target);
+        }
+      }
       const k=dt===0||intro?1:1-Math.exp(-dt*7);
       half+=(target-half)*k;
       const elev=intro?.339:(narrow?.69:.567)+.14*(zoom-1)+.087*altitude+.111*plaza+(relic?.047:.298)*survey-.167*reveal-(narrow?.33:.253)*overlook;
       const yaw=intro?-.409:T.bearing+overlook*(3.2-panorama)*.364;
-      lookY+=((intro?T.floor(g.x,g.z)+1.04:(roof.y??T.floor(g.x,g.z))+.75-altitude*.45+(relic?2.21*survey*(1-reveal):0)+vista*(summit.i===6?3.71:2.92))-lookY)*k;
+      lookY+=((intro?game.map.floor(g.x,g.z)+1.04:(roof.y??game.map.floor(g.x,g.z))+.75+vistaWeight*1.57-altitude*.45+(relic?2.21*survey*(1-reveal):0)+vista*(summit.i===6?3.71:2.92))-lookY)*k;
       const y=lookY;
       const distance=half/Math.tan(cam.fov*Math.PI/360);
       const r=distance*cos(elev);
       cam.aspect=aspect;cam.updateProjectionMatrix();
       cam.position.set(x+r*sin(yaw),y+distance*sin(elev),z+r*cos(yaw));
       cam.lookAt(x,y,z);cam.updateMatrixWorld();
-      scene.fog.near=distance+5.2+open*6;scene.fog.far=distance+36+open*(low?14:32);
+      scene.fog.near=distance+5.2+open*6;scene.fog.far=distance+36-18*game.nature.mist+open*(low?14:32);
       // Snap the light in its own texel grid. Moving one metre at a time
       // made high-contrast leaf shadows crawl each time the camera followed.
       const span=half*aspect>20?72:half*aspect>11?46:28;
@@ -586,7 +607,7 @@
         const dx=p.x-g.x,dz=p.z-g.z,c=cos(T.bearing),s=sin(T.bearing);
         return {x:width/2+(dx*c-dz*s)*width,y:height/2+(dx*s+dz*c)*width*.72,behind:false};
       }
-      v.set(p.x,(cave.active?cave.floor(p.x,p.z):T.floor(p.x,p.z))+h,p.z).applyMatrix4(cam.matrixWorldInverse);
+      v.set(p.x,(cave.active?cave.floor(p.x,p.z):game.map.floor(p.x,p.z))+h,p.z).applyMatrix4(cam.matrixWorldInverse);
       const behind=v.z>=0;v.applyMatrix4(cam.projectionMatrix);
       return {x:(v.x+1)*width/2,y:(1-v.y)*height/2,behind};
     }
@@ -601,7 +622,7 @@
         }
         return T.pos(g.x,g.z);
       }
-      const surface=p=>roof.y!==null?T.roofs.at(p.x,p.z)??T.floor(p.x,p.z):T.floor(p.x,p.z);
+      const surface=p=>roof.y!==null?T.roofs.at(p.x,p.z)??game.map.floor(p.x,p.z):game.map.floor(p.x,p.z);
       let p;
       // March to the first intersection, then bisect. Fixed point iteration
       // oscillates if a slope is steeper than the camera ray.
@@ -646,16 +667,22 @@
       HonkStyle.uniforms.uTime.value=game.time+idle;
       animate(dt);T.artTime(game.time+idle,sun.intensity);camera(dt,intro,cover);draw();
     }
-    function postcard(){
+    function postcard(group=false){
       // A fixed landscape exposure even when the player is in portrait.
       // Never replace the live framebuffer, resize the canvas or steer the rig.
       const old=cam.clone(),w=960,h=600;
+      // Expose from the lens, excluding the photographer and anything worn
+      // behind it. Restore visibility even if reading the GPU target fails.
+      const omit=group?[scene.getObjectByName('PhotoTripod'),actors[0].obj,tools[0],
+        items.hat.state==='home'&&props.hat,dark[1].m].filter(m=>m&&m.visible):[];
+      for(const obj of omit)obj.visible=false;
       const print=new G.WebGLRenderTarget(w,h,{depthBuffer:false,encoding:G.sRGBEncoding});
       try{
         const feast=l.feastTime>0&&T.dist(g,sites.picnic)<4;
-        const at=feast?sites.picnic:g;
-        const centre=new G.Vector3(at.x,(feast?T.floor(at.x,at.z):hero.position.y)+.81,at.z);
-        const yaw=feast?.34:T.bearing,angle=feast?.712:.565,focus=feast?12.2:13.6;
+        const at=group?game.stories.photo.seats[1]:feast?sites.picnic:g;
+        const lift=group?game.map.floor(at.x,at.z)+1.06:(feast?game.map.floor(at.x,at.z):hero.position.y)+.81;
+        const centre=new G.Vector3(at.x,lift,at.z);
+        const yaw=group?0:feast?.34:T.bearing,angle=group?.23:feast?.712:.565,focus=group?8.6:feast?12.2:13.6;
         const r=focus*cos(angle);
         cam.aspect=w/h;cam.fov=37;cam.updateProjectionMatrix();
         cam.position.set(centre.x+r*sin(yaw),centre.y+focus*sin(angle),centre.z+r*cos(yaw));
@@ -670,6 +697,7 @@
         return out.toDataURL('image/jpeg',.91);
       }finally{
         renderer.setRenderTarget(null);print.dispose();cam.copy(old);
+        for(const obj of omit)obj.visible=true;
       }
     }
     // A single offscreen contact sheet, rendered only on first opening the diary.

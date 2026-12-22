@@ -121,7 +121,10 @@
         const walker={...path[shift],key,shift,yaw:b.houses[k].yaw,react:0,speed:0,stride:0,
           cargo:cargo[b.i],path,k:shift,wait:k%4,phase:2.37*k};
         neighbours.push(walker);
-        if(k%2===0)fauna.push({...h,key:b.animal,home:h,yaw:walker.yaw,speed:0,stride:0,phase:k,fright:0});
+        if(k%2===0){
+          const animal={...h,key:b.animal,home:h,yaw:walker.yaw,speed:0,stride:0,phase:k,fright:0,keeper:neighbours.length-1};
+          fauna.push(animal);walker.pet=animal;
+        }
       }
       return {b,neighbours,fauna};
     });
@@ -162,13 +165,31 @@
         n.react=max(0,n.react-dt);n.wait=max(0,n.wait-dt);
         const patrol=n.key==='Ranger'||n.key==='Shepherd',rain=l.rain>.48;
         const outside=patrol||n.key==='Fisher'&&l.period==='清晨';
-        const rest=l.period==='夜晚'&&b.i!==7&&!patrol;
-        const wary=n.grudge>e.age;
-        const shelter=!outside&&(rain||wary&&r<5);
+        const period=l.social?.phase(),early=period===0&&['Kid','Traveler','Gran'].includes(n.key);
+        const lunch=period===2&&['Baker','Post','Farmer','Kid'].includes(n.key);
+        const close=period===4&&['Gardener','Farmer','Baker','Gran'].includes(n.key);
+        const rest=(l.period==='夜晚'&&b.i!==7&&!patrol)||early||close;
+        const wary=n.grudge>e.age||n.memory?.bad>n.memory?.good+1;
+        const shelter=!outside&&(rain||n.wetUntil>e.age||wary&&r<5);
         const disturb=hub.fauna.find(a=>a.fright>.24&&dist(a,n)<8);
         if(disturb&&patrol){n.help=disturb;n.until=e.age+6;}
-        n.wave=n.react>.3||!shelter&&r<2.8&&!e.flight&&!wary;
-        n.activity=rest?'回家':shelter?'避雨':n.until>e.age?'安抚':patrol?'巡逻':n.key==='Post'?'投递':'赶集';
+        // Go back along the checked lane to the last place they met.
+        // A keeper never walks through a house to reach a fleeing animal.
+        const pet=n.pet,lost=pet?.lostUntil>e.age&&!(pet.calm>e.age);
+        if(lost&&!shelter&&!rest){
+          n.activity='找回走散的动物';n.wait=0;
+          n.work=false;n.wave=false;
+          if(steer(n,n.path[1],1.76,dt)<.15){
+            n.k=1;n.wave=true;n.speed=0;n.yaw=T.turn(n.yaw,T.angle(n,pet),min(1,dt*5));
+            if(dist(pet,n)<1.54&&pet.fright<.1){
+              pet.calm=e.age+7;pet.lostUntil=0;n.wait=2.7;
+              if(pet.led>e.age){l.social?.help(n,'reunion');send('burst',pet,'pink',6);}
+            }
+          }
+          continue;
+        }
+        n.wave=n.react>.3||!shelter&&r<(n.memory?.good>n.memory?.bad?4.5:2.8)&&!e.flight&&!wary;
+        n.activity=rest?'回家':shelter?(wary?'避开大鹅':'避雨'):n.until>e.age?'安抚':lunch?(n.key==='Baker'?'送午饭':'歇脚'):patrol?'巡逻':n.key==='Post'?'投递':'赶集';
         n.work=!n.wave&&n.wait>.1;
         const garden=l.eco?.yards[b.i]?.find(p=>dist(p,n)<2.41);
         if(garden&&!n.wave&&n.wait>0&&!rest&&['Farmer','Gardener','Ranger','Gran'].includes(n.key)){
@@ -193,7 +214,7 @@
           if(!n.k)n.reverse=false;
           const next=home||n.reverse?max(0,n.k-1):n.k+1;
           if(steer(n,n.path[next],(shelter?1.96:n.key==='Gran'?.78:n.key==='Kid'?1.69:n.key==='Post'?1.48:1.05)+.13*cos(n.phase),dt)<.06){
-            n.k=next;n.wait=next===0?4.4:1.17;
+            n.k=next;n.wait=lunch&&next===1?6:next===0?4.4:1.17;
           }
         }
       }
@@ -203,14 +224,21 @@
         if(r>36)continue;
         if(!e.flight&&r<4.3&&(g.honk>.29||g.speed>5&&!g.quiet))a.fright=1.42;
         if(a.fright>1.25){a.memory=e.age+8+a.phase%6;a.bearing=T.angle(g,a);}
+        if(a.fright>1.25&&['Sheep','Dog','Rabbit','Squirrel'].includes(a.key)){
+          a.lostUntil=e.age+18;a.calm=0;a.led=0;
+        }
         a.fright=max(0,a.fright-dt*(a.calm>e.age?2:1));
         const v=e.age*.61+a.phase,away=T.angle(g,a),k=a.fright*.93;
         const shy=a.memory>e.age&&!(a.calm>e.age);
         const insect=a.key==='Butterfly'||a.key==='Bee',den=a.key==='Rabbit'||a.key==='Squirrel';
         const rest=insect&&(l.rain>.33||(a.key==='Butterfly'?!['夜晚','黄昏'].includes(l.period):l.period==='夜晚'))||den&&l.rain>.53||a.key==='Lizard'&&l.weather!=='晴';
         let next=pos(a.home.x+sin(v)*1.31+k*sin(away),a.home.z+.83*cos(v*1.42)+k*cos(away));
-        const owner=hub.neighbours.find(n=>dist(a.home,n.path[1])<.1);
-        if(shy)next=pos(a.home.x+2.64*sin(a.bearing),a.home.z+2.64*cos(a.bearing));
+        const owner=hub.neighbours[a.keeper];
+        const coax=a.lostUntil>e.age&&!a.fright&&r<3.8&&g.quiet&&!e.flight&&!rest;
+        if(coax)a.led=e.age+2.2;
+        if(coax&&dist(g,owner)>1.6)next=pos(g.x+.78*sin(away),g.z+.78*cos(away));
+        else if(a.lostUntil>e.age&&!a.fright&&(!shy||a.led>e.age))next=a.home;
+        else if(shy)next=pos(a.home.x+2.64*sin(a.bearing),a.home.z+2.64*cos(a.bearing));
         else if(rest&&owner)next=owner.path[0];
         else if(a.bed&&insect&&a.bed.open>.62){
           next=pos(a.bed.x+.28*sin(v),a.bed.z+.23*cos(v));
@@ -256,6 +284,7 @@
       if(s.stage>=2)return;
       const title=s.p.story[2+s.stage];
       s.stage++;reset(s);s.cheer=1.6;s.next=2.55;
+      l.social?.help(s.people[s.stage-1],'village');
       e.wind=max(e.wind,38);e.pin=null;
       const party=s.stage===2&&all.every(q=>q.stage===2);
       send('reward',s.stage===1?'village':'partner',s.stage===1?3:party?5:4,
@@ -312,16 +341,16 @@
         if(i===4&&!lead)goal=point(4.89*side,-3.93+1.36*sin(s.age*.46));
         const near=dist(n,g);
         const patrol=['Shepherd','Ranger','Fisher'].includes(n.key);
-        const wary=n.grudge>e.age&&near<4;
+        const wary=(n.grudge>e.age||n.memory?.bad>n.memory?.good+1)&&near<4;
         if(!lead&&s.cheer<=0){
-          if(wary)goal=point(side*5.53,-6.4);
+          if(wary||n.wetUntil>e.age)goal=point(side*5.53,-6.4);
           else if(l.rain>.42&&!patrol)goal=point(side*3.48,-6.35);
           else if(patrol&&s.animals.some(a=>a.fright>0))goal=point(side*4,-2.25);
           else if(n.key==='Kid'&&near<6&&g.quiet)goal=point(side*2.8,-1.42);
         }
         if(call&&near<6.6)n.react=1.2;
         n.react=max(0,n.react-dt);
-        const watching=near<2.43&&(!wary||lead)||n.react>0||s.cheer>0;
+        const watching=near<(n.memory?.good>n.memory?.bad?3.5:2.43)&&(!wary||lead)||n.react>0||s.cheer>0;
         // The work spot drifts slowly. One stop radius used to restart a
         // whole stride every other tick. Finish an approach before resting.
         const gap=dist(n,goal);

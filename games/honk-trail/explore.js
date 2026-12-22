@@ -20,7 +20,7 @@
     '霜伞菌 雪雀羽 冰绒籽 霜白蝶 冰石 雪釉瓷',
     '月光菇 星尾雀 蓝风籽 月影蝶 紫晶 星纹砖'
   ].map(v=>v.split(' '));
-  const hints=['靠近蘑菇翻找','在树洞旁嘎叫','对着绒球扇翅','切换轻步，停在蝶花旁','冲刺擦过矿石','翻找旧陶罐'];
+  const hints=['在树根和灌丛下翻找','在树洞旁嘎叫','对着绒球扇翅','切换轻步，停在蝶花旁','冲刺擦过岩缝里的矿石','翻找断墙和屋脚的碎陶'];
   // The same footprint table clears trees, flattens foundations, blocks
   // movement and locates the walls in the renderer. Keep the approach open.
   const plots=new Map(),hills=new Map(),remains=[],peaks=[];
@@ -57,6 +57,129 @@
     const z=p.z-(j<12?10.25:5.8);
     plot({x:p.x,z,style,j,scale:j<8?1.21:j<12?.74:1,base:j<12?T.land(p.x,z):p.base});
   }
+  const at=(x,z)=>W.code(W.ix(x),W.iz(z));
+  // The landing is at the open end of each composition. Survey points,
+  // ground cuts, building footprints and the renderer all use this origin.
+  const routes=[
+    [[573,33,'柚香梯田'],[1074,52,'双根古榕'],[1576,71,'荒蜂坡']],
+    [[485,429,'枫顶老街'],[800,726,'红枫悬桥'],[1272,1171,'断轨坡']],
+    [[-94,694,'鹭影苇荡'],[-133,1189,'沉钟水殿'],[-149,1391,'高脚渔湾']],
+    [[-544,423,'三磨风坡'],[-1065,829,'牧云石拱'],[-1471,1144,'落霞峡谷']],
+    [[-742,-56,'螺旋采坑'],[-1042,-70,'天车矿井'],[-1566,-95,'余烬炉台']],
+    [[-600,-584,'雾杉门'],[-863,-840,'树冠驿舍'],[-1179,-1147,'苔衣石祠']],
+    [[55,-822,'雪窝暖泉'],[64,-989,'蓝冰裂谷'],[79,-1268,'雪埋旧驿']],
+    [[711,-556,'蓝铃花海'],[953,-755,'月轮星台'],[1378,-1103,'双月湖']]
+  ];
+  const cuts=new Map(),ways=[],shelters=[];
+  for(const [i,row] of routes.entries())for(const [j,[x,z,label]] of row.entries()){
+    const q=W.place('pass'+i+'-'+j,x,z,'landmark',label);
+    const water=i===2||i===7&&j!==0||i===6&&!j;
+    const p=Object.assign(q,{pass:true,relic:true,j,water,range:3.8,word:'远眺',
+      base:water?.26:max(3,W.height(x,z)),walls:[],houses:[]});
+    index(cuts,p,48);ways.push(p);
+    const wall=(x,z,w,d=w)=>p.walls.push([x,z,w,d]);
+    function house(model,x,z,size){
+      const h={model,x:p.x+x,z:p.z+z,size,c:1,s:0,i};
+      p.houses.push(h);shelters.push(h);
+      wall(x,z,(model.startsWith('Watch')?1.9:2.51)*size,2.12*size);
+    }
+    switch(i*3+j){
+      case 0:for(const side of [-1,1])for(const z of [-3,-8,-13])wall(side*6,z,.37);break;
+      case 1:case 15:for(const side of [-1,1])wall(2.8*side,-5,1.12);break;
+      case 2:house('PorchBay',-5,-6,.82);for(let k=0;k<3;k++)wall(3+k*1.51,-4,.52);break;
+      case 3:house('PorchBay',-5,-5,.94);house('PorchRose',.57,-7,.86);house('WatchDial',6,-6,.8);break;
+      case 4:for(const side of [-1,1])wall(0,-5+side*1.24,9,.056);break;
+      case 5:house('PorchLog',-6,-7,.74);break;
+      case 7:case 17:
+        // Leave room for the eaves of the houses on the submerged street.
+        p.piers=i*3+j===7?[-10.95,-3,3,10.95]:[-7,-3,3,7];
+        for(const x of p.piers)wall(x,-7,.67);
+        if(i*3+j===7){
+          p.street=[];
+          for(const d of [-1,1]){
+            for(const [k,z] of [-6.5,-11,-15].entries()){
+              const model=['PorchBay','PorchLog','PorchRose'][d>0?k:2-k];
+              p.street.push({x:p.x+7.8*d,z:p.z+z,c:0,s:-d,size:.59,model,submerged:true});
+              wall(7.8*d,z,1.62,1.76);
+            }
+            wall(1.66*d,-13.68,.34);
+          }
+        }
+        break;
+      case 8:house('PorchLog',-6,-6,.91);house('PorchBay',6,-6,.8);break;
+      case 9:house('WatchMill',0,-7,1.12);house('WatchMill',-8,-4,.71);house('WatchMill',8,-5,.83);break;
+      case 10:for(const d of [-1,1])wall(d*6,-5,2.15,2.1);break;
+      case 11:house('PorchBay',-6,-6,.92);break;
+      case 13:for(const x of [-3,3])for(const z of [-3,-9])wall(x,z,.35);break;
+      case 14:house('Workshop',-3,-6,1);wall(3,-6,1.88);break;
+      case 16:for(const d of [-1,1])wall(d*6,-5.51,.93,1.67);break;
+      case 18:house('PorchLog',-7,-5,.85);break;
+      case 19:for(const d of [-1,1])for(let a=0;a<4;a++)wall(d*(4+a%2),-3-a*4,1.44);break;
+      case 20:house('PorchLog',-4,-7,.9);house('WatchDial',4,-6,.86);
+        for(const d of [-1,1]){
+          wall(d*2.2,-13.68,.48);wall(d*6.7,-9.05,1.21);
+          for(let j=0;j<5;j++)wall(d*(3.3+j*1.03),-13.61+j*.82,1.19,1.01);
+        }
+        wall(0,-17.4,2.41,.68);
+        break;
+      case 22:wall(0,-8,2.23);for(const x of [-6,6])wall(x,-8,.57);break;
+    }
+  }
+  const passAt=(x,z)=>cuts.get(at(x,z))?.find(p=>abs(p.x-x)<48&&abs(p.z-z)<48);
+  // A single continuous surface, including the stream banks and the
+  // winding path through the reeds. The old survey sites stay outside it.
+  function shape(p,x,z,y){
+    const u=x-p.x,v=z-p.z,d=hypot(u,v),a=abs(u),n=p.i*3+p.j;
+    if(d>=43)return y;
+    const lip=smooth(10,22,d),bend=sin(v*.26+.21*u)*1.45;
+    const rim=smooth(10,24,a+bend)*smooth(-24,-9,-v);
+    let h=p.base;
+    if(p.water){
+      const channel=n===6?abs(u-3.4*sin(.25*v)):0;
+      const wet=n===6?smooth(1.4,2.6,channel)*(.28+.72*smooth(4,6.3,channel))*smooth(14,9,a):
+        n===18?1-smooth(.73,1.1,hypot((u-1)/6,(v+8)/5)):
+        n===8?smooth(2,5,-v)*smooth(4,2.6,a):
+        n===23?1-smooth(.67,1.06,hypot((abs(u+.96*sin(v*.33))-7.3)/6.26,(v+9.1+1.23*sin(u*.27))/8.7)):
+        smooth(1.45,4.5,-v+sin(u*.72)*.52)*smooth(16,10,abs(u+bend)+.013*(v+8)**2);
+      h-=wet*(n===18?1.25:n===7?4.48:2.45);
+      if(n===22)h+=(p.base-h)*(1-smooth(1.27,2.07,hypot(u,max(0,-v-4.76))));
+      h+=rim*(n===18?10:2.4);
+    }else{
+      const flank=smooth(9.5,25,a+1.75*bend);
+      switch(n){
+        case 0:case 21:
+          for(let k=0;k<4;k++)h+=(n===0?1.61:.84)*smooth(0,2.5,-v-4-5*k+.93*sin(u*.49+k));
+          break;
+        case 4:h+=5*smooth(3,9,a)*smooth(10,2,abs(v+5));break;
+        case 5:h+=.21*max(0,-v-6)*smooth(3,7,a);break;
+        case 10:case 11:case 19:
+          h+=(n===19?20:13)*flank*(.9+.18*cos(.48*v+u*.11))+.31*max(0,-v-10);
+          if(n===19)h-=.83*(1-smooth(.79,1.04,hypot(u/3.83,(v-6)/2.57)));
+          break;
+        case 12:case 13:
+          for(let k=0;k<4;k++)h+=2.48*smooth(0,2.85,hypot(u,v+4)-9-k*4)*smooth(0,7,a+2-v*.45);
+          break;
+        case 20:h+=3*smooth(0,6,-v-7+sin(u*.62))+rim*11;break;
+        default:h+=rim*(p.i===5?9:5);
+      }
+    }
+    return y+(h+.51*lip*sin(.45*u)*cos(.61*v)-y)*(1-smooth(16,43,d));
+  }
+  // Deck is above the ravine. Match its sag and the two uphill approaches.
+  function crossing(x,z){
+    const p=ways[4],u=abs(x-p.x);
+    if(u>9.8||abs(z-p.z+5)>1.27)return null;
+    return p.base+3.72+1.35*(u/9.8)**2;
+  }
+  function border(x,z){
+    const p=passAt(x,z);
+    if(!p)return;
+    const u=x-p.x,v=z-p.z;
+    if(p.i===6&&p.j===0&&hypot(u-1,v+8)<16)return 0;
+    if(p.i===2&&!p.j&&abs(v)<15&&abs(u)<14&&abs(u-3.4*sin(v*.25))>1.6){
+      return -.96*smooth(-.83,.42,sin(.58*v+.25*u)+.64*sin(.65*u-.4*v));
+    }
+  }
   // Distant ridges have a climbable saddle and a second, lower shoulder.
   // Avoid towns and waterways, whose shore profiles are used for gameplay.
   function peak(x,z,h,r){
@@ -71,8 +194,8 @@
     if(rand()<[.25,.26,.1,.21,.54,.43,.67,.32][p.i]){
       const r=24+rand()*18;
       peak(p.x,p.z,r*(.35+rand()*.24),r);
-    }else if(!W.traces.includes(p.kind)){
-      const style=rand()<.64?p.i:floor(rand()*9);
+    }else if(!W.traces.includes(p.kind)&&rand()<.15){
+      const style=[0,1,8,3,4,5,6,7][p.i];
       plot({x:p.x,z:p.z-4.36,base:y,style,scale:.61+.48*rand(),j:-1});
     }
   }
@@ -85,7 +208,29 @@
     const p=list.sort((a,b)=>score(b)-score(a))[0];
     return {...p,label,id:'lookout'+i,findable:true,lookout:true,relic:true,word:'远眺',range:2.2};
   });
-  const at=(x,z)=>W.code(W.ix(x),W.iz(z));
+  // Larger shoulders on the far side of the passes. Each saddle is an
+  // actual low route across the massif. Use a separate grid so there is
+  // no mountain scan in the terrain or motion hot path.
+  const spurs=new Map();
+  const ranges=[
+    [892,131,32],[1036,844,42],[-164,882,29],[-671,618,38],
+    [-1412,-174,54],[-961,-1055,48],[146,-901,74],[1087,-963,44]
+  ].map(([x,z,relief],i)=>{
+    const yaw=Math.atan2(z,x)+.49;
+    const p={x,z,relief,i,c:cos(yaw),s:sin(yaw)};
+    index(spurs,p,108);return p;
+  });
+  function rangeAt(x,z){
+    return spurs.get(at(x,z))?.find(p=>(p.x-x)**2+(p.z-z)**2<108*108);
+  }
+  function ridgeHeight(p,x,z){
+    const dx=x-p.x,dz=z-p.z;
+    const u=dx*p.c+dz*p.s,v=dz*p.c-dx*p.s;
+    const axis=v+6*sin(.077*u)+4*sin(.069*v);
+    const spine=1-smooth(1,84,abs(axis));
+    const saddle=.51+.49*smooth(2,39,abs(u-17));
+    return p.relief*spine*saddle*(1-smooth(35,108,hypot(dx,dz)));
+  }
   function terrain(x,z,y){
     const key=at(x,z),ridge=hills.get(key);
     if(ridge&&y>0){
@@ -100,6 +245,8 @@
       }
       y+=top*smooth(0,3.4,y);
     }
+    const mountain=rangeAt(x,z);
+    if(mountain)y+=ridgeHeight(mountain,x,z);
     const nearby=plots.get(key);
     if(nearby)for(const p of nearby){
       const dx=abs(x-p.x),dz=abs(z-p.z);
@@ -113,9 +260,18 @@
       y+=(p.base-y)*(1-smooth(7.9,16,d));
       if(p.i===3)y-=1.92*(1-smooth(.71,1.14,hypot(dx/3.96,(dz+1.43)/2.57)));
     }
+    const cut=cuts.get(key);
+    if(cut)for(const p of cut)y=shape(p,x,z,y);
     return y;
   }
   function reserve(x,z,m){
+    const pass=passAt(x,z);
+    if(pass){
+      const u=x-pass.x,v=z-pass.z;
+      if(abs(u)<11+m&&abs(v+4)<9+m||abs(u)<5+m&&v>2&&v<11+m)return true;
+      if(pass.i===4&&pass.j===0&&hypot(u,v+4)<22+m)return true;
+      if(pass.i===2&&pass.j===0&&abs(v)<16&&abs(u-3.4*sin(v*.25))<2+m)return true;
+    }
     if(lookouts.some(q=>abs(x-q.x)<4+m&&abs(z-q.z)<4+m))return true;
     if(abs(x)<104&&abs(z)<99&&relics.some(p=>hypot(x-p.x,z-p.z)<7.3+m))return true;
     const area=plots.get(at(x,z));
@@ -123,6 +279,8 @@
   }
   const chests=[[4.86,1.91],[4.32,.11],[-4.49,-2.32],[4.58,1.08]];
   function ruinWall(x,z,m){
+    const p=passAt(x,z);
+    if(p&&p.walls.some(([u,v,w,d])=>abs(x-p.x-u)<w+m&&abs(z-p.z-v)<d+m))return true;
     if(abs(x)<100&&abs(z)<92){
       // Struts and load-bearing parts, leaving the middle of each aisle clear.
       for(const p of relics){
@@ -148,23 +306,72 @@
   function populate(cell,central){
     const finds=cell.finds=[];
     if(central)return;
-    const rand=W.random(cell.i,cell.j,82264);
-    for(let j=0;j<4;j++){
-      // Keep the strong road axis and all settlement stage marks walkable.
-      for(let attempt=0;attempt<6;attempt++){
-        const x=cell.x+16*(j%2)+2.3+rand()*11.4,z=cell.z+16*floor(j/2)+2.3+rand()*11.4;
-        if(!W.inside(x,z)||W.edge(x,z)<10||W.inTown(x,z,4)||reserve(x,z,1.3))continue;
-        if(cell.props.some(p=>hypot(p.x-x,p.z-z)<1.92)||W.nearby(x,z,9).some(p=>!p.scenery))continue;
-        const i=W.sector(x,z),wet=T.wet(x,z),k=wet?floor(rand()*6):(j+floor(rand()*6))%6;
-        if(!wet&&(T.land(x,z)<.3||abs(W.cover(x,z))>.6))continue;
-        const id=i*6+k;
-        finds.push({x,z,i,k,id:'specimen'+W.code(cell.i,cell.j)+'_'+j,token:id,wet,
-          findable:true,label:plants[i][k],word:wet?'潜寻':words[k],range:1.57,h:.58});
-        break;
+    const key=W.code(cell.i,cell.j),rand=W.random(cell.i,cell.j,82264);
+    const cx=cell.x+16,cz=cell.z+16;
+    function add(x,z,k,habitat){
+      if(W.ix(x)!==cell.i||W.iz(z)!==cell.j||!W.inside(x,z)||W.edge(x,z)<11||
+         (habitat!=='yard'&&W.inTown(x,z,2))||reserve(x,z,.48)||ruinWall(x,z,.4))return false;
+      const y=T.land(x,z),wet=y<-.27;
+      const dryFloor=habitat==='yard'?.1:.18; // Lakeside foundations sit at .12.
+      if(wet?habitat!=='pool'||y>-.64:habitat==='pool'||y<dryFloor)return false;
+      if(!wet&&(abs(T.land(x+.5,z)-T.land(x-.5,z))>.52||abs(T.land(x,z+.5)-T.land(x,z-.5))>.52))return false;
+      if(abs(x-10)<2.4&&abs(z)<100||abs(z-3)<2.1&&abs(x)<110||
+         cell.props.some(p=>hypot(p.x-x,p.z-z)<.94)||
+         W.nearby(x,z,9).some(p=>!p.scenery)||finds.some(p=>hypot(p.x-x,p.z-z)<10))return false;
+      if(!wet&&abs(W.cover(x,z))>.66)return false;
+      const i=W.sector(x,z);
+      finds.push({x,z,i,k,id:'specimen'+key+'_'+finds.length,token:i*6+k,wet,habitat,
+        findable:true,label:plants[i][k],word:wet?'潜寻':words[k],range:1.57,h:.58});
+      return true;
+    }
+    // A fallen sherd belongs to a wall or an inhabited yard. Use a
+    // fixed offset from its source so neighbouring tiles cannot duplicate it.
+    for(const p of plots.get(key)||[]){
+      if(p.j>=0&&p.j<12)continue;
+      if(add(p.x+4.65*p.scale,p.z+3.52*p.scale,5,'masonry'))break;
+    }
+    const town=W.inTown(cx,cz,23);
+    if(town&&!finds.length){
+      for(const q of town.houses.slice(0,3)){
+        for(const side of [-1,1]){
+          const u=side*(q.w+1.12),v=.53*q.d;
+          const x=q.x+u*q.c+v*q.s,z=q.z-u*q.s+v*q.c;
+          if(W.road(town,x,z)<1.85||W.townBlocked(x,z,.46)||town.props.some(a=>hypot(a.x-x,a.z-z)<1.2)||
+             W.nearby(x,z,9).some(p=>!p.scenery)||abs(W.cover(x,z))>.66||T.land(x,z)<.1)continue;
+          add(x,z,5,'yard');
+          break; // Keep the same wall even when the other side falls in another tile.
+        }
+        if(finds.length)break;
       }
     }
+    // One main group near the middle, occasionally a second in a
+    // different habitat. Prefer a real host to dressing an empty patch.
+    const limit=rand()<.32?2:1;
+    const hosts=cell.props.map(p=>({p,score:hypot(p.x-cx,p.z-cz)+rand()*9})).sort((a,b)=>a.score-b.score);
+    for(const {p} of hosts){
+      if(finds.length>=limit)break;
+      const tree=p.model.startsWith('Tree'),stone=p.model==='rock';
+      const k=tree?(rand()<.5?0:1):stone?4:p.model==='Verge'?2:p.model==='Posy'?3:0;
+      if(finds.some(q=>q.k===k))continue;
+      const a=rand()*6.28,r=tree?1.77:1.23;
+      add(p.x+sin(a)*r,p.z+cos(a)*r,k,tree?'wood':stone?'stone':p.model);
+    }
+    if(!finds.length){
+      for(let j=0;j<9;j++){
+        const x=cx+rand()*15-7.5,z=cz+rand()*15-7.5;
+        if(T.wet(x,z)?add(x,z,4,'pool'):add(x,z,rand()<.5?2:3,'meadow'))break;
+      }
+    }
+    // Wind feathers have a roost. Leave open ground and fields of water clear.
+    const perch=cell.trees.find(q=>q.size>.89);
+    if(perch&&rand()<.46&&!W.inTown(perch.x,perch.z,3)){
+      const x=perch.x+1.05,z=perch.z+.86;
+      if(W.inside(x,z)&&T.land(x,z)>.15&&!reserve(x,z,1)&&!finds.some(q=>hypot(q.x-x,q.z-z)<2.5)&&
+         !cell.props.some(q=>hypot(q.x-x,q.z-z)<1))
+        cell.feathers.push({x,z,id:'f'+key});
+    }
   }
-  Object.assign(W,{terrain,reserve,populate,ruinWall,plots,remains,peaks,relics,lookouts,album:{names,plants,colors,hints}});
+  Object.assign(W,{ways,shelters,passAt,ranges,rangeAt,ridgeHeight,border,crossing,terrain,reserve,populate,ruinWall,plots,remains,peaks,relics,lookouts,album:{names,plants,colors,hints}});
   // The lock, bill, lid and emerging enamel share this single timeline.
   T.unlatch=function(t){
     const pull=smooth(.05,.39,t)*(1-smooth(.39,.64,t));

@@ -88,6 +88,8 @@
   }
   function floor(x,z){
     if(Math.abs(z)>32||Math.abs(x)>48){
+      const deck=root.Trail.wild.crossing?.(x,z);
+      if(deck!=null)return deck;
       const h=land(x,z);
       return h<-.27?-.265:h;
     }
@@ -102,6 +104,7 @@
   }
   function world(){
     const W=root.Trail.wild;
+    const state={wet,floor,footing:W.footing};
     const decor=[], solids=[], hides=[], cells=new Map();
     function add(model,x,z,size=1,yaw=0,offset=0){decor.push({model,x,z,size,yaw,offset});}
     function box(x,z,w,d,opaque=true,kind='',yaw=0){
@@ -148,8 +151,9 @@
     for(const z of [-2,-.02,4.02,6.02]) add('Rail',-8.8,z,1,Math.PI/2);
     box(-8.8,-1, .17,4,false);box(-8.8,5,.17,4,false);
     const gate=box(-8.8,2,.2,2,false,'gate');gate.open=true;
-    for(let i=0;i<6;i++)add('Rail',-9.8-i*2,7);
-    box(-14.8,7,12,.18,false);
+    for(let i=0;i<6;i++)if(i!==2)add('Rail',-9.8-i*2,7);
+    box(-10.8,7,4,.18,false);box(-17.8,7,6,.18,false);
+    const hatch=box(-13.8,7,2,.18,false,'hatch');
     for(let k=0;k<4;k++)add('Rail',-20.8,6-k*2,1,Math.PI/2);
     box(-20.8,3,.18,8,false);
     tree(-10.17,5.77,.875,true);tree(-23.2,5.76,1.04,true);
@@ -176,6 +180,10 @@
     for(const [id,,,x,z] of root.Trail.cargo){
       const stand=root.Trail.foodStands[id];
       if(stand)box(x,z,stand[2],stand[3],false);
+    }
+    for(const [model,x,z,w,d] of root.Trail.racks){
+      if(model==='Laundry')for(const side of [-1,1])box(x+side*1.41,z,.15,.15,false);
+      else box(x,z,w,d,false);
     }
     box(-20.1,17,.45,.4,false);
     for(const [x,z,w,d] of [[-22.4,15.26,1.57,1.29],[-17,18.1,1.46,1.46],[17.6,-18,2.3,1.99],[20.7,-17.2,.85,.81],[22.04,15.3,.42,.45]])box(x,z,w,d,false);
@@ -211,7 +219,7 @@
       return W.cell(W.ix(p.x),W.iz(p.z)).props.some(o=>o.model==='Hedge'&&dist(o,p)<.89*o.size);
     }
     function blocked(x,z,human=false,margin=.31){
-      if(!W.inside(x,z)||(human&&wet(x,z)))return true;
+      if(!W.inside(x,z)||(human&&state.wet(x,z))||state.blocks?.(x,z,margin))return true;
       if(W.edge(x,z)>6)return root.Trail.caveWall(x,z,margin)||W.solid(x,z,margin);
       const list=cells.get(Math.floor(x)*128+Math.floor(z));
       if(!list)return false;
@@ -346,7 +354,7 @@
       }
       return route;
     }
-    return {decor,solids,hides,gate,fold,lock,blocked,clear,hidden,sight,path,near};
+    return Object.assign(state,{decor,solids,hides,gate,hatch,fold,lock,blocked,clear,hidden,sight,path,near});
   }
   function boatBob(t){return .029*Math.sin(2.69*t)+.011*Math.sin(4.11*t+.41);}
   root.Trail={boatBob,pads,inside,world,clamp,dist,pos,lake,dock,stream,springBank,crossings,bridge,wet,floor,land,zone,smooth};

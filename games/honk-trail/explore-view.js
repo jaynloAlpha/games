@@ -474,7 +474,7 @@
         for(let j=0;j<6;j++)oval(mark,cream,.18*cos(j*1.05),.113,.18*sin(j*1.05),.113,.107,.113);
         ball(mark,c,0,.18,0,.155);
       }else{
-        for(let j=0;j<7;j++){
+        if(q.k<4)for(let j=0;j<7;j++){
           const m=node(bed);m.rotation.y=j*2.4;
           oval(m,j%2?leaf:moss,.41,.13,0,.287,.082,.13).rotation.z=.44;
         }
@@ -501,16 +501,24 @@
             oval(mark,gold,0,.379,0,.189,.095,.186);break;
           case 4:
             rock(bed,0x76696a,0,.099,0,.773,.524,.625);
-            for(let i=-1;i<=1;i++){
-              const s=node(bed,i*.191,.348,.206);s.rotation.z=-i*.48;
-              const r=.36+(i===0?.136:0);
-              pole(s,c,0,r*.5,0,.142,r);mesh(s,taper,light,0,r+.043,0,.143,.158,.141);
+            for(const i of [-1,0,1]){
+              const s=node(bed,i*.201,.234,.206);s.rotation.z=-i*.48;
+              mesh(s,new G.IcosahedronGeometry(1),c,0,.126,0,.147,i?.219:.374,.143);
             }break;
           case 5:
-            oval(bed,oak,0,.365,0,.433,.419,.402);
-            pole(bed,c,0,.398,0,.437,.162);pole(bed,wood,0,.744,0,.253,.229);
-            pole(bed,cream,0,.849,0,.326,.095);pole(bed,bark,0,.902,0,.23,.023);
-            for(const d of [-1,1])rim(bed,wood,d*.356,.536,0,.151,.173);
+            // The remains of a glazed vessel, tucked into the collapsed footing.
+            for(let j=0;j<4;j++){
+              const u=j*.381-.59;
+              rock(bed,j%2?0x817769:0xa59b80,u,.019,-.223+.056*cos(j),.374,.236,.274);
+              oval(bed,moss,u,.163,-.217,.312,.082,.237);
+            }
+            for(let j=0;j<3;j++){
+              const sherd=node(mark,.24*j-.22,.071,.087+.074*cos(j));
+              sherd.rotation.set(.19*j,j*.69,.27-j*.31);
+              box(sherd,oak,0,0,0,.257,.088,.233);
+              box(sherd,j?c:cream,0,.046,0,.247,.021,.213);
+              box(sherd,cream,0,.061,-.053,.247,.016,.026);
+            }
         }
       }
       T.bakeScenery(bed);T.bakeScenery(mark);
@@ -532,10 +540,10 @@
       o.visible=true;o.position.set(q.x,T.floor(q.x,q.z)-.012,q.z);
       o.scale.setScalar((.92+.12*sin(q.z))*(1-smooth(21,29,d)));
       o.rotation.y=.39*sin(q.x*.67);
-      mark.visible=newOne;
-      bit.visible=newOne&&d<12;
-      bit.position.set(.15*cos(phase),q.wet?.61:1.37+.18*sin(phase),.19);
-      bit.scale.setScalar(.094*max(0,sin(phase))**5);
+      mark.visible=newOne||q.k===2||q.k===3;
+      bit.visible=newOne&&d<5.5;
+      bit.position.set(.15*cos(phase),q.wet?.46:([.69,1.47,1.39,.72,.92,.41][q.k]+.084*sin(phase)),.19);
+      bit.scale.setScalar(.061*max(0,sin(phase))**5);
       if(q.wet)mark.position.y=.046*sin(phase);
     }
     const horizon=skyline(scene),markers=new Map();

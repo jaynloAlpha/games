@@ -585,14 +585,13 @@
       }
       motion.traverse(m=>m.layers.set(2));
       bake(o);o.traverse(m=>m.layers.set(2));
-      const mark=hoop(root,honey,.062,1.59);
       const pennant=node(root,-2.18,0,1.24);
       pole(pennant,wood,0,1.04,0,.052,2.13);
       box(pennant,c,.48,1.8,0,1.01,.553,.062);
       ball(pennant,cream,.51,1.8,.045,.143,.144,.041);
       return {root,draw(t){
         const done=e.lit.has(p.id);
-        mark.visible=!done;pennant.visible=done;
+        pennant.visible=done;
         motion.rotation.z=t*(done?1.34:.19);
         light.material.emissiveIntensity=done?1.86:.31+.18*sin(t*4);
         const a=t*.83+p.x;

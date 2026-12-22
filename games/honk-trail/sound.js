@@ -82,13 +82,16 @@
   function reserve(src){
     voices.add(src);src.onended=()=>voices.delete(src);
   }
-  function call(index,rate,vol,delay=0){
+  function call(index,rate,vol,delay=0,pan=0){
     if(!ctx||muted||!levels.action)return;
     const t=ctx.currentTime+delay;
     if(bank){
       const src=ctx.createBufferSource(),amp=ctx.createGain();
       src.buffer=bank;src.playbackRate.value=rate;amp.gain.value=vol;
-      src.connect(amp).connect(bus.action);
+      if(pan&&ctx.createStereoPanner){
+        const stereo=ctx.createStereoPanner();stereo.pan.value=pan;
+        src.connect(amp).connect(stereo).connect(bus.action);
+      }else src.connect(amp).connect(bus.action);
       src.start(t,index*.4,.394);return;
     }
     // Only if audio decoding is unavailable or the first call precedes it.
@@ -165,7 +168,13 @@
       steps.forEach((step,i)=>pluck(t+beat*i,base*2**(step/12),i===steps.length-1?.86:.44));
     }
     const {kind,level,zone=0}=m;
-    if(kind==='fish'){
+    if(kind==='oldTown'){
+      note(0,146.83,2,.13);pluck(.11,293.66,1.61);phrase(.4,440,[0,3,7,10,12],.21);
+    }else if(kind==='sanctuary'){
+      brush(0,1750,320,.77,.16);note(.35,196,1.8,.14);phrase(.52,392,[0,7,14,19],.31);
+    }else if(kind==='picture'){
+      phrase(.16,523.25,[0,4,7,12],.14);pluck(.58,659.25);
+    }else if(kind==='fish'){
       play(0,'bubble');
       if(m.big){
         brush(.024,1670,431,.38,.165);
@@ -200,6 +209,9 @@
       const root=[293.66,220,392][zone];
       phrase(.27,root,[[0,7,12,16],[7,12,19,24],[0,4,9,14]][zone],.18);
       note(.86,root,1.24,.092);note(.91,root*3,1.07,.052);
+    }else if(kind==='hatch'){
+      play(.04,'knock');play(.18,'chirp');
+      phrase(.32,zone===0?392:440,[0,4,7,12],.137);play(.92,'answer');
     }else if(kind==='partner'){
       pluck(0,392);pluck(.19,493.88);
       play(.47,['rustle','chirp','paddle','bark','knock','rustle','drop','petal1'][zone]);
@@ -267,6 +279,11 @@
   const nocturne={0:12,6:19,9:17,13:15,17:10,20:12,27:7};
   var api = {
     perform,advance,volume,
+    reflection(pan,{distance,hollow}){
+      const volume=.24/(1+.093*distance);
+      call(1,hollow?.71:.93,volume,0,pan*.91);
+      if(hollow)call(1,.62,.52*volume,.18,pan*.65);
+    },
     init: init,
     isMuted: function () { return muted; },
     setMuted: function (m) {
@@ -300,6 +317,8 @@
     },
     chime: function(){[660,990,1320].forEach((f,i)=>tone({f0:f,vol:.11,dur:.85,delay:.08*i}));},
     echo(){for(let i=1;i<=2;i++)call(2,.96-.07*i,.19/i,.45*i);},
+    longHonk(){call(0,.78,.34);call(0,.86,.19,.32);},
+    echoGoose(){call(2,.76,.19);call(2,.72,.09,.36);},
     nip(){
       noiseBurst({f0:1920,f1:420,dur:.137,vol:.27});
       tone({f0:445,f1:198,dur:.084,vol:.105,type:'triangle',delay:.034});

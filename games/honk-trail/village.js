@@ -71,6 +71,7 @@
     if(kind==='save'){save();return;}
     if(kind==='perform'){sound.perform(p);return;}
     if(kind==='portrait'){showPhoto(p);return;}
+    if(kind==='echoWall'){sound.reflection(Math.sin(T.angle(g,p)-T.bearing),value);return;}
     if(kind==='secret'){mark();save();return;}
     if(kind==='win'){mark();view.burst(g,'gold',9);save();}
     if(kind==='burst')view.burst(p,value,amount);
@@ -85,8 +86,10 @@
     requestAnimationFrame(()=>{
       if(game.cave.active||resetting)return;
       let shot;
-      try{shot=view.postcard();}catch{tip('明信片没拍成，游戏进度已保留');return;}
-      photos.set(title,shot);mark();
+      try{shot=view.postcard(title.startsWith('石泉合照'));}catch{tip('明信片没拍成，游戏进度已保留');return;}
+      photos.delete(title);photos.set(title,shot);
+      if(photos.size>6)photos.delete(photos.keys().next().value);
+      mark();
       // Store photographs separately so the main save can take priority.
       try{localStorage.setItem(albumKey,JSON.stringify([...photos]));}catch{}
     });
@@ -122,7 +125,7 @@
   try{restored=game.restore(JSON.parse(localStorage.getItem(saveKey)));}catch{canSave=false;}
   if(restored)try{
     const saved=JSON.parse(localStorage.getItem(albumKey));
-    if(Array.isArray(saved))for(const [title,src] of saved.slice(-3)){
+    if(Array.isArray(saved))for(const [title,src] of saved.slice(-6)){
       if(typeof title==='string'&&typeof src==='string'&&src.startsWith('data:image/jpeg;base64,'))photos.set(title,src);
     }
   }catch{}
@@ -144,8 +147,8 @@
       ?[['山野珍藏',()=>fieldbook(lastShelf)],['芦苇收藏 '+L.memories.size+'/'+(L.treasures.length+T.caveRelics.length),()=>collection(false)]]
       :[['任务 '+game.done.size+'/'+T.jobs.length,()=>journal(page)],['秘密 '+L.stamps.size+'/'+T.secrets.length,secrets]];
     panel(title,'<div class="tabs"></div><div id="pages"></div>',album?'album':'book');
-    if(photos.size&&!album)buttons.push(['明信片',()=>{
-      section('旅途相册');
+    if(photos.size)buttons.push(['明信片',()=>{
+      section('旅途相册',album);
       for(const [title,src] of photos){
         const img=document.createElement('img');img.src=src;img.alt=title;
         const p=document.createElement('p');p.textContent=title;$('pages').append(p,img);
@@ -153,7 +156,7 @@
     }]);
     buttons.forEach(([label,click],i)=>{
       const b=document.createElement('button');b.textContent=label;b.onclick=click;
-      const names=album?['山野珍藏','芦苇收藏册']:['捣蛋手册','秘密印章','旅途相册'];
+      const names=album?['山野珍藏','芦苇收藏册','旅途相册']:['捣蛋手册','秘密印章','旅途相册'];
       b.setAttribute('aria-pressed',i===names.indexOf(title));
       $('content').querySelector('.tabs').append(b);
     });
@@ -212,11 +215,31 @@
         b.onclick=()=>{close();if(L.ride||g.holding){tip('先下船或放下东西，再出发');return;}trip.aim(p);};
         grid.append(b);
       }
+      const sub=document.createElement('p');
+      sub.textContent='沿途风物　'+W.ways.filter(p=>trip.lit.has(p.id)).length+'/'+W.ways.length+'　到访后可直接飞回';
+      content.append(sub);
+      for(const r of W.regions){
+        const line=document.createElement('div');line.className='waystops';
+        const name=document.createElement('strong');name.textContent=r.name;line.append(name);
+        for(const p of W.ways.filter(q=>q.i===r.i)){
+          const b=document.createElement('button');
+          const {basin,snow}=game.stories;
+          const change=p===basin.lake&&basin.drain===1?' · 旧街':p===snow.pass&&snow.open===1?' · 石磬':'';
+          b.textContent=p.label+change;
+          if(trip.lit.has(p.id)){b.className='visited';b.setAttribute('aria-label','飞回'+b.textContent);}
+          b.onclick=()=>{
+            if(L.ride||g.holding||g.minnow){tip('先下船或放下嘴里的东西');return;}
+            close();if(!trip.jump(p))trip.aim(p);
+          };
+          line.append(b);
+        }
+        content.append(line);
+      }
       return;
     }
     if(which){
       const note=document.createElement('p');
-      note.textContent='各地各有六种。水面泛光的莲花下也能潜到当地物藏。';
+      note.textContent='各地各有六种。沿屋脚和旧墙找陶片，在睡莲下潜寻矿石。';
       content.append(note);
       const grid=document.createElement('div');grid.className='leaves';content.append(grid);
       for(const r of W.regions){
@@ -342,7 +365,7 @@
     const ports=W.ports.filter(p=>trip.lit.has(p.id)).length;
     const focus=trip.pin||trip.next(g.x,g.z,245)||W.summits.filter(p=>!trip.lit.has(p.id)).sort((a,b)=>T.dist(a,g)-T.dist(b,g))[0];
     panel(puzzles?'山道谜题　'+W.riddles.filter(p=>trip.lit.has(p.id)).length+' / 12':stories?'八方人家　'+events+' / 16':'八方灯火　'+count+' / 8','<div class="journey"><div><canvas id="far-map" width="1000" height="800" aria-label="点星标寻灯，点亮后可以飞回"></canvas>'+
-      '<div class="mapnote">白点是你　 ✦ 山顶大灯　 ⌂ 聚落　 · 沿途驿站</div></div><div id="routes"></div></div>','map',puzzles||stories?()=>worldAtlas():W.edge(g.x,g.z)<=0?villageAtlas:null);
+      '<div class="mapnote">白点是你　✦ 山顶大灯　⌂ 聚落　△ 风物　· 驿站</div></div><div id="routes"></div></div>','map',puzzles||stories?()=>worldAtlas():W.edge(g.x,g.z)<=0?villageAtlas:null);
     const c=$('far-map').getContext('2d'),menu=$('routes');
     if(puzzles||stories)c.canvas.setAttribute('aria-label',puzzles?'点编号前往山道谜题':'点小屋前往聚落');
     const px=x=>500+x/5,pz=z=>400+z/5;
@@ -388,6 +411,11 @@
       const s=towns.all[p.i],x=px(p.x),y=pz(p.z);
       dot(p,stories?19:12,s.stage===2?'#f9c756':s.stage?'#318274':'#a44e34','#fff4cf');
       c.fillStyle='#fff8dd';c.beginPath();c.moveTo(x-10,y-1);c.lineTo(x,y-11);c.lineTo(x+10,y-1);c.fill();c.fillRect(x-7,y-1,14,8);
+    }
+    if(!stories&&!puzzles)for(const p of W.ways){
+      const x=px(p.x),y=pz(p.z),r=p.j===1?11:8;
+      c.fillStyle=trip.lit.has(p.id)?'#f8d685':'#536955';
+      c.beginPath();c.moveTo(x-r,y+r*.65);c.lineTo(x,y-r);c.lineTo(x+r,y+r*.65);c.fill();
     }
     dot(W.home,13,'#d96036','#fff0ca');dot(g,10,'white','#193e3a');
     function travel(p){
@@ -473,7 +501,7 @@
         if(distance(best)<Math.max(31,19000/rect.width))replay(best.p);
         return;
       }
-      const dest=closest(W.summits),near=closest([...W.ports,...W.havens,W.home]);
+      const dest=closest(W.summits),near=closest([...W.ports,...W.havens,...(stories?[]:W.ways),W.home]);
       travel(T.dist(dest,q)<164?dest:T.dist(near,q)<71?near:q);
     };
   }
@@ -662,6 +690,10 @@
     const chapters=[
       ['移动与镜头',touch?'左侧拖动行走，推远奔跑。右侧拖动转向，可以边走边看。两指同时落下捏合缩放。':'WASD 或方向键走，Shift 跑。右键拖动转向，滚轮缩放，V 回正。点地面直接走过去。'],
       ['拾取与鹅嘴','点物品走近叼起，点左上的物品看能放到哪。靠近鱼影可抓鱼，衔住后能吃、放生或带到猫旁。按住展翅再嘎叫可威慑村民。'],
+      ['长按与轻步','朝向够不着的东西长按互动，长按嘎叫拖长尾音。按住轻步趴下，静止片刻会装死，朝下坡移动会滑行。切换轻步后展翅可扇风甩水，轻啄可理羽。'],
+      ['农场后门','低身钻过围板，或咬住绳结再往后拉。坐到蛋窝里保持安静，有动物靠近就叫一声护巢。'],
+      ['石泉合照','靠近石泉南边的三脚架互动。找邮差、奶奶和孩子，长鸣邀请他们，或带来他们喜欢的物品。闪光后到珍藏里的明信片看照片。'],
+      ['水殿与旧驿','沉钟水殿的闸后在冒泡，水獭也在听。雪埋旧驿两侧的岩壁会回应嘎叫，比较声音和雪粉的方向。'],
       ['乘风与收翅','从地图选乘风出村。野外借风起飞，飞过屋顶时收翅落脚。在金环旁嘎叫加速，落地后可点续程。'],
       ['解谜与洞穴','靠近机关看动作，在线索处听提示。解过的山道谜题可从地图重玩。洞内地图的实线是能走的路，虚线是未通的路。'],
       ['探索与珍藏','轻步靠近动物，停下记录。遗迹开箱可得胸针，在珍藏里佩戴。村内纪念品收进芦苇收藏册，可带回鹅窝布置。'],
@@ -681,6 +713,7 @@
   }
   $('settings').onclick=settings;
   function release(){
+    game.body.cancel();holdIds.clear();
     wingId=null;L.brace(false);keys.clear();gestures.reset();hover=null;stopStick();
   }
   function input(){
@@ -733,8 +766,7 @@
       if(k==='KeyR')game.nip();
       else if(k==='KeyC')cargo();
       else if(k==='KeyF'){keys.add(k);if(wingId===null)L.brace(true);}
-      else if(k==='Space')game.honk();
-      else if(k==='KeyX')$('quiet').click();
+      else if(holds[k]){keys.add(k);press(holds[k]);}
       else if(k==='KeyV')resetView();
       else game.use();
     }
@@ -742,6 +774,7 @@
   window.addEventListener('keyup',e=>{
     if(!keys.delete(e.code))return;
     if(e.code==='KeyF'&&wingId===null)L.brace(false);
+    if(holds[e.code])lift(holds[e.code]);
     input();
   });
   const pad=$('stick'),canvas=$('valley');
@@ -814,10 +847,10 @@
   canvas.onwheel=e=>{
     if(playing&&!paused){e.preventDefault();game.feedback.interrupt();view.scale(Math.exp(T.clamp(e.deltaY*(e.deltaMode?16:1),-126,126)*.0012));}
   };
-  $('quiet').onclick=()=>{
+  function toggleQuiet(){
     quiet=!quiet;$('quiet').classList.toggle('on',quiet);
     $('quiet').setAttribute('aria-pressed',quiet);input();
-  };
+  }
   function cargo(){
     const item=g.holding;if(!item)return;
     const strip=$('uses');strip.hidden=!strip.hidden;
@@ -843,7 +876,32 @@
   };
   wing.onclick=e=>{if(e.detail===0)L.ability();};
   $('nip').onclick=()=>game.nip();
-  $('honk').onclick=()=>game.honk();$('use').onclick=()=>game.use();
+  const holds={Space:'honk',KeyX:'quiet',KeyE:'use'},holdIds=new Map();
+  function press(id){
+    if(id==='use'&&!game.body.stretchTarget()){game.use();return;}
+    game.body.press(id);
+    if(id==='honk')game.honk();
+  }
+  function lift(id,cancel=false){
+    const tap=game.body.release(id);
+    if(!cancel&&tap){
+      if(id==='quiet')toggleQuiet();
+      if(id==='use')game.use();
+    }
+    if(id==='quiet')input();
+  }
+  for(const id of Object.values(holds)){
+    const button=$(id);
+    button.onpointerdown=e=>{
+      if(e.button!==0||holdIds.has(id))return;
+      holdIds.set(id,e.pointerId);button.setPointerCapture(e.pointerId);press(id);
+    };
+    button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>{
+      if(holdIds.get(id)!==e.pointerId)return;
+      holdIds.delete(id);lift(id,e.type!=='pointerup');
+    };
+    button.onclick=e=>{if(!e.detail){press(id);lift(id);}};
+  }
   function put(el,x,y){
     el.style.left=Math.round(x)+'px';el.style.top=Math.round(y)+'px';
   }
@@ -862,7 +920,7 @@
     const road=trip.road;
     const gust=trip.explore.local?.j===13&&!trip.explore.unlocked(trip.explore.local)
       ||close?.findable&&close.k===2&&!close.wet;
-    label('skill',game.cave.active?close?.key==='wing'?close.word:'展翅':trip.roof.on?'起飞':trip.flight?'收翅':road.heat&&!road.current?'扑火':road.snow&&!road.current?'抖雪':(road.current||gust)&&!T.wet(g.x,g.z)?'扇风':trip.inside&&!g.holding&&!T.wet(g.x,g.z)?'借风':T.wet(g.x,g.z)&&!L.ride?'潜水':L.braced?'威慑':'展翅');
+    label('skill',game.cave.active?close?.key==='wing'?close.word:'展翅':trip.roof.on?'起飞':trip.flight?'收翅':road.heat&&!road.current?'扑火':road.snow&&!road.current?'抖雪':g.quiet&&!game.map.wet(g.x,g.z)&&game.body.water>.16?'甩水':(road.current||gust||g.quiet)&&!game.map.wet(g.x,g.z)?'扇风':trip.inside&&!g.holding&&!game.map.wet(g.x,g.z)?'借风':game.map.wet(g.x,g.z)&&!L.ride?'潜水':L.braced?'威慑':'展翅');
     if(wing.getAttribute('aria-label')!==wing.textContent){
       wing.setAttribute('aria-label',wing.textContent);
       wing.title=game.cave.active?wing.textContent:trip.roof.on?'从屋顶再次起飞':road.current?'在地面扇风，离开谜题后可借风飞行':trip.flight?'收翅落地':trip.inside?'借风飞行，F 收翅':'按住展翅，嘎叫威慑';
@@ -870,6 +928,9 @@
     wing.classList.toggle('spread',L.braced||trip.flight);
     wing.hidden=!!L.ride||!!game.cave.active&&(!!game.cave.travel||!!game.cave.opening||close?.key==='wing');
     const act=UI.action(game,close,game.beak.target());
+    const pose=game.body;
+    label('quiet',pose.dead?'装死':pose.low?'趴伏':'轻步');
+    if(g.quiet&&pose.coat()&&!game.cave.active&&!g.holding&&!g.minnow&&!trip.flight&&!game.map.wet(g.x,g.z))act.extra='理羽';
     const use=$('use'),nip=$('nip');
     use.hidden=!act.word;
     if(act.word)label('use',act.word);
@@ -937,7 +998,7 @@
         const j=Math.floor(g.stride/Math.PI);
         if(j!==stepIndex){
           stepIndex=j;
-          if(!quiet&&!trip.flight)sound.step(j%2,game.cave.active?L.dive||game.cave.wet()?'water':game.cave.room()?.style==='timber'?'wood':'stone':trip.roof.on?'wood':T.wet(g.x,g.z)?'water':T.bridge(g.x,g.z)||T.dock(g.x,g.z)?'wood':T.dist(g,game.sites.spring)<3.8?'stone':'grass');
+          if(!quiet&&!trip.flight)sound.step(j%2,game.cave.active?L.dive||game.cave.wet()?'water':game.cave.room()?.style==='timber'?'wood':'stone':trip.roof.on?'wood':game.map.wet(g.x,g.z)?'water':T.bridge(g.x,g.z)||T.dock(g.x,g.z)||W.crossing(g.x,g.z)!==null?'wood':T.dist(g,game.sites.spring)<3.8?'stone':'grass');
         }
         const beat=Math.floor(game.time*3.6),area=T.area(g),region=trip.region;
         const chase=game.npcs.some(n=>n.mode==='chase'&&T.dist(g,n)<11);
@@ -949,7 +1010,7 @@
         if(!game.cave.active&&beat!==lastBeat){
           lastBeat=beat;
           sound.music(region>=0?region:area,beat,chase,L.rain>.4,night,
-            T.wet(g.x,g.z)?1:Math.max(0,1-T.dist(g,game.sites.spring)/5));
+            game.map.wet(g.x,g.z)?1:Math.max(0,1-T.dist(g,game.sites.spring)/5));
         }
         if(game.time+game.cave.clock-lastSave>=4)save();
       }

@@ -162,8 +162,8 @@
         crossing=23+8*(1+sin(e.age));flock.length=0;
         if(e.flight||l.rain>.55)return;
         const i=W.sector(g.x,g.z),yaw=1.13+1.74*sin(e.age*.317);
-        const id=l.period==='夜晚'?'owl':['swallow','magpie','egret','swallow','kestrel','pigeon','crane','swallow'][i];
-        const number=id==='owl'||id==='kestrel'?1:id==='swallow'?5:3;
+        const id=l.period==='清晨'?'crane':l.period==='夜晚'?'owl':['swallow','magpie','egret','swallow','kestrel','pigeon','crane','swallow'][i];
+        const number=l.period==='清晨'?7:id==='owl'||id==='kestrel'?1:id==='swallow'?5:3;
         for(let j=0;j<number;j++){
           const side=(j%2?1:-1)*Math.ceil(j/2)*1.36,along=-23-abs(side)*1.36;
           flock.push({id,x:g.x+sin(yaw)*along+cos(yaw)*side,z:g.z+cos(yaw)*along-sin(yaw)*side,

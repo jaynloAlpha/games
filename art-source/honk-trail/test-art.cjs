@@ -267,6 +267,31 @@ for(const f of ['meadow','brook','village-view'])require(path.join(folder,f+'.js
   assert(wide>closed*1.8&&lift-low>.13&&Math.abs(span(joint)-closed)<.05);
   if(process.argv[5])fs.writeFileSync(process.argv[5],rows.join('\n')+'\n');
 }
+// Measure the bill and foot contacts on the actual exported rig.
+{
+  const s=T.newGame(),rig=hierarchy(names.get('GooseRoot')),joint=k=>rig.getObjectByName('Goose'+k);
+  const pose=T.gander(s,rig,joint,()=>{}),a=s.body;
+  const rows=['time_s,body_y_m,roll_rad,neck_pitch_rad,bill_y_m,foot_y_m,wing_span_m'];
+  const height=(k,x,y,z)=>joint(k).localToWorld(new G.Vector3(x,y,z)).y-rig.position.y;
+  let roll=0,dip=10,neck=0;
+  for(let i=0;i<440;i++){
+    if(i===15)a.press('quiet');
+    if(i===165)a.release('quiet');
+    if(i===205)a.stretch();
+    if(i===265)a.groom();
+    if(i===355){a.water=1;a.shakeOff();}
+    s.tick(1/60);pose(s.time,1/60,false);
+    const row=[s.time,joint('Body').position.y,joint('Body').rotation.z,joint('Neck').rotation.x,
+      height('Head',0,-.06,.47),height('FootL',0,-.063,0),span(joint)];
+    assert(row.every(Number.isFinite));assert(row[4]>-.015,'bill below ground '+i);
+    if(i<180){roll=Math.max(roll,row[2]);dip=Math.min(dip,row[1]);}
+    if(i>=205&&i<250)neck=Math.max(neck,joint('Neck').scale.y);
+    rows.push(row.map(v=>v.toFixed(5)).join(','));
+  }
+  assert(roll>1.14&&dip<.46&&neck>1.38);
+  if(process.env.HONK_MOTION_CSV)fs.writeFileSync(process.env.HONK_MOTION_CSV,rows.join('\n')+'\n');
+  console.log('OK prone, feint, reach, preen and shake with grounded bill');
+}
 // Frame timing must not move the camera relative to a constant-speed subject.
 for(const narrow of [false,true]){
   const offsets=[];

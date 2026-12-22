@@ -96,6 +96,8 @@
     for(const q of W.towns[4].buildings)if(q.model==='Workshop'){
       hearths.push({x:q.x+(-.87*q.c+2.77*q.s)*q.size,z:q.z+(.87*q.s+2.77*q.c)*q.size});
     }
+    const fireStop=W.ways[14];
+    r.campfire={x:fireStop.x+3,z:fireStop.z-4.06};hearths.push(r.campfire);
     const sound=k=>send('sound',k);
     function spark(q,color='gold',n=9,h=.78){send('burst',{x:q.x,z:q.z,h},color,n);}
     function flash(q,c='gold',tone='knock'){q.pulse=.62;spark(q,c);sound(tone);}
@@ -151,12 +153,13 @@
     }
     function contacts(dt,s){
       for(const k of ['impact','lock','drip','heat','snow'])r[k]=max(0,r[k]-dt);
+      for(const p of hearths)if(p.doused>0)p.doused=max(0,p.doused-dt);
       if(e.flight||l.ride)return;
-      if(T.wet(g.x,g.z)){cool();r.snow=0;r.drip=3.2;}
+      if(l.nature.wet(g.x,g.z)){cool();r.snow=0;r.drip=3.2;}
       if(r.heat&&l.rain>.25)r.heat=max(0,r.heat-1.3*dt);
       // The furnace and the running water work even after the lamp is lit.
       if(abs(g.x-kiln.x)<.64&&g.z>kiln.z-1.21&&g.z<kiln.z+3.88)cool();
-      const fire=hearths.find(q=>dist(g,q)<.83);
+      const fire=hearths.find(q=>!q.doused&&dist(g,q)<.83);
       if(!fire)r.leftFire=true;
       if(fire&&r.leftFire!==false&&!r.lock){ignite();r.leftFire=false;}
       // Require a new run-up. Holding the stick against the same trunk
@@ -352,7 +355,7 @@
           }break;
         case 2:
           s.water=max(0,(s.water||0)-dt);
-          if(l.dive>0&&T.wet(g.x,g.z)){
+          if(l.dive>0&&l.nature.wet(g.x,g.z)){
             if(!s.water)flash(c,'blue','splash');
             s.water=7;r.drip=7;
           }break;
@@ -411,6 +414,6 @@
       }
       if(s)puzzle(s,dt);
     }
-    return Object.assign(r,{tap(q){if(!r.lock)strike(q);},tick,state,actions,skill,use,hint,replay});
+    return Object.assign(r,{hearths,tap(q){if(!r.lock)strike(q);},tick,state,actions,skill,use,hint,replay});
   };
 })(globalThis.Trail);

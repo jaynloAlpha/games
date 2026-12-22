@@ -32,6 +32,9 @@
     if(cave.active&&(cave.travel||cave.opening))return {};
     if(cave.active)return {word:near?.word||'线索',object:near};
     if(e.roof.on)return {word:'起飞'};
+    if(game.body?.grip)return {word:'松嘴'};
+    if(game.body?.brood)return {word:'起身'};
+    if(game.stories?.basin.drag)return {word:'松嘴'};
     if(g.minnow)return {word:hit?.word||'放生',extra:'吃鱼',object:hit?.p};
     if(e.detour)return {word:'转往',object:e.detour,detour:true};
     if(l.ride)return {word:'下船'};
@@ -43,6 +46,8 @@
       return {word,object:near,extra:word===extra?null:extra};
     }
     if(g.holding)return {word:'放下'};
+    const reach=game.body?.stretchTarget();
+    if(reach)return {word:'够取',object:reach,extra};
     if(!road&&!local&&hit)return {word:hit.word,object:hit.p,beak:true,type:hit.type};
     if(road||local&&local.stage<2)return {word:'线索',extra};
     if(e.inside){

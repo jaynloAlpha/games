@@ -54,6 +54,7 @@
         for(const a of fry)if(dist(a,p)<6)a.scatter=clock()+5;
       }
       if(type==='person'||type==='local'){
+        l.social?.offend(p,'bite');
         p.grudge=(type==='local'?e.age:clock())+32;p.bites=(p.bites||0)+1;
       }
       if(type==='tree'){
@@ -87,10 +88,10 @@
       const t=clock(),rain=wet(),late=night(),here=dist(n,g);
       if(t<5||n.focus||n.carrying||n.mode!=='work'&&n.mode!=='walk'||t<n.nextChoice)return;
       n.nextChoice=t+.53;
-      function job(id,p,act,pose='bend',hold=3,urgent=false){
+      function job(id,p,act,pose='bend',hold=3,urgent=false,errand=false){
         if(n.task?.id===id||n.breaks?.[id]>t||n.task&&!urgent||p==null)return;
         const q=typeof p==='number'?pos(...n.routine[p]):p;
-        if(dist(q,n)>17)return;
+        if(!errand&&dist(q,n)>17)return;
         const target=map.near(q,true);
         if(!target)return;
         n.task={id,target,act,pose,hold,face:q};return target;
@@ -112,6 +113,7 @@
         if(bed)return job(bed.damage>.3?'repair':bed.fruit>.94?'pick':'water',bed,
           bed.damage>.3?'扶苗':bed.fruit>.94?'收种':'给旱苗浇水','bend',3.2,bed.damage>.6);
       }
+      const errand=l.social?.decide(n,job);if(errand)return errand;
       if(late){
         if(key==='Ranger')return job('patrol',2,'巡夜','look',7);
         return job('sleep',rest[key],'打盹','rest',10);
@@ -151,7 +153,7 @@
       if(!j?.started)return;
       if(j.pose==='look'||j.id==='warn')j.face=g;
       if(t-j.started>.64&&!j.applied){
-        j.applied=true;
+        j.applied=true;l.social?.applied(n,j);
         const p=j.face,near=dist(n,g)<20;
         const burst=color=>{if(near)send('burst',n,color,7);};
         switch(j.id){
@@ -182,6 +184,18 @@
         return {target,speed,roam};
       }
       a.resting=false;
+      if(l.body?.dead&&r<4&&!hide&&['Dog','Cat','Rabbit','Hen'].includes(key)){
+        if(a.intent!=='sniff'&&a.intent!=='ignore')a.sniff=t+1.87;
+        return a.sniff>t?go('sniff',g,1.7,0):go('ignore',a.base,1.6,0);
+      }
+      if(key==='Dog'){
+        if(a.inspectUntil>t&&!a.inspectNest.guard)return go('curious',a.inspectNest,3.78,0);
+        if(a.answer>t)return go('answer',g,3.58,.67);
+      }
+      if(!hide&&!a.refuge&&!(grain&&dist(grain,a.base)<8&&dist(g,grain)>3)){
+        const choice=l.nature.birds(a,t,go);
+        if(choice)return choice;
+      }
       switch(key){
         case 'Bird':
           if(a.refuge&&(hide||r<2.2||dist(g,a.base)<3.12||a.danger&&dist(g,a.danger)<3.8))return go('watch',a.refuge,3.47,.12);
@@ -205,14 +219,17 @@
         case 'Sheep':
           if(l.fold||l.active('returning')||l.active('scare'))break;
           if(herd||late||rain)return go('huddle',pos(flock.x+1.2*sin(a.phase*2),flock.z+.7*cos(a.phase*2)),2.14,.16);
+          if(a.drive>t)return go('rejoin',a.base,2.58,.19);
           if(hide)return go('bolt',pos(a.base.x,-19.33),2.86);
           if(sin(t*.26+a.phase)>.18)return go('graze',a.base,1,0);break;
         case 'Dog':
           if(a.base.z<0&&!l.fold&&!l.active('returning')){
-            if(herd||get('alarm')){
+            if(herd||get('alarm')||sheep.some(p=>dist(p,flock)>3.4)){
               const stray=sheep.reduce((x,y)=>dist(x,flock)>dist(y,flock)?x:y);
               const yaw=T.angle(flock,stray);
-              return go('drive',map.fold.open?pos(stray.x+sin(yaw),stray.z+cos(yaw)):pos(stray.x,-15.43),3.51);
+              if(!herd&&dist(stray,flock)>3.4&&dist(a,stray)<2.55)stray.drive=t+2.68;
+              const behind=pos(stray.x+sin(yaw),stray.z+cos(yaw));
+              return go('drive',map.fold.open||stray.z>-16.1?behind:pos(stray.x,-15.43),3.51);
             }
           }else if(get('play'))return go('fetch',sin(t*1.4)>0?sites.football:npcs[9],3.8);
           if(rain||late)return go('guard',a.base,2,0);break;
@@ -223,7 +240,7 @@
         case 'Squirrel':{
           if(hide||rain||late)return go('den',sites.hollow,2.46,0);
           if(a.acorn){
-            if(dist(a,beds[6])<.52){a.acorn=false;beds[6].seed=1;delete marks.fallen;}
+            if(dist(a,beds[6])<.52){a.acorn=false;beds[6].seed=1;l.nature.seed();delete marks.fallen;}
             return go('cache',beds[6],2.52);
           }
           if(fallen&&dist(a.base,fallen)<8){
@@ -244,6 +261,8 @@
           if(get('splash'))return go('stalk',npcs[7],1.6,.41);break;
         case 'Minnow':
           if(l.active('crumbs'))break;
+          if(e.flight&&r<3.8)return go('shadow',pos(a.x+(a.x-g.x)*1.56,a.z+(a.z-g.z)*1.56),3.24);
+          if(l.nature.after>.3)return go('surface',pos(-5.3+sin(a.phase),21.76+.63*cos(a.phase)),1.7,.22);
           if(a.scatter>t)return go('scatter',pos(a.base.x-1.5,a.base.z+sin(a.phase)),2.82);
           if(get('bait'))return go('feed',get('bait'),1.9,.76);
           if(a!==fry[0]&&!fry[0].caught&&!(fry[0].hiddenUntil>t))

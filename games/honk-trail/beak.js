@@ -4,6 +4,7 @@
   'use strict';
   const W=T.wild,{dist,wet,pos}=T;
   T.beak=function(g,life,trip,map,npcs,items,sites,act,emit,send,clock){
+    const wet=(x,z)=>map.wet(x,z);
     const {angle}=T,{fauna,towns,road}=trip;
     const cat=life.animals.find(a=>a.key==='Cat'),shoal=life.animals.filter(a=>a.key==='Minnow');
     const field=[],cargo=Object.values(items),stations=Object.values(sites);
@@ -34,6 +35,8 @@
           if(Math.max(Math.abs(i-x),Math.abs(j-z))!==r)continue;
           const rand=W.random(i,j,821),a=i*6+1+rand()*4,b=j*6+1+rand()*4;
           if(W.edge(a,b)<3||!W.inside(a,b)||T.land(a,b)>-.52||field.some(q=>q.i===i&&q.j===j))continue;
+          const pass=W.passAt(a,b);
+          if(pass?.i===6&&pass.j===0&&Math.hypot(a-pass.x-1,b-pass.z+8)<7)continue;
           const q={i,j,x:a,z:b,base:pos(a,b),phase:rand()*6.28,yaw:rand()*6.28,stride:0,key:'Minnow'};
           const roll=rand();
           field.push(size(q,roll<.09?3:roll<.32?2:roll<.66?1:0,rand()));
@@ -43,16 +46,18 @@
     function tick(dt){
       const t=clock();pools(t);
       for(const a of field){
-        if(a.caught||a.hiddenUntil>t)continue;
+        a.dry=!wet(a.x,a.z);
+        if(a.dry||a.caught||a.hiddenUntil>t)continue;
         const fast=a.species===3,r=t*(fast?1.46:.94)+a.phase;
-        const shy=a.cm>=46&&!life.dive&&!g.quiet&&dist(g,a)<(fast?2.5:1.96);
+        const shy=(trip.flight||a.cm>=46)&&!life.dive&&!g.quiet&&dist(g,a)<(fast?2.5:1.96);
         const dx=shy?(a.x-g.x)*2.3:0,dz=shy?(a.z-g.z)*2.3:0;
         life.swim(a,a.base.x+1.43*Math.sin(r)+dx,a.base.z+.97*Math.cos(r*.69)+dz,shy?3.7:fast?2.48:1.68,dt);
       }
       if(g.minnow&&(trip.flight||life.ride||t>g.minnow.until))release(false);
     }
     function feeding(){
-      return dist(g,cat)<1.65?cat:dist(g,sites.bowl)<1.68?sites.bowl:null;
+      // Leave the fish in the bowl even if the cat is already waiting beside it.
+      return dist(g,sites.bowl)<1.68?sites.bowl:dist(g,cat)<1.65?cat:null;
     }
     function release(offer){
       const a=g.minnow,meal=offer&&feeding();
@@ -101,7 +106,7 @@
         hit={p,type,word};best=score;
       }
       function fish(a){
-        if(!a.caught&&!(a.safe>t||a.hiddenUntil>t))offer(a,'fish','抓鱼',life.dive?2.12:g.quiet?1.66:a.cm>=46?.99:1.58,life.dive?-1.6:-.14);
+        if(!a.dry&&!a.caught&&!(a.safe>t||a.hiddenUntil>t))offer(a,'fish','抓鱼',life.dive?2.12:g.quiet?1.66:a.cm>=46?.99:1.58,life.dive?-1.6:-.14);
       }
       if(water){
         for(const a of shoal)fish(a);

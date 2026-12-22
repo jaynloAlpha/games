@@ -136,6 +136,7 @@
         if(W.riddles.some(p=>hypot(u-p.x,v-p.z)<4.45)||T.land(u,v)<0||abs(u-10)<1.2&&abs(v)<80||abs(v-3)<1.25&&abs(u)<85)continue;
         for(let j=0;j<4;j++){
           const x=u+sin(j*2.4)*rand(),z=v+cos(j*2.4)*rand(),h=T.land(x,z);
+          if(W.passAt(x,z)&&W.reserve(x,z,0))continue;
           const b=W.inTown(x,z);
           if(h<-.13||W.refuge(x,z,-4.28)||b&&(W.road(b,x,z)<1.62||b.stops.some(o=>T.dist(o,{x,z})<4)))continue;
           tmp.position.set(x,h-.03,z);tmp.rotation.y=rand()*6.28;tmp.scale.setScalar(.74+rand()*1.41);tmp.updateMatrix();
@@ -150,18 +151,33 @@
       });
       rushes.seed(a);
     }
+    function inlet(x,z){
+      const p=W.passAt(x+16,z+16);
+      return p?.water&&abs(x+16-p.x)<=32&&abs(z+23-p.z)<=32;
+    }
     function add(x,z){
-      const geo=new G.PlaneGeometry(32,32,32,32).rotateX(-PI/2).translate(x+16,0,z+16);
+      // Only refine the banks of narrow channels and pools. At the outer
+      // seam interpolate extra vertices on the neighbouring one-metre edge.
+      const fine=inlet(x,z),size=fine?64:32,row=size+1;
+      const geo=new G.PlaneGeometry(32,32,size,size).rotateX(-PI/2).translate(x+16,0,z+16);
       const attr=geo.attributes.position;
       let low=Infinity;
       for(let n=0;n<attr.count;n++){
-        const y=T.land(attr.getX(n),attr.getZ(n));attr.setY(n,y);low=min(low,y);
+        const u=attr.getX(n),v=attr.getZ(n);
+        let y=T.land(u,v);
+        if(fine){
+          if(!Number.isInteger(u)&&(v===z||v===z+32)&&!inlet(x,v===z?z-32:z+32))
+            y=(T.land(u-.5,v)+T.land(u+.5,v))*.5;
+          if(!Number.isInteger(v)&&(u===x||u===x+32)&&!inlet(u===x?x-32:x+32,z))
+            y=(T.land(u,v-.5)+T.land(u,v+.5))*.5;
+        }
+        attr.setY(n,y);low=min(low,y);
       }
       geo.computeVertexNormals();
       // Shared, centred samples prevent a grid in the grazing sun.
       const normal=geo.attributes.normal,v=new G.Vector3();
       for(let n=0;n<attr.count;n++){
-        if(n%33!==0&&n%33!==32&&n>=33&&n<1056)continue;
+        if(n%row!==0&&n%row!==size&&n>=row&&n<row*size)continue;
         const u=attr.getX(n),w=attr.getZ(n);
         v.set(T.land(u-1,w)-T.land(u+1,w),2,T.land(u,w-1)-T.land(u,w+1)).normalize();
         normal.setXYZ(n,v.x,v.y,v.z);
@@ -177,7 +193,7 @@
     return (p,t)=>{
       for(let k=0;k<4;k++){
         const a=game.beak.field[k],v=poolFish.value[k];
-        if(!a||a.caught||a.hiddenUntil>game.time)v.x=10000;
+        if(!a||a.dry||a.caught||a.hiddenUntil>game.time)v.x=10000;
         else v.set(a.x,a.z,sin(a.yaw),cos(a.yaw));
       }
       tide.value=t%2048;rushes.update();visitor.set(p.x,p.z);
@@ -198,6 +214,17 @@
           if(a.cover)for(const m of a.cover){scene.remove(m);m.dispose();}
           chunks.delete(key);
         }
+      }
+      // The water sheet spans several tiles. Move every tile of this basin
+      // together, including the fringe where a tile centre lies on dry land.
+      for(const a of chunks.values())if(a.water){
+        const q=a.water.position,lake=W.ways[7],marsh=W.ways[6];
+        const owner=[lake,marsh].find(b=>abs(q.x-b.x)<38&&abs(q.z-b.z+8)<39);
+        if(owner)q.y=game.nature.level(owner.x,owner.z);
+      }
+      const diving=game.life.dive>0&&T.dist(p,W.ways[7])<25;
+      if(lake.transparent!==diving){
+        lake.transparent=diving;lake.opacity=diving?.49:1;lake.needsUpdate=true;
       }
       for(const a of chunks.values())if(a.cover){
         const d=hypot(a.x+16-p.x,a.z+16-p.z);
@@ -463,12 +490,12 @@
           for(let j=0;j<6;j++)ball(o,green,.53*cos(j*1.04),.032,.53*sin(j*1.04),.38,.061,.39);
           ball(o,cream,0,.39,0,.279);hoop(o,cream,.06,1.19);break;
         case 'spring':
-          for(let n=0;n<3;n++){
-            const vane=node(o);vane.rotation.y=n*PI*2/3;
-            ball(vane,cream,.51,.073,0,.163,.049,.493);
-            ball(vane,teal,.51,.11,0,.077,.026,.318);
+          // The breeze lifts a few leaves. No rotating launcher on the path.
+          for(let n=0;n<5;n++){
+            const a=n*2.4;
+            ball(o,n%2?0xe2af53:0xb0c557,.51*sin(a),.31*n+.09,.51*cos(a),.051,.015,.145).rotation.set(.52,a,.25);
           }
-          hoop(o,gold,.123,.845);prop(o,'Kite',0,.529,0,.94).rotation.y=-.31;break;
+          break;
         case 'plume':feather(o,gold);break;
         case 'beacon':{
           const halo=mesh(o,ring,gold,0,0,0,.54,.54,.54);
@@ -493,6 +520,8 @@
     kit.canopy=canopy;
     const drawRoad=T.roadView(scene,game,kit,part);
     const ruins=T.exploreView(scene,game,kit,mobile,part);
+    const passes=T.wayView(scene,game,kit,mobile);
+    const season=T.seasonView(scene,game,kit,mobile);
     const district=T.districtView(scene,game,kit,mobile);
     const e=game.trip,g=game.goose,pools=new Map(),a=new G.Vector3(),b=new G.Vector3();
     let veil,u,v,p;
@@ -553,6 +582,8 @@
       lx=p.x;lz=p.z;trees.length=0;shrubs.length=0;
       for(let i=W.ix(lx-58);i<=W.ix(lx+58);i++)for(let j=W.iz(lz-58);j<=W.iz(lz+58);j++){
         for(const q of W.cell(i,j).props){
+          const shrine=game.stories.snow.pass;
+          if(abs(q.x-shrine.x)<3.4&&abs(q.z-shrine.z+16.5)<3.25)continue;
           const d=T.dist(q,p);if(d>(q.model.startsWith('Tree')?57:27))continue;
           (q.model.startsWith('Tree')?trees:shrubs).push({q,d});
         }
@@ -561,7 +592,7 @@
     }
     return function update(point,time,range){
       p=point;veil=0;u=cos(p.yaw);v=sin(p.yaw);
-      draw(p,time);seeds();
+      draw(p,time);seeds();season(time);
       for(const pool of pools.values())pool.used=0;
       for(const list of [trees,shrubs]){
         const limit=list===trees?treeMax:mobile?21:43;
@@ -573,8 +604,11 @@
           const o=take(model,x,z,tree?-.157:-.035,scale,yaw);
           if(tree){
             const zone=q.zone??W.sector(x,z);
-            const coat=Math.round(4*W.climate(x,z,6)),season=zone+8*coat;
+            const bare=game.nature.bare&&T.dist(q,game.nature.bare)<.05;
+            const coat=bare?0:Math.round((3+game.nature.snow)*W.climate(x,z,6)),season=zone+8*coat;
             if(season!==o.userData.season){canopy(o,zone,coat);o.userData.season=season;}
+            if(coat&&!bare)o.scale.y*=1-.073*game.nature.snow;
+            o.rotation.z+=game.nature.gale*(.054+.031*sin(x+time*4));
             if(e.road.impact&&e.road.tree&&T.dist(e.road.tree,o.position)<.01)o.rotation.z=.19*sin(e.road.impact*23)*e.road.impact;
             else if(g.honk>0&&d<3)o.rotation.z=.039*sin(g.honk*19)*g.honk;
           }else{
@@ -624,15 +658,16 @@
       }
       drawRoad(p,time);
       veil=max(veil,ruins(p,time));
+      veil=max(veil,passes(p,time));
       veil=max(veil,district(p,time));
       for(const site of e.near){
         const {kind,x,z,i,id}=site,dist=T.dist(p,site),done=e.lit.has(id);
-        if(site.haven||site.stop||site.scenery||kind==='riddle')continue;
+        if(site.haven||site.stop||site.pass||site.scenery||kind==='riddle')continue;
         if(dist>(e.post(site)?78:36))continue;
         const o=take(kind,x,z,0,kind==='lamp'?1.45:1,0,i);
         const {light,hull,fan,dial,resident}=o.userData;
         if(resident)T.animalPose(resident,time,0,max(0,sin(time*2.5))**6);
-        if(e.detour===site||done&&e.post(site)){
+        if(e.detour===site){
           const dy=kind==='summit'?3.8:kind==='lamp'?4.96:kind==='fan'?4.16:3.03;
           const halo=take('beacon',x,z,dy+.17*sin(time*3),e.detour===site?1.4:.59,p.yaw);
           halo.rotation.z=.763*time;halo.rotation.x=-.41;
@@ -647,10 +682,13 @@
         if(hull){hull.rotation.z=.034*sin(time*1.81+x);hull.position.y=2.17+.057*sin(time*2.1+x);}
         if(fan)fan.rotation.z=time*(done?-2.2:-.49);
         if(dial)dial.rotation.z=time*.168;
-        if(kind==='spring')o.rotation.y=.61*time;
+        if(kind==='spring'){
+          o.rotation.y=.92*time;
+          o.children.forEach((m,k)=>{m.position.y=.12+(k*.29+time*.38)%1.55;m.scale.x=.052*sin(PI*(m.position.y-.12)/1.55);});
+        }
       }
-      for(const f of e.floats)if(!e.plumes.has(f.id)&&T.dist(f,p)<28){
-        const m=take('plume',f.x,f.z,.76+.118*sin(time*2+f.x),1.59,time);m.rotation.x=-.72;
+      for(const f of e.floats)if(!e.plumes.has(f.id)&&T.dist(f,p)<16){
+        const m=take('plume',f.x,f.z,.29+.043*sin(time*2+f.x),.91*(1-T.smooth(10,16,T.dist(f,p))),f.z+.14*sin(time));m.rotation.x=-.41;
       }
       for(const k of e.tracks){
         const h=k.sign*.137;

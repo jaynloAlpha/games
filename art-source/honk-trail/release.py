@@ -3,7 +3,7 @@ from pathlib import Path
 import hashlib,json,re,sys
 
 g=Path(__file__).resolve().parents[2]/'games/honk-trail'
-version='22.0.0'
+version='25.0.0'
 files={}
 check='--check' in sys.argv
 def sha(data):
