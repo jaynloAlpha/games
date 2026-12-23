@@ -357,6 +357,34 @@
     return Object.assign(state,{decor,solids,hides,gate,hatch,fold,lock,blocked,clear,hidden,sight,path,near});
   }
   function boatBob(t){return .029*Math.sin(2.69*t)+.011*Math.sin(4.11*t+.41);}
-  root.Trail={boatBob,pads,inside,world,clamp,dist,pos,lake,dock,stream,springBank,crossings,bridge,wet,floor,land,zone,smooth};
+  // The simulation never changes speed with the GPU budget. Two thresholds
+  // keep brief loading spikes and alternating frame times from changing tiers.
+  function quality(){
+    let slow=0,fast=0,base=1.5;
+    const q={tier:0,tiles:0,pending:0};
+    function apply(tier){
+      q.tier=tier;slow=fast=0;
+      q.density=[1,.81,.64][tier];q.ratio=base*[1,.84,.68][tier];
+      q.particles=Math.round((q.profile==='pc'?156:84)*q.density);
+      q.upload=q.profile==='pc'&&!tier?3:tier===2?1:2;
+      return true;
+    }
+    function configure({tablet=false,touch=false,width=1280,height=720}={}){
+      q.profile=tablet||touch&&Math.min(width,height)>=680?'tablet':touch||width<620?'phone':'pc';
+      base={pc:1.5,tablet:1.25,phone:1.15}[q.profile];
+      q.pixels={pc:4800000,tablet:2600000,phone:1800000}[q.profile];
+      apply(0);return q;
+    }
+    function step(dt){
+      if(!(dt>0&&dt<=.125))return false;
+      slow=dt>.037?slow+dt:Math.max(0,slow-dt*1.75);
+      fast=dt<.023?fast+dt:Math.max(0,fast-dt*5);
+      if(slow>=1.2&&q.tier<2)return apply(q.tier+1);
+      if(fast>=4.5&&q.tier>0)return apply(q.tier-1);
+      return false;
+    }
+    return Object.assign(configure(),{configure,step});
+  }
+  root.Trail={quality,boatBob,pads,inside,world,clamp,dist,pos,lake,dock,stream,springBank,crossings,bridge,wet,floor,land,zone,smooth};
 })(globalThis);
 

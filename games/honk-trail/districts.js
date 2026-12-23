@@ -658,10 +658,11 @@
         villagers(s,dt,!!s.call);s.call=false;
         for(const n of s.people)blendPose(n,dt);
       }
-      if(d.buddy>=0&&!e.flight&&!e.roof.on&&(!active||active.stage===2&&active.i===d.buddy)&&e.inside){
+      if(d.buddy>=0&&!e.flight&&!e.roof.on&&(!active||active.stage===2&&active.i===d.buddy)){
         if(!d.friend||dist(d.friend,g)>12)d.friend={...pos(g.x-1.21,g.z+.48),yaw:g.yaw,stride:0};
         const a=d.friend;
-        if(a.hello>0){
+        if(l.home?.assist(a,d.buddy,dt,steer))a.hello=0;
+        else if(a.hello>0){
           a.hello=max(0,a.hello-dt);
           const gap=dist(a,g);
           if(gap>1.17)steer(a,g,min(3.22,(gap-1.17)/dt),dt);

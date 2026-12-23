@@ -558,20 +558,32 @@
       }
       for(const q of W.lookouts){
         const d=dist(p,q);
-        if(d>61)continue;
+        if(d>61){
+          const old=markers.get(q);if(old?.parent)scene.remove(old);
+          continue;
+        }
         if(!markers.has(q)){
           const x=q.x+.82,z=q.z-.84,post=node(scene,x,T.floor(x,z),z);
           for(let i=0;i<4;i++)rock(post,i%2?0x9d8a76:0x7e746c,0,.174*i,0,.69-.078*i,.217,.54-.058*i);
           pennant(post,0,.492,0,dyes[q.i],1.78);
           T.bakeScenery(post);post.traverse(m=>m.layers.set(2));markers.set(q,post);
         }
+        if(!markers.get(q).parent)scene.add(markers.get(q));
         markers.get(q).scale.setScalar(1-smooth(49,61,d));
       }
       for(const pool of models.values())pool.used=0;
       if(prevX===undefined||hypot(prevX-p.x,prevZ-p.z)>10){
-        prevX=p.x;prevZ=p.z;around=W.remains.filter(a=>dist(p,a)<114);
+        prevX=p.x;prevZ=p.z;
+        const seen=new Set();
+        for(let x=W.ix(p.x-114);x<=W.ix(p.x+114);x++){
+          for(let z=W.iz(p.z-114);z<=W.iz(p.z+114);z++){
+            const list=W.plots.get(W.code(x,z));
+            if(list)for(const a of list)if(dist(p,a)<114)seen.add(a);
+          }
+        }
+        around=[...seen];
       }
-      const range=mobile?68:96;
+      const range=(mobile?68:96)*Math.sqrt(game.quality.density);
       for(const a of around){
         const d=dist(p,a);
         if(d>=range)continue;
@@ -579,11 +591,13 @@
         if(d<17)veil=1;
       }
       for(const pool of models.values())for(let i=pool.used;i<pool.list.length;i++)pool.list[i].visible=false;
-      for(const [a,s] of sites)s.root.visible=false;
+      for(const [a,s] of sites)if(s.root.parent&&(!f.near.includes(a)||a.j<12&&!f.unlocked(a)))scene.remove(s.root);
       for(const a of f.near){
         if(a.j<12&&!f.unlocked(a))continue;
         if(!sites.has(a))sites.set(a,buildSite(a));
-        const s=sites.get(a);s.root.visible=true;s.update(t,dt);
+        const s=sites.get(a);
+        if(!s.root.parent)scene.add(s.root);
+        s.root.visible=true;s.update(t,dt);
         if(dist(g,a.p)<9)veil=1;
       }
       for(const pool of tokens.values())pool.used=0;

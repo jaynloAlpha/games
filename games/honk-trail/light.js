@@ -210,11 +210,11 @@
     });
     const quad=new G.PlaneGeometry(2,2);
     final.add(new G.Mesh(quad,mat));shadeScene.add(new G.Mesh(quad,occlusion));
-    return function draw(focus,quality,item,veil,output=null){
+    return function draw(focus,quality,item,veil,output=null,density=1){
       if(output)size.set(output.width,output.height);
       else renderer.getDrawingBufferSize(size);
       if(!size.x||!size.y)return;
-      const scale=low?.45:.61;
+      const scale=output?.61:(low?.45:.61)*Math.sqrt(density);
       shadow.setSize(Math.ceil(size.x*scale),Math.ceil(size.y*scale));
       uniforms.texel.value.set(1/shadow.width,1/shadow.height);
       buffer.setSize(size.x,size.y);

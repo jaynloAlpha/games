@@ -124,7 +124,7 @@
     return y;
   }
   function create(g,e,map,send){
-    const a={on:false,y:null,fall:0};
+    const a={on:false,y:null,fall:0,compression:0};
     function support(x,z){
       const y=at(x,z);
       return y!==null&&y>map.floor(x,z)+.06?y:null;
@@ -136,8 +136,9 @@
       a.fall=0;
       return a.on;
     }
-    function reset(){a.on=false;a.y=null;a.fall=0;}
+    function reset(){a.on=false;a.y=null;a.fall=a.compression=0;}
     function tick(dt){
+      a.compression=max(0,a.compression-dt);
       const floor=map.footing(g.x,g.z);
       if(e.flight){
         const to=sky(g.x,g.z),solid=support(g.x,g.z);
@@ -153,6 +154,7 @@
         a.fall=min(15,a.fall+dt*25);a.y=max(to,a.y-a.fall*dt);
       }else a.y=to;
       if(a.y<=to+.009){
+        if(a.fall>4)a.compression=.36;
         if(a.fall>6)send('sound',a.on?'knock':map.wet(g.x,g.z)?'splash':'drop');
         a.fall=0;a.y=a.on?to:null;
       }

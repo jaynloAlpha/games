@@ -31,6 +31,7 @@
     // it actually does something different from the main action.
     if(cave.active&&(cave.travel||cave.opening))return {};
     if(cave.active)return {word:near?.word||'线索',object:near};
+    if(game.home?.held)return {word:Math.hypot(g.x-game.sites.nest.x,g.z-game.sites.nest.z)<1.17?'收回':'放下',extra:'转向'};
     if(e.roof.on)return {word:'起飞'};
     if(game.body?.grip)return {word:'松嘴'};
     if(game.body?.brood)return {word:'起身'};

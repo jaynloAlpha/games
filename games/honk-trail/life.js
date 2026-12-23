@@ -69,6 +69,7 @@
     const nextFood=()=>T.feast.find(k=>!food.has(k));
     function decorate(id,slot){
       if(!Number.isInteger(slot)||slot<0||slot>=slots.length||!memories.has(id))return;
+      l.home?.store(id);
       if(slots.includes(id))slots[slots.indexOf(id)]=null;
       slots[slot]=id;complete('nest');
       if(slots.every(Boolean))secret('gallery');
@@ -393,6 +394,7 @@
     function tick(dt){
       const t=clock();setSky();tickOven(t);
       l.rain=clamp(l.rain+(l.weather==='小雨'?1:-1)*dt*.75,0,1);
+      l.damp=Math.max(l.rain,(l.damp||0)-dt/24);
       if(t>=415)secret('sunrise');
       if(T.wild.edge(g.x,g.z)<=0&&!seen.has(T.area(g))){seen.add(T.area(g));if(seen.size===7)secret('roam');send('save');}
       if(T.wild.edge(g.x,g.z)<=0&&T.area(g)===5&&l.period==='夜晚')secret('owl');
@@ -446,9 +448,9 @@
       if(flour<.67)dustFeet();
       else if(flour>1.04)l.dusted=false;
       if(swimming)l.steps=l.flour=0;
-      if((l.body?.mud>.12||l.flour>0||l.rain>.26)&&!swimming&&g.stride-(l.lastStep||0)>2.66){
+      if((l.body?.mud>.12||l.flour>0||l.damp>.26)&&!l.trip.flight&&l.trip.roof.y===null&&!swimming&&g.stride-(l.lastStep||0)>2.66){
         l.foot=-(l.foot||1);
-        prints.push({x:g.x,z:g.z,t,yaw:g.yaw,side:l.foot,mud:l.body?.mud||0,white:l.flour>0,strength:l.flour>0?Math.min(1,l.flour*.25):1});
+        prints.push({x:g.x,z:g.z,t,yaw:g.yaw,side:l.foot,mud:l.body?.mud||0,white:l.flour>0,strength:l.flour>0?Math.min(1,l.flour*.25):l.body?.mud>.12?1:l.damp*.68});
         if(l.flour>0)l.flour--;
         if(l.steps>0&&!--l.steps)complete('flour');
         l.lastStep=g.stride;
@@ -466,9 +468,10 @@
         }
       }
       tickMotion(dt);
-      // Keep unattended animal routines alive at 6 Hz outside the valley.
+      // A distant valley can advance its routines in larger steps.
       deferred+=dt;
-      if(T.wild.edge(g.x,g.z)<10||deferred>=.16){
+      const edge=T.wild.edge(g.x,g.z);
+      if(edge<10||deferred>=(edge>90?.32:.16)){
         ecology(deferred);deferred=0;
       }
     }

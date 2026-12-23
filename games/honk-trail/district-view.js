@@ -67,7 +67,7 @@
         const bird=T.liveAnimal(key==='Bird'?'magpie':key==='Egret'?'egret':'morpho');
         o.add(bird);bird.scale.multiplyScalar(size);
         return (a,t,lift=0)=>{
-          bird.position.set(a.x,W.footing(a.x,a.z)+lift,a.z);bird.rotation.y=a.yaw||0;
+          bird.position.set(a.x,game.map.footing(a.x,a.z)+lift,a.z);bird.rotation.y=a.yaw||0;
           const air=T.smooth(.12,.59,lift);
           T.animalPose(bird,t,air,(1-air)*max(0,sin(2.3*t))**4);
         };
@@ -100,10 +100,20 @@
         for(const side of ['L','R'])wings.push(part(side));
       }
       return (a,t,lift=0)=>{
+        if(key==='Duck'&&a.swimmer){
+          const p=T.duckPose(a,t);
+          m.position.set(a.x,game.map.footing(a.x,a.z)+p.lift*size,a.z);
+          m.rotation.set(p.pitch,a.yaw,p.roll,'YXZ');
+          head.rotation.set(p.nod-p.pitch,p.pan,-p.roll*.72);
+          feet[0].rotation.x=.54+p.kick;feet[1].rotation.x=.54-p.kick;
+          tail.rotation.y=.13*p.kick;
+          for(const wing of wings)if(wing)wing.rotation.z=-.79;
+          return;
+        }
         const walk=min(1,(a.speed||0)*1.47),beat=sin(a.stride||0)*walk;
         const fly=key==='Bee';
         if(a.nipped>game.time)lift+=.25*sin(PI*(a.nipped-game.time)/.46);
-        m.position.set(a.x,W.footing(a.x,a.z)+lift+(fly?.073*sin(t*4.46):key==='Duck'&&T.wet(a.x,a.z)?-.142+.017*sin(3*t):abs(beat)*(key==='Rabbit'?.168:.043)),a.z);
+        m.position.set(a.x,game.map.footing(a.x,a.z)+lift+(fly?.073*sin(t*4.46):key==='Duck'&&game.map.wet(a.x,a.z)?-.142+.017*sin(3*t):abs(beat)*(key==='Rabbit'?.168:.043)),a.z);
         m.rotation.set(.026*beat,a.yaw||0,fly?.09*sin(2.6*t):.022*beat,'YXZ');
         const graze=key==='Sheep'?(1-walk)*max(0,sin(t*1.67)):0;
         if(head){head.rotation.x=graze*.83+.091*sin(t*2.54);head.rotation.y=.26*sin(t*1.83);if(key==='Sheep')head.position.y=.602-.246*graze;}
@@ -146,7 +156,7 @@
       return t=>{
         const step=sin(n.stride)*(n.walkMix||0);
         const hop=n.nipped>game.time?.214*sin(PI*(n.nipped-game.time)/.48):0;
-        m.position.set(n.x,W.footing(n.x,n.z)+hop+.046*abs(step)+s.cheer*.079*abs(sin(t*8)),n.z);m.rotation.y=n.yaw;
+        m.position.set(n.x,game.map.footing(n.x,n.z)+hop+.046*abs(step)+s.cheer*.079*abs(sin(t*8)),n.z);m.rotation.y=n.yaw;
         chest.rotation.x=(n.workMix||0)*(.14+.071*sin(3.43*t))+.042*abs(step);
         chest.rotation.z=.049*step;
         face.rotation.x=.08+.076*sin(t*2.16);face.rotation.y=.167*sin(t*1.41+n.shift);
@@ -654,7 +664,9 @@
         else root.visible=false;
       }};
     }
+    const returnees=T.returnView(scene,game,kit,{animal,inhabitant,critters,dyes},mobile);
     return (p,t)=>{
+      returnees(t);
       const s=d.view;
       for(const [k,h] of lodges)h.root.visible=s?.i===k;
       if(s){
@@ -672,13 +684,13 @@
         m.root.visible=true;m.paint(site,t);
       }
       for(const m of friends.values())m.o.visible=false;
-      if(d.friend){
-        const i=d.buddy;
+      for(const [i,a] of [[d.buddy,d.friend],[game.home.invite,game.home.visitor]]){
+        if(!a)continue;
         if(!friends.has(i)){
           const o=node(scene);friends.set(i,{o,f:animal(o,critters[i],i===0?1.2:.86)});
         }
         const {o,f}=friends.get(i);o.visible=true;
-        const a=d.friend,answer=(a.nod||0)/.59;
+        const answer=(a.nod||0)/.59;
         const greet=sin(PI*min(1,max(0,((a.hello||0)-.56)/1.22)));
         const hop=sin(PI*answer)+greet;
         const flying=[0,1,7].includes(i);

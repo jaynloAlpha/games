@@ -299,7 +299,7 @@
       const amount=flight(),drift=.004*g.x/aspect;
       drops.visible=wet>.01;
       if(drops.visible){
-        const n=Math.min(seeds.length,Math.floor((354+280*game.nature.storm)*area*amount));
+        const n=Math.min(seeds.length,Math.floor((354+280*game.nature.storm)*area*amount*game.quality.density));
         rain.setDrawRange(0,n*2);streak.uniforms.weight.value=wet;
         for(let i=0;i<n;i++){
           const [u,v,k]=seeds[i],d=.61+.91*k,j=i*6;
@@ -312,7 +312,7 @@
       }
       flurry.visible=frost>.01;
       if(flurry.visible){
-        const n=Math.min(860,Math.floor((94+219*l.rain)*area*amount));
+        const n=Math.min(860,Math.floor((94+219*l.rain)*area*amount*game.quality.density));
         flakes.setDrawRange(0,n);
         flurry.material.uniforms.weight.value=frost*(.63+.34*l.rain);
         flurry.material.uniforms.pixel.value=ratio;
@@ -371,6 +371,7 @@
     const pets=l.animals.filter(a=>a.key!=='Minnow').map(a=>{
       const m=a.species?T.liveAnimal(a.species):spawn(a.key);
       if(a.species)scene.add(m);
+      m.userData.bystander=true;
       if(a.key==='Duck')T.duckCoat(m,a.coat);
       m.scale.multiplyScalar(a.scale);
       return {a,m,feet:[0,1,2,3].map(k=>m.getObjectByName(a.key+'Foot'+k)),
@@ -425,11 +426,47 @@
       m.rotation.y=i*2.38;m.scale.setScalar(k);return m;
     });
     const parasols=actors.map((_,i)=>spawn(['UmbrellaSage','Umbrella','UmbrellaRose'][i%3]));
+    for(const m of parasols)m.userData.bystander=true;
     const web=footprint();
     const footprints=Array.from({length:24},()=>{
       const m=new G.Mesh(web,new G.MeshBasicMaterial({transparent:true,depthWrite:false}));
       m.rotation.x=-PI/2;scene.add(m);return m;
     });
+    // Hoof pairs and small pads fade as wet soil dries. This trail is
+    // visual only, separate from the goose prints that residents investigate.
+    const paw=new G.InstancedMesh(new G.CircleGeometry(1,6),
+      new G.MeshBasicMaterial({color:0x492816,transparent:true,depthWrite:false,opacity:.34}),96);
+    paw.frustumCulled=false;paw.count=0;scene.add(paw);
+    const print=new G.Object3D(),traces=[],last=new WeakMap();
+    const animals=[game.nature.fox,...l.animals.filter(a=>['Dog','Sheep','Cat'].includes(a.key))];
+    function pawprints(){
+      const now=game.time;
+      if(l.damp>.22)for(const a of animals){
+        if(!near(a,14)||a.speed<.28||a.caught||a.hiddenUntil>now)continue;
+        const old=last.get(a);
+        if(old&&T.dist(a,old)<.52)continue;
+        const hoof=a.key==='Sheep',side=old?-old.side:1;
+        const p={x:a.x,z:a.z,side,yaw:a.yaw,t:now,hoof};
+        last.set(a,p);
+        if(game.map.wet(a.x,a.z)||T.bridge(a.x,a.z))continue;
+        p.y=game.map.floor(a.x,a.z)+.036;traces.push(p);
+      }
+      while(traces.length&&(now-traces[0].t>5||traces.length>24))traces.shift();
+      paw.count=0;
+      for(const p of traces){
+        const c=cos(p.yaw),s=sin(p.yaw),k=1-T.smooth(1.9,5,now-p.t);
+        print.rotation.set(-PI/2,p.yaw,0,'YXZ');
+        for(let j=0;j<(p.hoof?2:4);j++){
+          const x=.13*p.side+(p.hoof?.041*(j*2-1):j?(j-2)*.053:0),z=p.hoof?0:j?.064:0;
+          const u=p.x+x*c+z*s,v=p.z+z*c-x*s;
+          print.position.set(u,p.y,v);
+          const r=p.hoof?.032:j?.026:.051;
+          print.scale.set(k*r,k*(p.hoof?.079:r),1);print.updateMatrix();
+          paw.setMatrixAt(paw.count++,print.matrix);
+        }
+      }
+      paw.visible=!!paw.count;if(paw.visible)paw.instanceMatrix.needsUpdate=true;
+    }
     const weather=T.atmosphere(scene,game);
     const dust=new G.InstancedMesh(new G.IcosahedronGeometry(.055),new G.MeshBasicMaterial({
       transparent:true,depthWrite:false,color:0xffffff
@@ -479,6 +516,7 @@
           actors[i].obj.position.y+scale*(2.67+.027*sin(n.stride*2)),n.z+z*cos(n.yaw)-x*sin(n.yaw));
         m.rotation.set(-.056,n.yaw,.184+.025*cos(n.stride),'YXZ');
       });
+      pawprints();
       footprints.forEach((m,i)=>{
         const p=l.prints[l.prints.length-1-i];m.visible=!!p;
         if(!p)return;

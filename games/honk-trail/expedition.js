@@ -65,7 +65,7 @@
     }
     function slide(dt,input){
       const p=W.ways[19],v=a.slip;
-      if(e.flight||g.quiet||g.route.length||!l.nature.frozen(g.x,g.z)&&(abs(g.x-p.x)>2.34||abs(g.z-p.z+7)>8.2)){
+      if(e.flight||l.home.grip||g.quiet||g.route.length||!l.nature.frozen(g.x,g.z)&&(abs(g.x-p.x)>2.34||abs(g.z-p.z+7)>8.2)){
         v.x=v.z=0;return null;
       }
       const f=1-Math.exp(-dt*(input?3.2:1.23));
@@ -120,7 +120,7 @@
           const old=a.hoist;a.hoist+=dt;
           if(old<1.2&&a.hoist>=1.2)sound('clatter');
           if(old<2.8&&a.hoist>=2.8&&a.caught){
-            sound('chime');burst(crane,'gold');e.wind=max(e.wind,36);
+            sound('chime');burst(crane,'gold');e.wind=max(e.wind,36);l.legacy.hoist();
           }
           if(a.hoist>6.1){a.hoist=0;a.caught=false;}
         }

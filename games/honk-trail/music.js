@@ -40,8 +40,8 @@
   }
 
   function scene({flight,chase,region,area}){
-    if(flight)return 24;
-    if(chase)return 25;
+    if(flight)return 25;
+    if(chase)return 24;
     if(region===4)return 13;
     if(region===2||region<0&&area===6)return 8;
     return 1;
@@ -95,11 +95,11 @@
     function change(id,now){
       const prev=active,cue=cues[id],next=buffers.get(id);
       const old=prev&&cues[prev.id];
-      const duration=!prev ? 1.05 : id===25 ? .82 : id===24 ? 1.42 : prev.id>=24 ? 1.88 : 2.35;
+      const duration=!prev ? 1.05 : id===24 ? .82 : id===25 ? 1.42 : prev.id>=25 ? 1.88 : 2.35;
       const power=old?.bpm===cue.bpm?1.08:1.55;
       const beat=60/cue.bpm;
       // Resume on the next beat of the old phrase, even after eviction.
-      // A chase can end before the guitar introduction reaches the chase motif.
+      // Feather Flight enters on its first full phrase after the intro.
       const savedBeat=positions.has(id)?Math.ceil(positions.get(id)/beat):(cue.entryBar||0)*4;
       const pickup=Math.min(.08,cue.beat);
       let offset=cue.beat-pickup+savedBeat*beat;
@@ -112,7 +112,7 @@
         const middle=pickup+Math.round((duration*.5-pickup)/beat)*beat;
         const phase=time+middle-prev.time+prev.offset-old.beat;
         const wait=Math.ceil(phase/step)*step-phase;
-        if(wait<=(id===25 ? .19 : .42))time+=wait;
+        if(wait<=(id===24 ? .19 : .42))time+=wait;
         else offset+=step-wait; // Pick up inside the silent end of the fade.
         const end=time+duration;
         const pos=prev.offset+end-prev.time;
@@ -161,7 +161,7 @@
       if(active?.id===id||now<busyUntil)return;
       // Release a chase/flight even when landing across a region boundary.
       const returning=active?.id>=24&&id<24;
-      const dwell=!active ? 0 : id===25 ? .13 : id===24 ? .55 : returning ? .18 : 1.55;
+      const dwell=!active ? 0 : id===24 ? .13 : id===25 ? .55 : returning ? .18 : 1.55;
       if(!buffers.has(id)){
         if(!loading&&now>=(retry.get(id)||0)&&now-since>=Math.min(dwell,.12))return load(id);
         return;

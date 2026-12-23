@@ -67,7 +67,7 @@
     let seed=123;
     const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
     const map=game.map;
-    const mobile=matchMedia("(pointer:coarse)").matches||innerWidth<620;
+    const mobile=game.quality.profile!=='pc';
     const terrain=T.turf(scene,game,mobile);
     const roads=[];
     function road(nodes,w){
@@ -170,7 +170,7 @@
     let prev=0,wasCalling=false;
     return function update(p,time,range){
       const dt=T.clamp(time-prev,0,.05);prev=time;
-      drawGrass(p,Math.min(range,mobile?10:15));
+      drawGrass(p,Math.min(range,(mobile?10:15)*Math.sqrt(game.quality.density)));
       if(rotor)rotor.rotation.z+=Math.min(.1,time-(rotor.userData.last??time))*(game.life.active('wind')?2.31:.42);
       if(rotor)rotor.userData.last=time;
       drawBrook(p,time,range);

@@ -1,8 +1,37 @@
-# 嘎嘎山道 · 水落钟鸣
+# 嘎嘎山道 · 山谷归家节
 
 从石泉广场出发，沿溪去苹果农庄，也可以绕到面包街、邮局小巷、风车牧场、森林营地和湖畔码头。七个区域共用一张地图，途中不用切换场景。旧版仍可从 [classic.html](classic.html) 进入。
 
 制作过程与提示词记录见 [docs/honk-trail-prompt-process.md](../../docs/honk-trail-prompt-process.md)。
+
+## 第二十七版 · 山谷归家节
+
+八座大灯全亮后，等最后一段乐声结束，再从地图选择 **山谷归家节**，大鹅会回到石泉广场。走到花圈里按空格嘎一声，也可以点 **拍合影**。走出花圈可以取消倒数。合影存入本机相册，拍完仍可继续旅行，回来再开节。
+
+来客会带上当地的礼物。帮过的人家越多，广场上的花饰、羊群和小鸭就越多。帮过矿山、雾林和雪地的人家，或解开相应洞窟，三位来客也能赶来。邮差的展板会放上最近两张旅行照片。结交的伙伴会到芦苇鹅窝附近小住。
+
+| 再去哪里 | 做什么 | 下次能看到什么 |
+| --- | --- | --- |
+| 高脚渔湾 | 转动两岸的绞盘 | 合拢的栈桥能直接走过水面 |
+| 沉钟水殿 | 排水、探访旧街，在路口挂灯 | 摆渡人先回来，接下来两个清晨会有其他人家迁回，可在街上休息、前往渔湾 |
+| 鹭影苇荡 | 帮小鸭归队，或解开小鸭过岗 | 清晨后会有雏鸭跟着大鸭，听见鹅叫会靠过来 |
+| 双月湖 | 在渔村完成水下解网 | 湖里多一群可以捕捉的青背鲤和金鳍锦鲤 |
+| 石泉广场 | 帮忙送粉或帮面包师做事 | 第二天多一辆点心车，每天能吃一份蜂蜜面包 |
+| 天车矿井 | 看准摆动的配重下斗 | 矿井东侧的风索能带大鹅飞往余烬炉台 |
+
+这里的清晨按游戏内时间计算。旧存档可以继续玩，桥、引路灯、风索和归家节记录随进度保存。照片最多保留六张，存在当前浏览器中。
+
+## 第二十六版 · 芦岸小筑
+
+旧存档可以直接继续。沿面包街往南走，到湖西岸的芦苇鹅窝，按 **E** 或点互动键打开院子。
+
+- **先做竹风铃**　窝西边的木柴堆能捡枝，鸟群旁能拾绒。再往西走，有晾衣绳和一小片花。用过的材料点在下一次清晨恢复。
+- **搬家和陈列**　选好物件后叼着走，按 **R** 或点「转向」，绿圈内按 **E** 放下。放下才扣材料。对已有布置也能用同样的操作搬动。带回窝边收起可取回建材，走远则取消本次移动。六个陈列格和院里共用同一份收藏。
+- **院里的用途**　浅池能洗泥、降温，坐在野餐垫或棚下可以小睡。伙伴会过来玩，雨天会找棚避雨。可以从八区带回菌菇和植物移栽。古代零件、熔铜片或两枚遗址碎片能修水车，浇灌花圃并拍下旧渡口。
+- **古谱和飞羽**　去沉钟水殿、雪埋旧驿深处或完成暮钟石窟，再到装扮页选旋律，长按嘎叫演奏。集风羽或找到鱼鹰羽、雪雀羽，能改变尾羽和飞行节奏。
+- **伙伴**　来客页列出每位伙伴喜欢的纪念品。完成聚落故事后，在地图里选择随行伙伴。到附近嘎叫，蜜蜂会采粉，枫鸟会找出缺声的鸟，小鸭会汲水，牧犬能赶羊，岩蜥能推石，松鼠能安抚猫头鹰，雪兔能抖落积雪，月光蝶会提示五瓣星图的下一步。原有的单人解法都保留。
+
+雨后小路会渐渐干燥，留意动物足印和檐下的水滴。路过林地和山脊时镜头会调整，转动视角或缩放可接管镜头。三座洞穴里的嘎叫各有回声。飞行用《Feather Flight》，追逐用《Goose Chase》。
 
 ## 第二十五版 · 水落钟鸣
 
@@ -98,8 +127,8 @@
 | 石泉广场、其余村落和野外 | 01 · Goose Adventure |
 | 湖畔码头、白鹭泽 | 08 · Lakeside Village |
 | 琥珀峡和矿坊 | 13 · Amber Mine |
-| 持续乘风飞行 | 24 · Goose Chase |
-| 被附近村民追赶 | 25 · Feather Flight |
+| 持续乘风飞行 | 25 · Feather Flight |
+| 被附近村民追赶 | 24 · Goose Chase |
 
 点右上角的齿轮 可单独调节配乐。潜水、夜晚和听音机关附近，音乐会自动放轻。进入洞穴，地面乐曲渐隐。第二十一版为三座洞窟各配了一段器乐旋律，试音时会让出空间。单文件版已包含五首音乐，网页版会随当前版本一起缓存。
 
@@ -372,6 +401,9 @@ node art-source/honk-trail/test-feedback.cjs
 node art-source/honk-trail/test-roofs.cjs
 node art-source/honk-trail/test-ecology.cjs
 node art-source/honk-trail/test-living.cjs
+node art-source/honk-trail/test-home.cjs
+node art-source/honk-trail/test-legacy.cjs
+node art-source/honk-trail/test-endurance.cjs
 node art-source/honk-trail/test-seasons.cjs
 node art-source/honk-trail/test-audio.cjs
 node art-source/honk-trail/test-music.cjs
@@ -379,5 +411,5 @@ node art-source/honk-trail/test-ui.cjs
 python art-source/honk-trail/release.py
 python art-source/honk-trail/release.py --check
 node art-source/honk-trail/test-cache.cjs
-python art-source/honk-trail/bundle.py honk-valley-25.html
+python art-source/honk-trail/bundle.py honk-valley-27.html
 ```

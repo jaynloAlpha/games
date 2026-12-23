@@ -305,6 +305,7 @@
       const timer=[];
       for(let i=-1;i<2;i++)timer.push(ball(m,gold,i*.15,1.19,.27,.05));
       return t=>{
+        m.visible=!game.legacy.festival.active;
         lamp.visible=photo.active;lamp.scale.setScalar(photo.exposure?1+.54*sin(t*13):1);
         timer.forEach((u,i)=>u.visible=photo.active&&i<photo.ready&&photo.exposure<i+1);
         flash.visible=photo.flash>0;flash.scale.setScalar(1+(.48-photo.flash)*2);

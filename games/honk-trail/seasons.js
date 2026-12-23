@@ -38,14 +38,16 @@
       return null;
     }
     function wet(x,z){
+      if(l.legacy?.deck(x,z)!=null)return false;
       const y=level(x,z);
       return y===null?T.wet(x,z):!frozen(x,z)&&T.land(x,z)<y;
     }
     function floor(x,z){
+      const deck=l.legacy?.deck(x,z);if(deck!=null)return deck;
       const y=level(x,z);
       return y===null?T.floor(x,z):max(T.land(x,z),y+.005);
     }
-    function footing(x,z){return level(x,z)===null?W.footing(x,z):floor(x,z);}
+    function footing(x,z){return l.legacy?.deck(x,z)??(level(x,z)===null?W.footing(x,z):floor(x,z));}
     function track(p,target,v,dt){
       const dx=target.x-p.x,dz=target.z-p.z,d=hypot(dx,dz),k=min(d,v*dt)/max(.001,d);
       const x=p.x+dx*k,z=p.z+dz*k;

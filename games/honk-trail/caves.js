@@ -302,7 +302,7 @@
       if(!c.active){if(sites.includes(p)&&dist(g,p)<=p.range+.18)enter(p);return;}
       if(c.opening||c.travel||c.cool>0)return;
       if(input==='use'&&p)input=p.key;
-      if(input==='call'){g.honk=.74;sound('honk');}
+      if(input==='call'){g.honk=.74;sound('honk');send('caveEcho',i);}
       if(input==='wing'){l.flap=.83;sound('wings');}
       if(!p||!available(p)||dist(g,p)>p.range+.18){
         if(input==='use')note(hint(c.help++>0));

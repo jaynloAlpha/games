@@ -72,12 +72,12 @@ function player(){
   await p.run(11.1,35,{...flight,...chase});
   await p.run(14.6,10,mine);
   await p.run(15.6,10,flight);
-  assert.deepEqual(p.starts.map(s=>s.id),[1,8,24]);
+  assert.deepEqual(p.starts.map(s=>s.id),[1,8,25]);
   await p.run(16.6,45,mine);
   await p.run(21.1,30,chase);
   await p.run(24.1,40);
-  assert.deepEqual(p.starts.map(s=>s.id),[1,8,24,13,25,1]);
-  assert(p.starts[4].offset>25&&p.starts[4].offset<27);
+  assert.deepEqual(p.starts.map(s=>s.id),[1,8,25,13,24,1]);
+  assert(p.starts[2].offset>25&&p.starts[2].offset<27);
   assert(p.starts[5].offset>6,'returned to the intro');
   for(const [j,s] of p.starts.entries()){
     const samples=s.gain.points;
@@ -111,11 +111,11 @@ function player(){
   q.step(.2,flight);
   finish();await late;
   await q.run(.4,30,flight);
-  assert.deepEqual(q.starts.map(s=>s.id),[24]);
+  assert.deepEqual(q.starts.map(s=>s.id),[25]);
   q.errors.add(13);
   await q.run(3.4,60,mine);
-  assert.deepEqual(q.starts.map(s=>s.id),[24,1]);
-  assert.deepEqual(q.requests,[8,24,13,1]);
+  assert.deepEqual(q.starts.map(s=>s.id),[25,1]);
+  assert.deepEqual(q.requests,[8,25,13,1]);
   const r=player();
   r.errors.add(1);
   await r.run(0,20,{disabled:true});

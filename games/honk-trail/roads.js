@@ -223,8 +223,11 @@
         }else if(q.word&&(s.k!==6||s.progress))list.push(q);
       }
     }
+    function starMask(j,self){
+      return (1<<((j+4)%5))|(1<<((j+1)%5))|(self?1<<j:0);
+    }
     function toggle(s,j,self){
-      const mask=(1<<((j+4)%5))|(1<<((j+1)%5))|(self?1<<j:0);
+      const mask=starMask(j,self);
       s.bits^=mask;
       s.parts.forEach((o,i)=>{o.on=!!(s.bits&(1<<i));if(mask&(1<<i))o.pulse=.62;});
       if(s.bits===31)done(s);else sound('petal1');
@@ -281,7 +284,7 @@
           break;
         case 5:
           if(call){
-            const fail=[b,c].filter((q,i)=>hat.at!==q&&!shield(g,q,i?f:d));
+            const fail=[b,c].filter((q,i)=>hat.at!==q&&!(s.hush===q&&s.until>s.age)&&!shield(g,q,i?f:d));
             fail.forEach(q=>flash(q,'leaf','chirp'));
             if(!fail.length&&dist(g,a)<3.72){flash(a);done(s);}
             else if(dist(g,a)>=3.72)send('field','钟声太远了');
@@ -329,6 +332,71 @@
       s.radius=min(.76,s.radius+step*.12);
       q.x=x;q.z=z;
       if(s.radius>.59&&dist(q,goal)<1.23){flash(goal,'flour');done(s);}
+    }
+    // A helper handles a single physical step or points to a clue. The
+    // original completion checks and all solo solutions remain in charge.
+    function starHint(bits){
+      const queue=[{bits}],seen=new Set([bits]);
+      for(const q of queue){
+        for(let j=0;j<5;j++)for(const call of [false,true]){
+          const b=q.bits^starMask(j,call);
+          if(seen.has(b))continue;
+          const first=q.first||{j,call};
+          if(b===31)return first;
+          seen.add(b);queue.push({bits:b,first});
+        }
+      }
+    }
+    function request(i){
+      const s=r.current;
+      if(!s||s.done||s.k!==[0,10,2,3,9,5,6,7][i])return;
+      const [a,b,c]=s.parts;
+      let target;
+      switch(i){
+        case 0:target=dist(g,a)<dist(g,b)?a:b;break;
+        case 1:target=s.parts[s.notes[s.progress]];break;
+        case 2:target=c;break;
+        case 3:if(!b.on)target=b;break;
+        case 4:if(!c.at&&s.carry!==c)target=c;break;
+        case 5:target=s.parts[5].at===b?c:b;break;
+        case 6:if(!s.progress)target=a;break;
+        case 7:target=s.parts[starHint(s.bits)?.j];break;
+      }
+      if(target)return {site:s,target};
+    }
+    function help({site:s,target:p,i}){
+      if(r.current!==s||s.done)return;
+      const [a,b,c,d]=s.parts;
+      switch(i){
+        case 0:{
+          if(!s.dust.includes(p)){
+            const slot=s.dust[0]?1:0;
+            s.dust[slot]=p;p.on=true;flash(p,'gold','petal1');
+          }
+          break;
+        }
+        case 1:if(p===s.parts[s.notes[s.progress]])flash(p,'leaf','chirp');break;
+        case 2:s.water=7;r.drip=7;flash(c,'blue','paddle');break;
+        case 3:
+          if(!b.on){b.target=d.on?s.parts[4]:d;b.flee=2.88;sound('bark');}
+          break;
+        case 4:
+          if(!c.at&&s.carry!==c){
+            s.pushTo=d.at===a?b:d.at===b?a:dist(a,g)<dist(b,g)?b:a;
+            sound('knock');
+          }
+          break;
+        case 5:s.hush=p;s.until=s.age+9;flash(p,'leaf','rustle');break;
+        case 6:if(!s.progress)strike(a,s);break;
+        case 7:{
+          const hint=starHint(s.bits);
+          if(hint&&s.parts[hint.j]===p){
+            flash(p,'gold',hint.call?'chirp':'knock');
+            send('field',hint.call?'在蝶光处嘎叫':'轻啄蝶光落下的那颗星',2);
+          }
+          break;
+        }
+      }
     }
     function puzzle(s,dt){
       const [a,b,c,d]=s.parts,p=s.p;
@@ -378,6 +446,15 @@
           }break;
         case 6:if(s.progress)roll(s,b,c,dt);break;
         case 9:
+          if(s.pushTo){
+            if(!c.at&&s.carry!==c){
+              travel(c,s.pushTo,2.73,dt);
+              if(dist(c,s.pushTo)<.062){
+                c.at=s.pushTo;c.x=c.at.x;c.z=c.at.z;flash(c,'leaf','knock');
+              }
+            }
+            if(c.at||s.carry===c)s.pushTo=null;
+          }
           for(const q of [a,b]){
             const weight=Number(dist(g,q)<1.09)+2*Number(c.at===q)+Number(d.at===q);
             if(q.mass!==weight&&weight===2)flash(q);
@@ -414,6 +491,6 @@
       }
       if(s)puzzle(s,dt);
     }
-    return Object.assign(r,{hearths,tap(q){if(!r.lock)strike(q);},tick,state,actions,skill,use,hint,replay});
+    return Object.assign(r,{hearths,request,help,tap(q){if(!r.lock)strike(q);},tick,state,actions,skill,use,hint,replay});
   };
 })(globalThis.Trail);

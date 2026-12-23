@@ -110,15 +110,15 @@
     }
     const texture=new G.CanvasTexture(sheet);texture.flipY=false;return texture;
   }
-  function sod(mask,brush,decor,plot){
+  function sod(mask,brush,decor,plot,weather){
     const streets=streetAtlas();
     const lamps=decor.filter(o=>o.model==='Lantern').map(o=>new G.Vector2(o.x,o.z));
     const mat=new G.MeshLambertMaterial();
     mat.onBeforeCompile=s=>{
       T.softLight(s);
-      Object.assign(s.uniforms,{roadPlot:plot,streets:{value:streets},hamlets:{value:T.wild.towns.map(b=>new G.Vector4(b.p.x,b.p.z,b.w/2,b.h/2))},wildGrass:{value:T.wild.regions.map(r=>new G.Color(r.grass).convertSRGBToLinear())},lanterns:{value:lamps},lampTime:T.night,paint:{value:mask},nap:{value:brush},fibers:{value:T.pigment()}});
+      Object.assign(s.uniforms,{weather,roadPlot:plot,streets:{value:streets},hamlets:{value:T.wild.towns.map(b=>new G.Vector4(b.p.x,b.p.z,b.w/2,b.h/2))},wildGrass:{value:T.wild.regions.map(r=>new G.Color(r.grass).convertSRGBToLinear())},lanterns:{value:lamps},lampTime:T.night,paint:{value:mask},nap:{value:brush},fibers:{value:T.pigment()}});
       s.vertexShader='varying vec2 hillside;varying vec2 patchXZ;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n patchXZ=position.xz;hillside=vec2(position.y,normal.y);');
-      s.fragmentShader='uniform vec3 roadPlot;uniform sampler2D streets;uniform vec4 hamlets[8];uniform vec3 wildGrass[8];uniform sampler2D paint,nap,fibers; uniform float lampTime;uniform vec2 lanterns['+lamps.length+'];varying vec2 hillside;varying vec2 patchXZ;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+      s.fragmentShader='uniform vec2 weather;uniform vec3 roadPlot;uniform sampler2D streets;uniform vec4 hamlets[8];uniform vec3 wildGrass[8];uniform sampler2D paint,nap,fibers; uniform float lampTime;uniform vec2 lanterns['+lamps.length+'];varying vec2 hillside;varying vec2 patchXZ;\n'+s.fragmentShader.replace('#include <map_fragment>',`
         vec2 p=patchXZ;
         vec4 field=texture2D(fibers,p*.064)-.5;
         vec4 tufts=texture2D(fibers,p*.43)-.5;
@@ -194,6 +194,10 @@
         vec3 earth=mix(vec3(.478,.241,.098),vec3(.829,.521,.237),clamp(.43+broad+tufts.r+.76*dirt.g,0.,1.));
         float chips=smoothstep(.157,.262,dirt.g+.5*tufts.b);
         earth*=1.+dirt.b*.31+tufts.b*.25-rut*.086-.42*chips;
+        float wornLane=smoothstep(.56,.97,mask.r)*worn;
+        float mud=weather.x*smoothstep(-.28,.12,field.r+tufts.g+.18*dirt.b);
+        earth*=1.-wornLane*(.076+.13*rut)-mud*vec3(.41,.39,.27);
+        earth+=vec3(.077,.112,.16)*mud*smoothstep(.09,.19,dirt.g+.21*field.b);
         earth+=vec3(.17,.112,.048)*smoothstep(.21,.37,dirt.b);
         vec3 ground=mix(grass,earth,trail)*(1.-fringe*.086*worn);
         float bluff=(1.-smoothstep(.65,.886,hillside.y+.094*broad))*openLand*smoothstep(1.,5.,hillside.x);
@@ -229,13 +233,17 @@
           ground*=1.-.12*smoothstep(3.65,5.33,dist)*(1.-smoothstep(5.47,7.11,dist));
         }
         float nearTree=mask.b;
-        float dapple=smoothstep(.01,.22,tufts.r+tufts.g+.46*field.g+.29*dirt.b);
+        float silt=(1.-smoothstep(-.24,.14,hillside.x+tufts.g*.15))*(1.-openLand);
+        ground=mix(ground,vec3(.195,.134,.068)*(1.+.47*broad),silt*.84);
+        ground*=1.-.095*mud;
+        float leaves=sin(weather.y*.65+p.y*1.4+field.r*5.)*.04;
+        float dapple=smoothstep(.01,.22,leaves+tufts.r+tufts.g+.46*field.g+.29*dirt.b);
         float glade=nearTree*(.32+.24*field.g-.49*dapple);
         float roots=smoothstep(.72,.98,mask.g+tufts.g*.33);
         ground=mix(ground,vec3(.221,.12,.062)*(1.+tufts.g+dirt.b*.61),roots*.78);
         ground*=1.-mask.g*vec3(.52,.55,.37);
         ground*=1.-glade*vec3(1.18,.75,.26);
-        ground+=vec3(.16,.119,.011)*dapple*(.12+nearTree)*(1.-mask.g);
+        ground+=vec3(.16,.119,.011)*dapple*(1.-weather.x*.8)*(.12+nearTree)*(1.-mask.g);
         if(lampTime>.01){
           float warm=0.;
           for(int i=0;i<${lamps.length};i++){
@@ -346,7 +354,8 @@
         float contact=1.-smoothstep(.23,.63,length(delta));
         float gust=.022*sin(position.z*2.3+position.x+breeze*2.7)+.013*cos(position.x*5.1-breeze*3.6);
         transformed.xz+=growth*(vec2(gust,.34*gust)+contact*delta*.42);
-        transformed.y-=growth*.073*contact;
+        float clump=.054*sin(position.x*1.83+position.z*.57)+.033*cos(position.z*2.1);
+        transformed.y+=growth*(clump-.079*contact);
       `);
       s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n normal=normalize(normal*faceDirection);');
     };
@@ -429,11 +438,13 @@
     const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
     const map=groundMask(mobile);
     flagstones(scene,rand);
+    const weather={value:new G.Vector2()};
     const plot={value:new G.Vector3(1e4,1e4,-1)};
-    return {road:map.road,material:()=>sod(map.finish(game.map),nap(rand),game.map.decor,plot),
+    return {road:map.road,material:()=>sod(map.finish(game.map),nap(rand),game.map.decor,plot,weather),
       seed:(...args)=>{
         const paint=verges(scene,game,mobile,rand,...args);
         return (p,t)=>{
+          weather.value.set(Math.max(game.life.rain,game.life.damp||0),t);
           const site=game.trip.near.find(q=>(q.kind==='riddle'||q.pass)&&T.dist(q,p)<64);
           if(site)plot.value.set(site.x,site.z,site.pass?20+site.i*3+site.j:site.riddle);
           else plot.value.set(1e4,1e4,-1);

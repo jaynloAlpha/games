@@ -308,7 +308,7 @@
       if(!cache.has(a.id))cache.set(a.id,{used:0,items:[]});
       const pool=cache.get(a.id),i=pool.used++;
       if(!pool.items[i]){
-        const m=T.liveAnimal(a.id);scene.add(m);
+        const m=T.liveAnimal(a.id);m.userData.bystander=true;scene.add(m);
         pool.items.push({m,size:m.scale.x});
       }
       const {m,size}=pool.items[i];

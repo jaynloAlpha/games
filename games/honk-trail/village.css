@@ -240,4 +240,10 @@ summary{line-height:44px;color:var(--pine);font-weight:700}
  .back{min-height:32px}
  #routes button{font-size:14px}
 }
+@media(min-width:680px) and (min-height:520px){
+  html[data-device=tablet] #app.touch #play header button{width:48px;height:48px}
+  html[data-device=tablet] #app.touch #stick{width:132px}
+  html[data-device=tablet] #app.touch #uses button{min-height:48px}
+  html[data-device=tablet] #app.touch #places button{min-height:46px}
+}
 @media(prefers-reduced-motion:reduce){button{transition:none}}

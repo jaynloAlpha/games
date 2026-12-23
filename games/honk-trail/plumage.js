@@ -177,7 +177,7 @@
       }
     }
     function longCall(){
-      body.long=.91;sound('longHonk');emit(g,15);protect();l.stories.call(true);
+      body.long=.91;sound('longHonk');emit(g,15);protect();l.stories.call(true);l.home.call(true);
       if(e.towns.friend){e.towns.friend.hello=3;e.towns.friend.reply=.73;}
       const p=T.wild.passAt(g.x,g.z);
       if(p&&[1,7,10,11,12,17,19].includes(p.i*3+p.j)||T.wild.climate(g.x,g.z,4)>.58||dist(g,sites.clock)<5){
@@ -207,7 +207,21 @@
       body.grip=body.aim=body.brood=null;
     }
 
+    let skidX=0,skidZ=0;
     function glide(dt,input){
+      // A muddy sprint carries momentum through a sharp turn. The regular
+      // collision solver still owns every centimetre, including the slide.
+      body.skid=max(0,(body.skid||0)-dt*4.8);
+      if(input&&body.mud>.69&&free()&&!body.low&&!g.quiet&&!wet(g.x,g.z)){
+        const speed=body.speed||0,len=max(.01,hypot(input.x,input.z));
+        if(!body.skid&&speed>5&&g.rush&&(input.x*sin(g.yaw)+input.z*cos(g.yaw))/len<.48){
+          skidX=sin(g.yaw);skidZ=cos(g.yaw);body.skid=1;sound('splash');say(g,'leaf',3);
+        }
+        if(body.skid){
+          const f=body.skid*.81;
+          return {x:f*skidX+(1-f)*input.x/len,z:f*skidZ+(1-f)*input.z/len,speed:4.13-.86*f};
+        }
+      }else body.skid=0;
       if(!body.low||!input||!free()||wet(g.x,g.z)){body.slide=0;return;}
       const {x,z}=g,fx=map.floor(x-.5,z)-map.floor(x+.5,z),fz=map.floor(x,z-.5)-map.floor(x,z+.5);
       const grade=hypot(fx,fz),down=(fx*input.x+fz*input.z)/max(.001,grade);

@@ -25,6 +25,16 @@
     // Only allocate swimmers within sight. The same positions drive the
     // water shader, the catch test and the mouth attachment.
     function pools(t){
+      const p=W.ways[23],stocked=life.legacy?.coast&&dist(g,p)<20;
+      // Spawn the rescued fish in the actual catchable pool. Keep existing
+      // fish and their release timers intact while moving between the banks.
+      if(stocked&&!field.some(a=>a.rescued)){
+        while(field.length>2)field.pop();
+        for(const d of [-1,1]){
+          const b=pos(p.x+5.6*d,p.z-6.32);
+          field.unshift(size({...b,base:b,phase:1+d,yaw:0,stride:0,i:'moon'+d,key:'Minnow',rescued:true},d>0?3:2,.76));
+        }
+      }
       if(Math.abs(lastX-g.x)+Math.abs(lastZ-g.z)<6)return;
       lastX=g.x;lastZ=g.z;
       for(let i=field.length-1;i>=0;i--)if(dist(g,field[i])>21)field.splice(i,1);

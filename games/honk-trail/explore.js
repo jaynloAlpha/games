@@ -561,6 +561,6 @@
       if(solved.has(13))vaults[13].key=2;
       if(solved.has(15))vaults[15].ropes.fill(false);
     }
-    return Object.assign(f,{actions,tick,use,skill,save,restore,wear,unlocked,busy,listen});
+    return Object.assign(f,{actions,tick,use,skill,save,restore,wear,collect,unlocked,busy,listen});
   };
 })(globalThis.Trail);

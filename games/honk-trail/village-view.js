@@ -123,7 +123,12 @@
     };
   };
   async function view(canvas,game,progress){
-    const low=matchMedia("(pointer:coarse)").matches||innerWidth<620;
+    const quality=game.quality.configure({
+      tablet:/iPad/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,
+      touch:matchMedia("(pointer:coarse)").matches,width:innerWidth,height:innerHeight
+    });
+    const low=quality.profile!=='pc';
+    document.documentElement.dataset.device=quality.profile;
     const renderer=new G.WebGLRenderer({canvas,antialias:!low,alpha:false,powerPreference:'high-performance'});
     renderer.outputEncoding=G.sRGBEncoding;
     renderer.shadowMap.enabled=true;renderer.shadowMap.type=G.PCFSoftShadowMap;
@@ -290,6 +295,7 @@
     const colors={leaf:0xbdda55,flour:0xfff7e0,pink:0xff6c66,gold:0xffd35a,apple:0xef3720,blue:0x7ce7ff,call:0xfff5ce};
     const paints={};
     function burst(p,col,n=14){
+      n=Math.max(0,Math.min(n,quality.particles-particles.length));
       paints[col]??=new G.MeshBasicMaterial({color:new G.Color(colors[col]).convertSRGBToLinear()});
       for(let i=0;i<n;i++){
         const a=i*6.283/n+Math.random()*.32;
@@ -493,37 +499,53 @@
 
     }
 
-    let x=5,z=2,lookY=.75,half=6,zoom=1,width=1,height=1,ratio=low?1.15:1.5,slow=0,fast=0;
+    let x=5,z=2,lookY=.75,half=6,zoom=1,width=1,height=1,ratio=quality.ratio;
     const ray=new G.Raycaster(),mouse=new G.Vector2();
     let needsDraw=false;
     function resize(){
       needsDraw=true;
       width=Math.max(1,canvas.clientWidth);height=Math.max(1,canvas.clientHeight);
-      const pixels=Math.sqrt((low?2250000:4800000)/(width*height));
-      renderer.setPixelRatio(Math.min(devicePixelRatio||1,ratio,pixels));renderer.setSize(width,height,false);
+      const pixels=Math.sqrt(quality.pixels/(width*height));
+      ratio=Math.min(quality.ratio,pixels,(devicePixelRatio||1)*[1,.88,.76][quality.tier]);
+      renderer.setPixelRatio(ratio);renderer.setSize(width,height,false);
     }
     resize();window.addEventListener('resize',resize);
     window.visualViewport?.addEventListener('resize',resize);
     if(typeof ResizeObserver!=='undefined')new ResizeObserver(resize).observe(canvas);
     let veil=0;
     const follow=T.cameraFollow();
-    let altitude=0;
+    const grove=game.map.decor.filter(p=>p.model.startsWith('Tree'));
+    let altitude=0,forest=0,crest=0,manualFor=0,previousYaw=T.bearing,previousZoom=zoom;
+    let autoFrame=1;
     function camera(dt,intro,cover){
       const aspect=width/height,narrow=aspect<.92;
       const aim=follow(g,intro?0:dt,narrow,l.ride);
       x=cover?7.86:intro?g.x-(narrow?-.35:1.98):aim.x;
       z=cover?3.66:intro?g.z-(narrow?1.47:1.99):aim.z;
       const open=T.smooth(-6,18,T.wild.edge(g.x,g.z));
+      const manual=previousYaw!==T.bearing||previousZoom!==zoom;
+      previousYaw=T.bearing;previousZoom=zoom;
+      manualFor=manual?2.1:Math.max(0,manualFor-dt);
+      const blend=dt?1-Math.exp(-dt*3.6):1;
+      autoFrame+=((manualFor||g.rush?0:1)-autoFrame)*(dt?1-Math.exp(-dt*7):1);
+      if(manual&&game.trip.explore.panorama)game.trip.explore.panorama=0;
+      const range=T.wild.rangeAt(g.x,g.z);
+      const ridge=range?T.wild.ridgeHeight(range,g.x,g.z)/range.relief:0;
+      let weight=game.trip.canopy||0;
+      if(open<1)for(const tree of grove)weight+=1-T.smooth(3,10,T.dist(g,tree));
+      const guide=intro||roof.on?0:autoFrame;
+      forest+=(T.smooth(1.42,4.87,weight)*guide*(1-altitude)-forest)*blend;
+      crest+=(T.smooth(.58,.91,ridge)*guide-crest)*blend;
       altitude+=((game.trip.flight?1:0)-altitude)*(dt?1-Math.exp(-dt*4.3):1);
       const summit=T.wild.summits[T.wild.sector(g.x,g.z)];
       const relic=T.wild.relics.find(q=>T.dist(g,q)<13);
       const clearing=relic||game.trip.near.find(q=>q.kind==='riddle'&&T.dist(g,q)<10);
-      const survey=clearing&&!intro?(1-T.smooth(relic?4.75:3.3,relic?13:10,T.dist(g,clearing)))*(1-altitude):0;
+      const survey=clearing&&!intro?(1-T.smooth(relic?4.75:3.3,relic?13:10,T.dist(g,clearing)))*(1-altitude)*autoFrame:0;
       if(survey){
         x+=(clearing.x-x)*survey*(narrow?.82:.56);
         z+=(clearing.z-z-(relic?2.14:0))*survey*.56;
       }
-      const vista=(1-T.smooth(8,28,T.dist(g,summit)))*(1-altitude)*(1-survey);
+      const vista=(1-T.smooth(8,28,T.dist(g,summit)))*(1-altitude)*(1-survey)*autoFrame;
       const village=game.trip.towns.view?.p;
       const plaza=village?(1-T.smooth(6,15,Math.hypot(g.x-village.x,g.z-village.z+3.6)))*(1-altitude):0;
       if(plaza&&!intro){
@@ -561,6 +583,13 @@
           m.kind==='picnic'?1.39:m.level===5&&!panorama?1.3:0);
       }
       let target=base+extra+(Math.min(base,Math.max(2.78,2.06/aspect))-base)*reveal+overlook*6.41;
+      target+=(crest*(narrow?2.74:2.12)-forest*base*.101)*(1-survey)*(1-overlook)*(1-reveal);
+      const festival=game.legacy.festival;
+      if(festival.active&&!intro){
+        const k=autoFrame*T.smooth(0,1.9,festival.age)*(1-T.smooth(7,15,T.dist(g,game.legacy.plaza)));
+        target+=(Math.max(target,7.18/aspect,4.65)-target)*k;
+        x+=(9-x)*k*.67;z+=(5.26-z)*k*.68;
+      }
       // On portrait screens show both ends of the railway or walkway.
       // Ease back to the normal chase view as soon as the goose leaves it.
       if(narrow&&vistaWeight>0&&!intro){
@@ -574,7 +603,7 @@
       }
       const k=dt===0||intro?1:1-Math.exp(-dt*7);
       half+=(target-half)*k;
-      const elev=intro?.339:(narrow?.69:.567)+.14*(zoom-1)+.087*altitude+.111*plaza+(relic?.047:.298)*survey-.167*reveal-(narrow?.33:.253)*overlook;
+      const elev=intro?.339:(narrow?.69:.567)+.14*(zoom-1)+.044*forest-.123*crest+.087*altitude+.111*plaza+(relic?.047:.298)*survey-.167*reveal-(narrow?.33:.253)*overlook;
       const yaw=intro?-.409:T.bearing+overlook*(3.2-panorama)*.364;
       lookY+=((intro?game.map.floor(g.x,g.z)+1.04:(roof.y??game.map.floor(g.x,g.z))+.75+vistaWeight*1.57-altitude*.45+(relic?2.21*survey*(1-reveal):0)+vista*(summit.i===6?3.71:2.92))-lookY)*k;
       const y=lookY;
@@ -583,7 +612,9 @@
       cam.aspect=aspect;cam.updateProjectionMatrix();
       cam.position.set(x+r*sin(yaw),y+distance*sin(elev),z+r*cos(yaw));
       cam.lookAt(x,y,z);cam.updateMatrixWorld();
-      scene.fog.near=distance+5.2+open*6;scene.fog.far=distance+36-18*game.nature.mist+open*(low?14:32);
+      const dawn=1-T.smooth(11,84,l.clock);
+      scene.fog.near=distance+5.2+open*6-2.9*dawn;
+      scene.fog.far=distance+36-18*game.nature.mist+open*(low?14:32)+crest*15-dawn*7;
       // Snap the light in its own texel grid. Moving one metre at a time
       // made high-contrast leaf shadows crawl each time the camera followed.
       const span=half*aspect>20?72:half*aspect>11?46:28;
@@ -646,43 +677,45 @@
         }
         if(obj.visible&&!obj.userData.fixedWorld&&obj!==hero&&!obj.userData.posed)obj.updateMatrixWorld();
       }
-      daylight(focus,ratio>1,g.minnow?catchModel:g.holding?props[g.holding.id]:null,veil,output);
+      daylight(focus,ratio>1,g.minnow?catchModel:g.holding?props[g.holding.id]:null,veil,output,quality.density);
       for(const m of clipped)m.visible=true;
       clipped.length=0;
     }
     function render(dt,intro,cover){
       needsDraw=false;
+      if(!intro&&quality.step(dt))resize();
       if(cave.active){
         const t=game.time+cave.clock;
         pose(t,dt,!!l.dive||cave.wet());grotto.draw(t,dt,width/height,zoom);return;
       }
       if(intro)idle+=dt;
-      if(!intro&&dt>0){
-        const cap=low?1.15:1.5,min=low?.7:.8;
-        slow=dt>.041?slow+1:Math.max(0,slow-2);
-        fast=dt<.022?fast+1:0;
-        if(slow>=28&&ratio>min){ratio=Math.max(min,Math.min(devicePixelRatio||1,ratio)-.2);resize();slow=0;}
-        if(fast>=240&&ratio<cap){ratio=Math.min(cap,ratio+.1);resize();fast=0;}
-      }
       HonkStyle.uniforms.uTime.value=game.time+idle;
       animate(dt);T.artTime(game.time+idle,sun.intensity);camera(dt,intro,cover);draw();
     }
-    function postcard(group=false){
+    function postcard(group=false,past=false,festival=false){
+      const historic=past&&scene.getObjectByName('OldLanding');
       // A fixed landscape exposure even when the player is in portrait.
       // Never replace the live framebuffer, resize the canvas or steer the rig.
       const old=cam.clone(),w=960,h=600;
       // Expose from the lens, excluding the photographer and anything worn
       // behind it. Restore visibility even if reading the GPU target fails.
-      const omit=group?[scene.getObjectByName('PhotoTripod'),actors[0].obj,tools[0],
-        items.hat.state==='home'&&props.hat,dark[1].m].filter(m=>m&&m.visible):[];
+      const omit=(festival?[
+        scene.getObjectByName('PhotoTripod'),scene.getObjectByName('Countdown'),
+        ...actors.map(a=>a.obj),...tools,...birds,...sheep,...Object.values(props),
+        ...particles.map(p=>p.m),...cues.flatMap(q=>[q.ring,q.glint]),
+        ...scene.children.filter(m=>m.userData.bystander),...dark.slice(1).map(a=>a.m)
+      ]:group?[scene.getObjectByName('PhotoTripod'),actors[0].obj,tools[0],
+        items.hat.state==='home'&&props.hat,dark[1].m]:
+        past?[scene.getObjectByName('GooseYard'),hero,dark[0].m]:[]).filter(m=>m&&m.visible);
       for(const obj of omit)obj.visible=false;
       const print=new G.WebGLRenderTarget(w,h,{depthBuffer:false,encoding:G.sRGBEncoding});
       try{
+        if(historic)historic.visible=true;
         const feast=l.feastTime>0&&T.dist(g,sites.picnic)<4;
         const at=group?game.stories.photo.seats[1]:feast?sites.picnic:g;
         const lift=group?game.map.floor(at.x,at.z)+1.06:(feast?game.map.floor(at.x,at.z):hero.position.y)+.81;
-        const centre=new G.Vector3(at.x,lift,at.z);
-        const yaw=group?0:feast?.34:T.bearing,angle=group?.23:feast?.712:.565,focus=group?8.6:feast?12.2:13.6;
+        const centre=festival?new G.Vector3(9,1.45,5.16):past?new G.Vector3(-9.31,.81,22.36):new G.Vector3(at.x,lift,at.z);
+        const yaw=festival?0:past?.76:group?0:feast?.34:T.bearing,angle=festival?.22:past?.33:group?.23:feast?.712:.565,focus=festival?13.1:past?10:group?8.6:feast?12.2:13.6;
         const r=focus*cos(angle);
         cam.aspect=w/h;cam.fov=37;cam.updateProjectionMatrix();
         cam.position.set(centre.x+r*sin(yaw),centre.y+focus*sin(angle),centre.z+r*cos(yaw));
@@ -693,10 +726,15 @@
         const out=document.createElement('canvas');out.width=w;out.height=h;
         const ctx=out.getContext('2d'),pixels=ctx.createImageData(w,h);
         for(let j=0;j<h;j++)pixels.data.set(raw.subarray(j*w*4,(j+1)*w*4),(h-1-j)*w*4);
+        if(past)for(let i=0,d=pixels.data;i<d.length;i+=4){
+          const y=.32*d[i]+.57*d[i+1]+.11*d[i+2];
+          d[i]=y*.93+27;d[i+1]=y*.85+21;d[i+2]=y*.68+16;
+        }
         ctx.putImageData(pixels,0,0);
         return out.toDataURL('image/jpeg',.91);
       }finally{
         renderer.setRenderTarget(null);print.dispose();cam.copy(old);
+        if(historic)historic.visible=false;
         for(const obj of omit)obj.visible=true;
       }
     }

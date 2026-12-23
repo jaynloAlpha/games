@@ -189,7 +189,8 @@
       }
       return {x,z,ground,water};
     }
-    let lastX,lastZ;
+    let lastX,lastZ,lastRadius;
+    const pending=[],quality=game.quality;
     return (p,t)=>{
       for(let k=0;k<4;k++){
         const a=game.beak.field[k],v=poolFish.value[k];
@@ -197,16 +198,24 @@
         else v.set(a.x,a.z,sin(a.yaw),cos(a.yaw));
       }
       tide.value=t%2048;rushes.update();visitor.set(p.x,p.z);
-      const ci=W.ix(p.x),cj=W.iz(p.z),far=mobile?2:3;
-      if(ci!==lastX||cj!==lastZ){
-        lastX=ci;lastZ=cj;
+      const ci=W.ix(p.x),cj=W.iz(p.z),far=mobile||quality.tier===2?2:3;
+      if(ci!==lastX||cj!==lastZ||lastRadius!==far){
+        lastX=ci;lastZ=cj;lastRadius=far;
         const keep=new Set();
+        pending.length=0;
         for(let i=ci-far;i<=ci+far;i++)for(let j=cj-far;j<=cj+far;j++){
           if(i>=0&&i<3&&j>=0&&j<2)continue;
           const id=W.code(i,j);keep.add(id);
-          if(!chunks.has(id))chunks.set(id,add(W.originX(i),W.originZ(j)));
-          const a=chunks.get(id);
-          if(!a.cover&&abs(i-ci)<=1&&abs(j-cj)<=1)scatter(a);
+          // Never defer the floor under the goose or any adjacent tile.
+          // A second jump invalidates the old distant work immediately.
+          if(abs(i-ci)<=1&&abs(j-cj)<=1){
+            if(!chunks.has(id))chunks.set(id,add(W.originX(i),W.originZ(j)));
+            const a=chunks.get(id);
+            if(!a.cover)scatter(a);
+          }else if(!chunks.has(id)){
+            const x=W.originX(i),z=W.originZ(j);
+            pending.push({id,x,z,d:hypot(x+16-p.x,z+16-p.z)});
+          }
         }
         for(const [key,a] of chunks)if(!keep.has(key)){
           scene.remove(a.ground);a.ground.geometry.dispose();
@@ -214,7 +223,13 @@
           if(a.cover)for(const m of a.cover){scene.remove(m);m.dispose();}
           chunks.delete(key);
         }
+        pending.sort((a,b)=>b.d-a.d);
       }
+      for(let i=0;i<quality.upload&&pending.length;i++){
+        const {id,x,z}=pending.pop();
+        chunks.set(id,add(x,z));
+      }
+      quality.tiles=chunks.size;quality.pending=pending.length;
       // The water sheet spans several tiles. Move every tile of this basin
       // together, including the fringe where a tile centre lies on dry land.
       for(const a of chunks.values())if(a.water){
@@ -229,9 +244,9 @@
       for(const a of chunks.values())if(a.cover){
         const d=hypot(a.x+16-p.x,a.z+16-p.z);
         for(const m of a.cover){
-          m.visible=d<(mobile?29:37);
+          m.visible=d<(mobile?29:37)*Math.sqrt(quality.density);
           const k=m.userData.sprig;
-          if(k!==undefined)m.geometry=(d>24?distant:leaves)[k];
+          if(k!==undefined)m.geometry=(d>24*quality.density?distant:leaves)[k];
         }
       }
     };
@@ -392,8 +407,10 @@
       if(kind!=='PorchRose')prop(o,W.towns[i].deck?'DoorDeck':'DoorPavers',0,0,0,1);
       if(kind==='Workshop'){
         prop(o,'Shop'+key,0,0,0,1);
+        const trim=o.children.length;
         if(i!==4)prop(o,'Goods'+key,0,0,0,1);
         prop(o,'Crest'+key,-.98,3.174,3.239,.883);
+        o.userData.trim=o.children.slice(trim);
       }else prop(o,kind,0,0,0,1);
       return o;
     }
@@ -522,6 +539,7 @@
     const ruins=T.exploreView(scene,game,kit,mobile,part);
     const passes=T.wayView(scene,game,kit,mobile);
     const season=T.seasonView(scene,game,kit,mobile);
+    const haven=T.havenView(scene,game,kit,part,mobile);
     const district=T.districtView(scene,game,kit,mobile);
     const e=game.trip,g=game.goose,pools=new Map(),a=new G.Vector3(),b=new G.Vector3();
     let veil,u,v,p;
@@ -592,13 +610,15 @@
     }
     return function update(point,time,range){
       p=point;veil=0;u=cos(p.yaw);v=sin(p.yaw);
-      draw(p,time);seeds();season(time);
+      draw(p,time);seeds();season(time);haven(time);
+      e.canopy=0;
+      for(let j=0;j<Math.min(9,trees.length);j++)e.canopy+=1-T.smooth(3,10,T.dist(p,trees[j].q));
       for(const pool of pools.values())pool.used=0;
       for(const list of [trees,shrubs]){
-        const limit=list===trees?treeMax:mobile?21:43;
+        const limit=Math.round((list===trees?treeMax:mobile?21:43)*game.quality.density);
         for(let j=0;j<min(list.length,limit);j++){
           const {q}=list[j],{model,x,z,size,yaw}=q,d=T.dist(q,p);
-          const tree=list===trees,far=tree?min(range+14,52):22;
+          const tree=list===trees,far=tree?min(range+14,52):22*Math.sqrt(game.quality.density);
           if(d>far)continue;
           const scale=size*(1-T.smooth(far-6,far,d)),hit=1-T.smooth(.32,1.62,d);
           const o=take(model,x,z,tree?-.157:-.035,scale,yaw);
@@ -624,6 +644,10 @@
           if(d>=far)continue;
           const m=take(house.model,house.x,house.z,0,house.size*(1-T.smooth(far-6,far,d)),house.yaw,districtPlan.i);
           if(m.userData.sails)m.userData.sails.rotation.z=time*.69;
+          if(m.userData.trim){
+            const detail=d<(mobile?26:37)*game.quality.density*min(1,32/range);
+            for(const part of m.userData.trim)part.visible=detail;
+          }
         }
         for(const q of districtPlan.props){
           const d=T.dist(q,p),tree=q.model.startsWith('Tree'),far=tree?41:mobile?19:26;
