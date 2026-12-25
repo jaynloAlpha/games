@@ -533,17 +533,17 @@
         if(!view){view=buildSite(s);cache.set(site,view);}
         view.root.visible=true;view.paint(t);
       }
-      const s=r.current,dust=s?.k===0&&s.dust.some(Boolean),water=s?.k===2&&s.water;
+      const s=r.current,dust=s?.k===0&&s.dust.some(Boolean),water=!dust&&game.trip.roof.y===null&&r.drip&&!game.map.wet(g.x,g.z)?r.drip:0;
       const hot=!!r.heat,cold=!!r.snow;
       effects.visible=!game.trip.flight&&!!(hot||cold||dust||water);
       tail.visible=hot&&effects.visible;cap.visible=cold&&effects.visible;
       if(!effects.visible)return;
-      effects.position.set(g.x,T.wild.footing(g.x,g.z),g.z);effects.rotation.y=g.yaw;
+      effects.position.set(g.x,game.map.footing(g.x,g.z),g.z);effects.rotation.y=g.yaw;
       tail.position.set(0,.291+.049*sin(14*t),-.291);tail.scale.y=1.06+.19*sin(t*19);
       flecks.forEach((m,i)=>{
         const a=i*2.4+t*1.47,k=(t*1.54+i*.282)%1;
         const flower=dust&&s.dust[i%2];
-        m.visible=hot||cold||!!water||!!flower;
+        m.visible=hot||cold||water>0&&i<2+4*water||!!flower;
         m.material=colors[hot?0:cold?3:water?2:flower?.type==='poppy'?1:0].material;
         if(hot)m.position.set(.24*cos(a),.98+k*.85,-.669-k*.27);
         else if(cold&&r.impact)m.position.set(.878*sin(a),.47+2.66*k,cos(a));

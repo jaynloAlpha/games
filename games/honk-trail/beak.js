@@ -63,6 +63,20 @@
         const dx=shy?(a.x-g.x)*2.3:0,dz=shy?(a.z-g.z)*2.3:0;
         life.swim(a,a.base.x+1.43*Math.sin(r)+dx,a.base.z+.97*Math.cos(r*.69)+dz,shy?3.7:fast?2.48:1.68,dt);
       }
+      // Roast from the edge of a hearth, without stepping into the flame.
+      const fish=g.minnow;
+      if(fish&&!fish.cooked&&!trip.flight&&!life.ride){
+        const fire=road.hearths.find(p=>!p.doused&&!p.vent&&dist(g,p)<1.9);
+        if(fire&&g.speed<.35&&!wet(g.x,g.z)){
+          g.yaw=T.turn(g.yaw,T.angle(g,fire),1-Math.exp(-dt*6));
+          fish.warm=(fish.warm||0)+dt;
+          if(fish.warm>=1.45){
+            fish.cooked=true;fish.until=t+25;
+            send('sound','hiss');send('burst',g,'flour',6);
+            send('field','鱼烤好了，可以吃掉或分给猫',2.25);
+          }
+        }else fish.warm=0;
+      }
       if(g.minnow&&(trip.flight||life.ride||t>g.minnow.until))release(false);
     }
     function feeding(){
@@ -71,7 +85,9 @@
     }
     function release(offer){
       const a=g.minnow,meal=offer&&feeding();
+      if(a.cooked&&!meal){eat();return;}
       a.caught=false;g.minnow=null;g.peck=.38;
+      a.cooked=false;a.warm=0;
       const sameWater=wet(g.x,g.z)&&!trip.flight&&!life.ride&&
         ('i' in a?W.edge(g.x,g.z)>3:W.edge(g.x,g.z)<=0);
       if(meal){
@@ -93,16 +109,17 @@
     function eat(){
       const a=g.minnow,t=clock();
       if(!a||t<ready)return false;
-      g.minnow=null;a.caught=false;a.hiddenUntil=t+24;
+      const cooked=a.cooked;
+      g.minnow=null;a.caught=a.cooked=false;a.warm=0;a.hiddenUntil=t+24;
       Object.assign(a,a.base,{vx:0,vz:0});
-      g.swallow=t+.87;g.full=t+16;g.peck=.38;ready=t+.84;
+      g.swallow=t+.87;g.full=t+(cooked?36:16);g.peck=.38;ready=t+.84;
       life.eco.event('eat',g);send('sound','gulp');send('burst',g,'blue',6);
-      send('field','饱餐一顿 · 游得更快了',1.65);send('save');return true;
+      send('field',cooked?'暖乎乎的烤鱼 · 畅游更久':'饱餐一顿 · 游得更快了',1.65);send('save');return true;
     }
     function target(){
       if(trip.roof.y!==null||trip.cave.active)return;
       if(g.holding||life.ride||trip.flight||trip.explore.busy())return;
-      if(g.minnow)return {p:feeding()||g,type:'release',word:feeding()?'喂猫':wet(g.x,g.z)?'放生':'送回'};
+      if(g.minnow)return {p:feeding()||g,type:'release',word:feeding()?'喂猫':g.minnow.cooked?'吃烤鱼':wet(g.x,g.z)?'放生':'送回'};
       const dx=Math.sin(g.yaw),dz=Math.cos(g.yaw),t=clock(),water=wet(g.x,g.z);
       let best=Infinity,hit;
       function offer(p,type,word,r=1.42,extra=0){
@@ -171,7 +188,7 @@
       switch(type){
         case 'release':release(true);break;
         case 'fish':
-          p.caught=true;p.until=t+25;g.minnow=p;life.dive=0;
+          p.caught=true;p.cooked=false;p.warm=0;p.until=t+25;g.minnow=p;life.dive=0;
           send('burst',p,'blue',p.cm>=46?16:8);send('landed',p);break;
         case 'person':case 'local':
           p.yaw=angle(p,g);p.safe=t+2.16;p.react=1.54;p.nipped=t+.48;

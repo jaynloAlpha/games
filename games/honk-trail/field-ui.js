@@ -33,11 +33,11 @@
     if(cave.active)return {word:near?.word||'线索',object:near};
     if(game.home?.held)return {word:Math.hypot(g.x-game.sites.nest.x,g.z-game.sites.nest.z)<1.17?'收回':'放下',extra:'转向'};
     if(e.roof.on)return {word:'起飞'};
-    if(game.body?.grip)return {word:'松嘴'};
+    if(game.body?.grip||game.trails?.pull)return {word:'松嘴'};
     if(game.body?.brood)return {word:'起身'};
     if(game.stories?.basin.drag)return {word:'松嘴'};
-    if(g.minnow)return {word:hit?.word||'放生',extra:'吃鱼',object:hit?.p};
-    if(e.detour)return {word:'转往',object:e.detour,detour:true};
+    if(g.minnow)return {word:hit?.word||'放生',extra:g.minnow.cooked?hit?.word==='喂猫'?'吃烤鱼':null:'吃鱼',object:hit?.p};
+    if(e.detour)return {word:e.air?.back?'折返':'转往',object:e.detour,detour:true};
     if(l.ride)return {word:'下船'};
     const extra=hit&&hit.type!=='site'&&(hit.type!=='item'||hit.p.loud)?hit.word:null;
     if(near){

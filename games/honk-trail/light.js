@@ -77,6 +77,10 @@
           return clip.y*clip.x/(clip.y-(clip.y-clip.x)*depth);
         }
         vec3 eye(vec2 u){
+          // A nearest depth sample belongs to its texel centre. Otherwise
+          // the lower resolution contact pass darkens an entire scan line
+          // whenever two adjacent rays round to the same depth sample.
+          u=(floor(u/pixel)+.5)*pixel;
           return vec3((u*2.-1.)*lens,-1.)*eyeZ(u);
         }
     `;

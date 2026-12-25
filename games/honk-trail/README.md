@@ -1,8 +1,17 @@
-# 嘎嘎山道 · 山谷归家节
+# 嘎嘎山道 · 风过山径
 
 从石泉广场出发，沿溪去苹果农庄，也可以绕到面包街、邮局小巷、风车牧场、森林营地和湖畔码头。七个区域共用一张地图，途中不用切换场景。旧版仍可从 [classic.html](classic.html) 进入。
 
 制作过程与提示词记录见 [docs/honk-trail-prompt-process.md](../../docs/honk-trail-prompt-process.md)。
+
+## 第二十八版 · 风过山径
+
+从纸鸢驿出发，八条通往大灯的路上有 91 处山径小景、220 处可翻找的林下落叶和 21 片睡莲。潜入睡莲下可以借九秒顺流。它们不占地图图标。拾起的树枝、花、绒羽和布料可以带回鹅窝，重进游戏不会重复发放。
+
+- 白鹭泽的苔间泉可以游进去。上岸后轻步展翅，甩水让岸上的花开放。雨水和伙伴汲水也可以浇花。传火、融雪、灭火、烤鱼和洗掉泥巴都使用鹅身上或炉边的实际状态。
+- 雪绒峰的霜门可以助跑撞裂，也可以从左边的地热孔带来热气。试试衔藤后倒退、在钟下长鸣、落在高巢岩顶。坐船时展翅可以鼓风。轻步靠近记录过的鸣禽，长鸣会模仿附近的鸟声。
+- 飞起来后轻点 X 或「低飞」切换低空慢飞。按住 X 不推方向会盘旋，放开续飞。带方向按住 X 可贴地飞，冲刺会俯冲。按 F 收翅。自动飞行时按 E 或点「转往」「折返」可在沿途降落，再打开地图续程。前方出现另一个目标时，优先保留刚出现的目标。
+- 保留原存档键。路边机关记下已做的步骤，嘴里叼着的机关部件在重新进入时放回原位。山径小景、临时停靠和区域大灯分开记录。
 
 ## 第二十七版 · 山谷归家节
 
@@ -403,6 +412,7 @@ node art-source/honk-trail/test-ecology.cjs
 node art-source/honk-trail/test-living.cjs
 node art-source/honk-trail/test-home.cjs
 node art-source/honk-trail/test-legacy.cjs
+node art-source/honk-trail/test-passages.cjs
 node art-source/honk-trail/test-endurance.cjs
 node art-source/honk-trail/test-seasons.cjs
 node art-source/honk-trail/test-audio.cjs
@@ -411,5 +421,5 @@ node art-source/honk-trail/test-ui.cjs
 python art-source/honk-trail/release.py
 python art-source/honk-trail/release.py --check
 node art-source/honk-trail/test-cache.cjs
-python art-source/honk-trail/bundle.py honk-valley-27.html
+python art-source/honk-trail/bundle.py honk-valley-28.html
 ```

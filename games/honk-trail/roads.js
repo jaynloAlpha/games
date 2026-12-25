@@ -6,7 +6,7 @@
   const hints=[
     '贴近花，左翼右翼各沾一种颜色，再向中间的花苞扇风。嘎一声抖掉花粉。',
     '站在信的上风一侧扇风，信会滑到挡桩。送到中央信箱，啄信可重来。',
-    '池底藏着雨。潜下去，趁羽毛还湿给岸上的花洒水。',
+    '游过水池、潜水或等雨淋湿双翅，靠近鸢尾甩水。站在中间能浇到两边。',
     '红领羊怕嘎叫，戴耳罩的只跟轻步走。让它们各守一块草垫。',
     '别让水沟浇熄火星。借中间的火盆，把火传到冰灯。',
     '叫醒铜钟，别吵醒两只猫头鹰。松木挡声，绒帽也能消音。',
@@ -18,7 +18,7 @@
     '远处叫小鸭跟来。穿过狐狸身边要轻步，沿外侧绕行也行。'
   ];
   const clues=[
-    '中间的花苞缺两种颜色','信封会一直滑到碰上木桩','羽毛能带走池底的水','一只羊戴着耳罩',
+    '中间的花苞缺两种颜色','信封会一直滑到碰上木桩','鸢尾缺水，看看翅尖的水滴','一只羊戴着耳罩',
     '水会浇熄尾尖的火星','让钟听到，别吵醒猫头鹰','冲刺撞雪树，雪球越滚越大','啄星和嘎叫，影响的范围不同',
     '让两架风轮顺着旗尖转','鹅站上去也有重量','替没唱的鸟补一声','别让狐狸听见'
   ];
@@ -90,7 +90,9 @@
     return hypot(rx-t*dx,rz-t*dz)<.425;
   }
   T.roads=function(g,l,e,send,reward,oven){
-    const states=new Map(),r={current:null,heat:0,snow:0,impact:0,drip:0,lock:0,tree:null};
+    const states=new Map(),r={current:null,heat:0,snow:0,impact:0,lock:0,tree:null};
+    // One reservoir for rain, swimming, gardening, the trial and fire.
+    Object.defineProperty(r,'drip',{get:()=>l.body?.water>=.17?l.body.water:0});
     const kiln=W.riddles[4];
     const hearths=[{x:oven.x,z:oven.z+.707},{x:kiln.x-3.5,z:kiln.z-1.38}];
     for(const q of W.towns[4].buildings)if(q.model==='Workshop'){
@@ -109,6 +111,14 @@
       if(!states.has(p))states.set(p,create(p,e.lit.has(p.id)));
       return states.get(p);
     }
+    function splash(radius){
+      const p=W.riddles[2];
+      if(dist(g,p)>6.4)return;
+      const s=state(p);if(s.done)return;
+      const [a,b]=s.parts;
+      for(const q of [a,b])if(dist(g,q)<radius){q.on=true;flash(q,'blue');}
+      if(a.on&&b.on)done(s);
+    }
     function done(s){
       if(s.done)return;
       s.done=true;s.carry=null;
@@ -121,7 +131,7 @@
     }
     function ignite(){
       if(r.lock||r.heat)return;
-      if(r.snow||r.drip){r.snow=r.drip=0;r.lock=.85;spark(g,'flour');sound('splash');return;}
+      if(r.snow||r.drip){l.body.water=r.snow?.68:max(0,l.body.water-.46);r.snow=0;r.lock=.85;spark(g,'blue');sound('splash');return;}
       r.heat=5.6;r.lock=.82;r.impact=.56;l.flap=max(.48,l.flap);
       spark(g,'gold',13);sound('wings');
     }
@@ -140,7 +150,7 @@
     function stir(dt){
       r.scatter=max(0,(r.scatter||0)-dt);
       r.wave=max(0,(r.wave||0)-dt);
-      const patch=e.flight||l.ride?0:W.cover(g.x,g.z);
+      const patch=e.flight&&!e.air.skim||l.ride?0:W.cover(g.x,g.z);
       r.cover=patch;
       if(abs(patch)<.35)return;
       const force=!!(g.honk>.39||l.flap>.38||g.rush&&g.speed>4.3);
@@ -152,10 +162,12 @@
       sound('chirp');
     }
     function contacts(dt,s){
-      for(const k of ['impact','lock','drip','heat','snow'])r[k]=max(0,r[k]-dt);
+      const melting=r.snow>0&&!e.flight&&W.climate(g.x,g.z,6)<.45;
+      for(const k of ['impact','lock','heat','snow'])r[k]=max(0,r[k]-dt);
+      if(melting)l.body.water=min(1,l.body.water+dt*.21);
       for(const p of hearths)if(p.doused>0)p.doused=max(0,p.doused-dt);
       if(e.flight||l.ride)return;
-      if(l.nature.wet(g.x,g.z)){cool();r.snow=0;r.drip=3.2;}
+      if(l.nature.wet(g.x,g.z)&&e.roof.y===null){cool();r.snow=0;}
       if(r.heat&&l.rain>.25)r.heat=max(0,r.heat-1.3*dt);
       // The furnace and the running water work even after the lamp is lit.
       if(abs(g.x-kiln.x)<.64&&g.z>kiln.z-1.21&&g.z<kiln.z+3.88)cool();
@@ -260,12 +272,7 @@
           }
           break;
         case 1:if(!call)slide(s);break;
-        case 2:
-          if(!call&&s.water>0){
-            for(const q of [a,b])if(dist(g,q)<2.37){q.on=true;flash(q,'blue');}
-            s.water=0;r.drip=0;if(a.on&&b.on)done(s);
-          }
-          break;
+        case 2:break; // The same splash already watered every flower in range.
         case 3:
           if(call&&!b.on&&dist(g,b)<3.84){
             const q=b;
@@ -376,7 +383,7 @@
           break;
         }
         case 1:if(p===s.parts[s.notes[s.progress]])flash(p,'leaf','chirp');break;
-        case 2:s.water=7;r.drip=7;flash(c,'blue','paddle');break;
+        case 2:l.body.soak();flash(c,'blue','paddle');break;
         case 3:
           if(!b.on){b.target=d.on?s.parts[4]:d;b.flee=2.88;sound('bark');}
           break;
@@ -400,7 +407,7 @@
     }
     function puzzle(s,dt){
       const [a,b,c,d]=s.parts,p=s.p;
-      s.age+=dt;
+      s.started=true;s.age+=dt;
       for(const q of s.parts)q.pulse=max(0,q.pulse-dt);
       switch(s.k){
         case 0:{
@@ -422,11 +429,9 @@
             }
           }break;
         case 2:
-          s.water=max(0,(s.water||0)-dt);
-          if(l.dive>0&&l.nature.wet(g.x,g.z)){
-            if(!s.water)flash(c,'blue','splash');
-            s.water=7;r.drip=7;
-          }break;
+          if(!s.water&&r.drip)flash(c,'blue','splash');
+          s.water=r.drip;
+          break;
         case 3:
           for(const q of [b,c]){
             if(q.on)continue;
@@ -456,7 +461,7 @@
             if(c.at||s.carry===c)s.pushTo=null;
           }
           for(const q of [a,b]){
-            const weight=Number(dist(g,q)<1.09)+2*Number(c.at===q)+Number(d.at===q);
+            const weight=(dist(g,q)<1.09?(s.carry===c?3:s.carry===d?2:1):0)+2*Number(c.at===q)+Number(d.at===q);
             if(q.mass!==weight&&weight===2)flash(q);
             q.mass=weight;q.on=weight===2;
           }
@@ -491,6 +496,55 @@
       }
       if(s)puzzle(s,dt);
     }
-    return Object.assign(r,{hearths,request,help,tap(q){if(!r.lock)strike(q);},tick,state,actions,skill,use,hint,replay});
+    // Keep durable changes, never references to the scene, timers of a hint,
+    // or the bird's current input. A carried object rests back on its stand.
+    function snapshot(){
+      const trials=[];
+      for(const [p,s] of states){
+        if(s.done||e.lit.has(p.id)||!s.started)continue;
+        const index=q=>s.parts.indexOf(q);
+        trials.push({k:s.k,bits:s.bits,progress:s.progress,radius:s.radius,
+          slide:s.dest?[s.dest.x-p.x,s.dest.z-p.z]:null,
+          dust:s.dust?.map(index),parts:s.parts.map(q=>{
+            const t=q===s.carry?q.home:q;
+            return [t.x-p.x,t.z-p.z,!!q.on,index(q.at),q.dir];
+          })});
+      }
+      return {trials,heat:r.heat,snow:r.snow,doused:hearths.map(q=>q.doused||0)};
+    }
+    function restore(data){
+      if(!data)return;
+      const number=(x,hi,lo=0)=>Number.isFinite(x)?clamp(x,lo,hi):lo;
+      r.heat=r.drip?0:number(data.heat,5.6);r.snow=r.heat?0:number(data.snow,5.7);
+      hearths.forEach((q,i)=>q.doused=number(data.doused?.[i],12));
+      if(!Array.isArray(data.trials))return;
+      for(const v of data.trials.slice(0,W.riddles.length)){
+        const p=Number.isInteger(v?.k)&&W.riddles[v.k];
+        if(!p||e.lit.has(p.id)||!Array.isArray(v.parts))continue;
+        const s=state(p),k=s.k;s.started=true;
+        s.bits=number(v.bits,31)|0;
+        s.progress=number(v.progress,k===10?3:1)|0;
+        if(k===1&&Array.isArray(v.slide)&&v.slide.length===2&&v.slide.every(Number.isFinite)){
+          const [x,z]=v.slide.map(a=>clamp(Math.round(a/1.28),-2,2));
+          if(!s.blocks.some(([u,w])=>x===u&&z===w))s.dest=T.pos(p.x+x*1.28,p.z+z*1.28);
+        }
+        if(k===6)s.radius=number(v.radius,.76,.23);
+        if(k===0&&Array.isArray(v.dust))s.dust=[0,1].map(i=>[0,1].includes(v.dust[i])?s.parts[v.dust[i]]:null);
+        for(const [i,q] of s.parts.entries()){
+          const a=v.parts[i];if(!Array.isArray(a))continue;
+          q.on=a[2]===true;
+          if(k===7)q.on=!!(s.bits&(1<<i));
+          if(k===8)q.dir=[-1,1].includes(a[4])?a[4]:0;
+          if(['letter','snow','sheep','duck'].includes(q.type)&&Number.isFinite(a[0])&&Number.isFinite(a[1])){
+            q.x=p.x+clamp(a[0],-4,4);q.z=p.z+clamp(a[1],-3.7,3.7);
+          }
+          if((k===9&&i>=2&&[0,1].includes(a[3]))||(k===5&&i===5&&[1,2].includes(a[3]))){
+            const target=s.parts[a[3]];
+            Object.assign(q,{at:target,x:target.x,z:target.z});
+          }
+        }
+      }
+    }
+    return Object.assign(r,{snapshot,restore,splash,cool,hearths,request,help,tap(q){if(!r.lock)strike(q);},tick,state,actions,skill,use,hint,replay});
   };
 })(globalThis.Trail);

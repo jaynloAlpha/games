@@ -35,7 +35,7 @@
       if(nearby(basin,x,z,28))return -.27-4.65*smooth(0,1,l.stories.basin.drain);
       if(nearby(marsh,x,z,26))return -.27+a.rise*.39;
       if(nearby(ice,x,z,4.4)&&hypot((x-ice.x)/3.83,(z-ice.z)/2.57)<1.08)return W.ways[19].base-.14;
-      return null;
+      return W.trailPool(x,z);
     }
     function wet(x,z){
       if(l.legacy?.deck(x,z)!=null)return false;

@@ -1,4 +1,4 @@
-if(typeof module==='object'&&module.exports){require('./plumage.js');require('./community.js');require('./stories.js');require('./seasons.js');require('./homestead.js');require('./legacy.js');}
+if(typeof module==='object'&&module.exports){require('./trails.js');require('./plumage.js');require('./community.js');require('./stories.js');require('./seasons.js');require('./homestead.js');require('./legacy.js');}
 (function(T){
   'use strict';
   const {dist,pos,wet,clamp}=T;
@@ -326,7 +326,7 @@ if(typeof module==='object'&&module.exports){require('./plumage.js');require('./
       }else{
         if(!trip.flight&&trip.roof.y===null)list.push(...cave.actions());
         body.actions(list);if(!legacy.festival.active)stories.actions(list);
-        legacy.actions(list);home.actions(list);
+        legacy.actions(list);home.actions(list);trails.actions(list);
         trip.actions(list);
         for(const it of allItems)if(it.state!=='held'&&it.state!=='carried'&&it.target!=='pump'&&!life.inOven(it))list.push(it);
         list.push(sites.gate,sites.pump,sites.tree,sites.clock,sites.flock,...verbs.filter(p=>p.id!=='glint'||!life.foundWatch));
@@ -343,6 +343,7 @@ if(typeof module==='object'&&module.exports){require('./plumage.js');require('./
       else if(p.story)stories.use(p);
       else if(p.homeAct)home.use(p);
       else if(p.legacy)legacy.use(p);
+      else if(p.trail)trails.use(p);
       else if(p.outing!==undefined)trip.outing.use(p);
       else if(p.findable)trip.explore.use(p);
       else if(p.road)trip.road.use(p);
@@ -379,6 +380,7 @@ if(typeof module==='object'&&module.exports){require('./plumage.js');require('./
       if(cave.active){goose.route=[];pending=null;cave.act();return;}
       if(home.held){pending=null;goose.route=[];home.drop();return;}
       if(body.grip){body.use(body.grip);return;}
+      if(trails.pull){trails.pull=null;return;}
       if(stories.basin.drag){stories.basin.drag=false;return;}
       if(body.brood){body.brood=null;return;}
       if(trip.roof.on){trip.skill(false);return;}
@@ -434,10 +436,12 @@ if(typeof module==='object'&&module.exports){require('./plumage.js');require('./
       }
       const w=wet(goose.x,goose.z);
       if(life.ride>0||trip.explore.busy())return;
-      const speed=body.grip?1.65:body.low?1.28:trip.speed((w?(goose.full>time?4.44:3.1):shy?1.78:fast?6.35:4.12)/(1+((goose.holding?.weight||1)-1)*.21));
+      const speed=body.grip||trails.pull?1.65:body.low?1.28:trip.speed((w?(goose.full>time?4.44:3.1):shy?1.78:fast?6.35:4.12)/(1+((goose.holding?.weight||1)-1)*.21));
       const slope=body.glide(dt,manual);
       const ice=trip.outing.slide(dt,manual)||trip.towns.slide(dt,manual);
-      if(slope)move(goose,slope.x,slope.z,dt,slope.speed);
+      const orbit=trip.air.steer(dt,manual);
+      if(orbit)move(goose,orbit.x,orbit.z,dt,7.5);
+      else if(slope)move(goose,slope.x,slope.z,dt,slope.speed);
       else if(ice)move(goose,ice.x,ice.z,dt,Math.min(speed,5.65)*Math.min(1,Math.hypot(ice.x,ice.z)));
       else if(manual)move(goose,manual.x,manual.z,dt,speed);
       else if(pending&&time>goose.until){pending=null;goose.route=[];}
@@ -694,7 +698,7 @@ if(typeof module==='object'&&module.exports){require('./plumage.js');require('./
           think(n,n.elapsed);yieldSpace(n,n.elapsed);n.elapsed=0;
         }
       }
-      stories.tick(dt);home.tick(dt);legacy.tick(dt);
+      stories.tick(dt);home.tick(dt);legacy.tick(dt);trails.tick(dt);
       for(const it of allItems){
         if(['placed','ground'].includes(it.state)&&it.returnAt<time){
           if(it.owner.focus===it&&!it.owner.carrying)resume(it.owner);
@@ -731,7 +735,8 @@ if(typeof module==='object'&&module.exports){require('./plumage.js');require('./
     const stories=life.stories=T.stories(context),nature=life.nature=T.seasons(context);
     const home=life.home=T.homestead({...context,complete});
     const legacy=life.legacy=T.legacy({...context,done});
-    Object.assign(map,{wet:nature.wet,floor:nature.floor,footing:nature.footing,blocks:(x,z,m)=>stories.blocks(x,z,m)||legacy.blocks(x,z,m)});
+    const trails=life.trails=T.trails(context);
+    Object.assign(map,{wet:nature.wet,floor:nature.floor,footing:nature.footing,blocks:(x,z,m)=>trails.blocks(x,z,m)||stories.blocks(x,z,m)||legacy.blocks(x,z,m)});
     const allItems=Object.values(items), verbs=Object.values(sites).filter(p=>p.verb);
     for(const n of npcs)n.owned=allItems.filter(o=>o.owner===n);
     function rest(){
@@ -747,7 +752,7 @@ if(typeof module==='object'&&module.exports){require('./plumage.js');require('./
     function save(){
       const l=life;
       const location=cave.active||(!trip.roof.on&&trip.flight&&map.blocked(goose.x,goose.z)?map.near(goose,false)||goose:goose);
-      return {version:2,legacy:legacy.save(),home:home.save(),stories:stories.save(),nature:nature.save(),plumage:body.save(),community:social.save(),records:feedback.records(),ecology:eco.save(),expedition:trip.save(),time,tracked,x:location.x,z:location.z,done:[...done],held:goose.holding?.id,
+      return {version:2,trails:trails.save(),legacy:legacy.save(),home:home.save(),stories:stories.save(),nature:nature.save(),plumage:body.save(),community:social.save(),records:feedback.records(),ecology:eco.save(),expedition:trip.save(),time,tracked,x:location.x,z:location.z,done:[...done],held:goose.holding?.id,
         incidents:npcs.map(n=>n.incidents),opened:map.lock.open,slots:l.slots.slice(),
         ...Object.fromEntries(['memories','stamps','food','friends','bridges','seen'].map(k=>[k,[...l[k]]]))};
     }
@@ -755,7 +760,7 @@ if(typeof module==='object'&&module.exports){require('./plumage.js');require('./
       if(!data||data.version!==2||!Array.isArray(data.done))return false;
       for(const id of data.done)if(jobs.some(j=>j[0]===id))done.add(id);
       if(Number.isFinite(data.time))time=clamp(data.time,0,1e8);
-      body.restore(data.plumage);social.restore(data.community);
+      trails.restore(data.trails);body.restore(data.plumage);social.restore(data.community);
       stories.restore(data.stories);nature.restore(data.nature);
       if(Number.isFinite(data.x)&&Number.isFinite(data.z)){
         const saved=pos(data.x,data.z);
@@ -780,7 +785,7 @@ if(typeof module==='object'&&module.exports){require('./plumage.js');require('./
       if(Array.isArray(data.slots))life.slots.forEach((_,i)=>{if(life.memories.has(data.slots[i]))life.slots[i]=data.slots[i];});
       home.restore(data.home);legacy.restore(data.legacy);life.foundWatch=done.has('watch');life.setSky();return true;
     }
-    return {quality,legacy,home,stories,nature,body,social,trip,cave,eco,beak,feedback,snap,nip,map,goose,npcs,items,sites,done,life,save,restore,rest,releaseItem(){pending=null;goose.route=[];drop();},nearest,actions,go,walk,honk,use,tick,guide,see,reach,
+    return {quality,trails,legacy,home,stories,nature,body,social,trip,cave,eco,beak,feedback,snap,nip,map,goose,npcs,items,sites,done,life,save,restore,rest,releaseItem(){pending=null;goose.route=[];drop();},nearest,actions,go,walk,honk,use,tick,guide,see,reach,
       track(id){tracked=id;},get tracked(){return tracked;},get time(){return time;},
       get bell(){return bell;},get scatter(){return scatter;},get spray(){return spray;}};
   }

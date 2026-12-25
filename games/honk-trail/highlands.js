@@ -80,15 +80,15 @@
       });
     }
     return {seed,update(){
-      wave.value=patch.wave||0;touch.value=game.trip.flight?0:1;
+      wave.value=patch.wave||0;touch.value=game.trip.air.skim?1.35:game.trip.flight?0:1;
       if(patch.center)center.value.set(patch.center.x,patch.center.z);
     }};
   }
-  function landTiles(scene,mobile,surface,game){
+  function landTiles(scene,mobile,surface,game,kit){
     const chunks=new Map(),tide={value:0};
     const plane=new G.PlaneGeometry(32,32).rotateX(-PI/2);
     const poolFish={value:Array.from({length:4},()=>new G.Vector4(10000,10000,0,1))};
-    const lake=new G.MeshLambertMaterial();
+    const lake=kit.lake=new G.MeshLambertMaterial();
     lake.onBeforeCompile=s=>{
       Object.assign(s.uniforms,{pondTime:tide,poolFish,brush:{value:T.pigment()}});
       s.vertexShader='varying vec2 pond;\n'+s.vertexShader.replace('#include <begin_vertex>',
@@ -152,6 +152,7 @@
       rushes.seed(a);
     }
     function inlet(x,z){
+      if(W.trailLocal(x+16,z+16).some(p=>p.kind==='spring'&&abs(p.x-x-16)<22&&abs(p.z-z-16)<24))return true;
       const p=W.passAt(x+16,z+16);
       return p?.water&&abs(x+16-p.x)<=32&&abs(z+23-p.z)<=32;
     }
@@ -533,11 +534,12 @@
     return {build,building,tie,mesh,ball,box,node,hoop,pole,prop,cord,taper,ring,stone,bar};
   }
   T.highlands=function(scene,game,spawn,mobile,surface,part){
-    const draw=landTiles(scene,mobile,surface,game),kit=workshop(spawn),{build,tie}=kit;
+    const kit=workshop(spawn),draw=landTiles(scene,mobile,surface,game,kit),{build,tie}=kit;
     kit.canopy=canopy;
     const drawRoad=T.roadView(scene,game,kit,part);
     const ruins=T.exploreView(scene,game,kit,mobile,part);
     const passes=T.wayView(scene,game,kit,mobile);
+    const paths=T.trailView(scene,game,kit,mobile);
     const season=T.seasonView(scene,game,kit,mobile);
     const haven=T.havenView(scene,game,kit,part,mobile);
     const district=T.districtView(scene,game,kit,mobile);
@@ -683,6 +685,7 @@
       drawRoad(p,time);
       veil=max(veil,ruins(p,time));
       veil=max(veil,passes(p,time));
+      veil=max(veil,paths(p,time));
       veil=max(veil,district(p,time));
       for(const site of e.near){
         const {kind,x,z,i,id}=site,dist=T.dist(p,site),done=e.lit.has(id);

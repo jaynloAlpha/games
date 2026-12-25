@@ -18,12 +18,12 @@
       surfaces.push({geo,p,bind});
     });
     let closed=false;
-    return (open,phase,run,show)=>{
+    return (open,phase,run,show,glide)=>{
       if(closed&&open===0)return;
       closed=open===0;
       const out=open*open*(3-2*open),fold=4*out*(1-out);
-      const beat=sin(phase-side*.052)*open*(1-.61*show);
-      const lag=sin(phase-side*.052-.72)*open*(1-.61*show);
+      const beat=sin(phase-side*.052)*open*(1-.61*show)*(1-.86*glide);
+      const lag=sin(phase-side*.052-.72)*open*(1-.61*show)*(1-.86*glide);
       const lift=.194+.253*show+.315*beat-.081*run;
       const sweep=.055-.094*run-.044*show-.049*lag;
       for(const {geo,p,bind:b} of surfaces){
@@ -147,7 +147,7 @@
       low=state.tucked?1:smooth(low,state.low?1:0,10);
       roll=smooth(roll,state.dead?1:0,8);
       nest=smooth(nest,state.brood?1:0,7);
-      tug=smooth(tug,state.grip?1:0,14);
+      tug=smooth(tug,state.grip?1:game.trails.pull?.6+.4*game.trails.charge:0,14);
       dry=state.shake||0;
       const extend=sin(PI*(state.reach||0)/.69),high=state.high?extend:0;
       const trumpet=sin(PI*(state.long||0)/.91);
@@ -193,6 +193,7 @@
       if(spread<.001)spread=0;
       const plumage=game.home?.coat||0;
       const rhythm=[5.2,6.2,4.44,5.67][plumage];
+      const airState=l.trip.air,glide=flying?Math.max(airState.low,.72*airState.bank,unit(airState.lift*.38)):0;
       phase=spread>.025?phase+dt*(flying?rhythm+(rhythm-.64)*sin((plumage===3?1.37:.96)*t):defend>.4?6.5+run*2:13):0;
       const push=defend*(.89+.14*call),stretch=Math.max(.95*low,.76*tug,extend-.72*high,liftOff*.87,quiet*.6,.06*walk+.46*run,peck,tuck,drag*.81,push);
       // The pelvis shifts over the supporting foot. A small counter-roll
@@ -212,7 +213,7 @@
       hero.rotation.set(1.09*dip,g.yaw+drag*PI,0,'YXZ');
       if(react.leap)hero.position.y+=react.leap;
       body.position.set(-.034*sway,.614-.113*pull+.133*release+.014*sin(t*2.2)+stepRise+.061*call-.106*quiet-.215*sleep-.093*tuck+.045*stop+.065*strut+.149*startle-.052*push+.019*spread*sin(phase-.71),.063*stop-.086*startle);
-      body.rotation.set(.206*pull-.21*release+.177*liftOff+.022*walk+.08*run+.114*push+.034*spread*sin(phase-.47)-.195*stop-.163*strut-.14*startle+.081*peck-.137*drag,.075*shake,.056*sway-.133*lean+.074*shake);
+      body.rotation.set(.092*glide+.206*pull-.21*release+.177*liftOff+.022*walk+.08*run+.114*push+.034*spread*sin(phase-.47)-.195*stop-.163*strut-.14*startle+.081*peck-.137*drag,.075*shake,-.27*airState.bank+.056*sway-.133*lean+.074*shake);
       body.position.y-=impact*.119+.034*brace;
       body.position.x+=lean*.059*walk*(1-water);
       body.rotation.x+=impact*.148;
@@ -314,7 +315,7 @@
         foot.rotation.x-=.64*low+.4*nest;
         const posing=m?.kind==='homecoming'&&m.age<1;
         const hold=posing?m.weight*(1-T.smooth(.76,1,m.age)):0;
-        wing(unit(spread+lean*d*.22*spread+d*.11*brace*lean),phase,run,Math.max(defend,hold));
+        wing(unit(spread+lean*d*.22*spread+d*.11*brace*lean),phase,run,Math.max(defend,hold),glide);
       }
       hero.updateMatrixWorld(true);
     };

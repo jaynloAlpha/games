@@ -315,7 +315,7 @@
       m.visible=true;
       m.scale.setScalar(size*a.visibility*(1-T.smooth(limit-5,limit,d))*(q?.log?.88:1));
       const lift=a.id==='frog'?T.clamp(a.y*3,0,1):a.air;
-      const ground=T.floor(a.x,a.z),wet=T.wet(a.x,a.z);
+      const ground=game.map.floor(a.x,a.z),wet=game.map.wet(a.x,a.z);
       const sink=wet?(waders.includes(a.id)?.247:a.id==='frog'?.091:0)*(1-lift):0;
       m.position.set(a.x,ground+a.y-sink,a.z);m.rotation.y=a.yaw;
       const song=a.call?T.smooth(0,.15,a.call)*(.59+.41*sin(a.call*23)):0;

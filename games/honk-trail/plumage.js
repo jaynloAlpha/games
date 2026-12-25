@@ -101,12 +101,15 @@
     }
     function wash(){
       body.water=1;body.mud=body.pollen=0;
+      l.flour=l.steps=road.snow=0;road.cool();
       if(g.holding)g.holding.wetUntil=clock()+18;
     }
     function shake(){
       if(!free()||wet(g.x,g.z)||body.water<.17||body.shake>0)return false;
       const radius=1.37+body.water*1.23;
-      body.shake=.84;body.water=road.drip=0;sound('splash');say(g,'blue',22);
+      body.shake=.84;body.water=0;sound('splash');say(g,'blue',22);
+      road.splash(radius);
+      l.trails?.splash(radius);
       for(const b of eco.beds)if(dist(b,g)<radius&&map.sight(g,b)){
         if(b.water<.5||b.damage>.3)l.social.help(b.x<0?'Farmer':'Gardener','water',b);
         b.water=1;b.damage=max(0,b.damage-.36);say(b,'blue',5);
@@ -114,7 +117,7 @@
       for(const p of loads)if(p===g.holding||dist(p,g)<radius&&p.state!=='carried'&&map.sight(g,p)){
         p.wetUntil=clock()+18;
       }
-      for(const p of road.hearths)if(p!==road.hearths[1]&&dist(g,p)<radius&&map.sight(g,p)){
+      for(const p of road.hearths)if(!p.vent&&p!==road.hearths[1]&&dist(g,p)<radius&&map.sight(g,p)){
         p.doused=12;road.heat=0;say(p,'flour',9);sound('hiss');
       }
       for(const n of [...npcs,...(e.towns.street?.neighbours||[]),...(e.towns.active?.people||[])]){
@@ -131,6 +134,7 @@
       if(!free()||wet(g.x,g.z)||body.wind>0)return;
       body.wind=.6;protect();
       if(body.water>.16)shake();
+      l.trails?.gust();
       const ahead=q=>dist(q,g)<3.6&&face(q)>.33&&map.sight(g,q);
       const snow=T.wild.climate(g.x,g.z,6)>.5;
       const front={x:g.x+1.32*sin(g.yaw),z:g.z+1.32*cos(g.yaw)};
@@ -177,7 +181,9 @@
       }
     }
     function longCall(){
-      body.long=.91;sound('longHonk');emit(g,15);protect();l.stories.call(true);l.home.call(true);
+      body.long=.91;
+      if(g.quiet&&!e.road.current&&e.fauna.imitate()){body.echo=.78;return;}
+      sound('longHonk');emit(g,15);protect();l.stories.call(true);l.home.call(true);l.trails.call(true);
       if(e.towns.friend){e.towns.friend.hello=3;e.towns.friend.reply=.73;}
       const p=T.wild.passAt(g.x,g.z);
       if(p&&[1,7,10,11,12,17,19].includes(p.i*3+p.j)||T.wild.climate(g.x,g.z,4)>.58||dist(g,sites.clock)<5){
@@ -186,7 +192,7 @@
       l.social.hear();
     }
     function chirp(){
-      protect();
+      protect();l.trails.call(false);
       if(body.lastCall!=null&&clock()-body.lastCall>.6&&clock()-body.lastCall<1.52){
         const dog=l.animals.find(a=>a.key==='Dog'&&dist(a,g)<10&&!(a.wary>clock()));
         if(dog)dog.answer=clock()+4.7;
@@ -199,11 +205,11 @@
     }
     function release(key){
       const h=hands.get(key);hands.delete(key);
-      if(key==='quiet'){body.low=body.dead=false;body.down=body.slide=0;}
+      if(key==='quiet'){e.air.hold=false;body.low=body.dead=false;body.down=body.slide=0;}
       return h&&!h.used;
     }
     function cancel(){
-      hands.clear();body.low=body.dead=false;body.down=body.slide=body.pull=0;
+      hands.clear();e.air.hold=false;body.low=body.dead=false;body.down=body.slide=body.pull=0;
       body.grip=body.aim=body.brood=null;
     }
 
@@ -237,7 +243,7 @@
         h.t+=dt;
         if(h.used)continue;
         if(key==='use'&&h.t>.29){h.used=true;stretch();}
-        if(key==='quiet'&&h.t>.27){h.used=true;body.low=land;}
+        if(key==='quiet'&&h.t>.27){h.used=true;e.air.hold=e.flight;body.low=land;}
         if(key==='honk'&&h.t>.46){h.used=true;if(freeNow)longCall();}
       }
       if(!land){body.low=false;body.grip=body.brood=null;body.pull=0;}
@@ -248,7 +254,7 @@
       for(const k of ['wind','long','preen','reach','shake','brake','echo'])body[k]=max(0,body[k]-dt);
       if(body.echo>0&&body.echo<=dt){body.echo=0;sound('echoGoose');l.secret('echo');}
       if(body.preen<=.63&&body.preen+dt>.63){
-        body.mud=body.pollen=body.water=l.flour=l.steps=road.snow=road.drip=0;say(g,'flour',7);
+        body.mud=body.pollen=body.water=l.flour=l.steps=road.snow=0;say(g,'flour',7);
       }
       if(body.aim&&body.reach<.41){
         const q=body.aim;body.aim=null;
@@ -266,6 +272,7 @@
       }
       if(land){
         body.water=clamp(body.water+dt*(l.rain>.55?.13:-.026),0,1);
+        if(l.rain>.55){body.mud=max(0,body.mud-dt*.14);l.flour=max(0,l.flour-dt*.64);if(road.drip)road.cool();}
         if(pits.some(p=>((g.x-p.x)/p.w)**2+((g.z-p.z)/p.d)**2<1)){
           if(body.mud<.3){sound('splash');say(g,'leaf',5);}
           body.mud=1;
@@ -275,6 +282,10 @@
           body.brake=.38;sound('rustle');say(g,'leaf',4);
         }
       }else if(freeNow)wash();
+      else if(e.flight){
+        if(e.air.skim&&map.wet(g.x,g.z))wash();
+        else body.water=clamp(body.water+dt*(l.rain>.55?.13:-.078),0,1);
+      }
       body.speed=g.speed;
       pushTick(dt);broodTick(dt);
     }
@@ -291,6 +302,6 @@
         if(a.i===2&&(data.cleared||a.warm)){a.covered=false;a.word='孵蛋';}
       }
     }
-    return Object.assign(body,{tick,actions,use,press,release,cancel,stretchTarget,stretch,coat,chirp,shakeOff:shake,groom,gust,glide,under,save,restore});
+    return Object.assign(body,{soak:wash,tick,actions,use,press,release,cancel,stretchTarget,stretch,coat,chirp,shakeOff:shake,groom,gust,glide,under,save,restore});
   };
 })(globalThis.Trail);

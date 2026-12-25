@@ -74,7 +74,7 @@
   const empty=[],near=(x,z)=>blocks.get(W.code(W.ix(x),W.iz(z)))||empty;
   const level=b=>b.levelY??(b.levelY=b.submerged?T.land(b.x,b.z):T.floor(b.base.x,b.base.z));
   function surface(x,z){
-    let y=-Infinity;
+    let y=W.trailRoof(x,z);
     const p=W.passAt(x,z);
     if(p){
       const u=abs(x-p.x),v=z-p.z,n=p.i*3+p.j;
@@ -106,8 +106,14 @@
     const y=max(surface(x,z),surface(x+.14,z),surface(x-.14,z),surface(x,z+.14),surface(x,z-.14));
     return Number.isFinite(y)?y+.018:null;
   }
-  function sky(x,z){
-    let y=T.floor(x,z)+4.32;
+  function sky(x,z,height=4.32){
+    let y=T.floor(x,z)+height;
+    const arch=W.trailAt(x,z,12);
+    if(arch?.arch)y=max(y,arch.base+5.74-5*T.smooth(4,12,hypot(x-arch.x,z-arch.z)));
+    if(arch?.kind==='spring'){
+      const d=hypot(max(0,abs(x-arch.x)-1.81),z-arch.z+3.94);
+      y=max(y,arch.base+4.37-5*T.smooth(.86,3.91,d));
+    }
     const p=W.passAt(x,z);
     if(p){
       const n=p.i*3+p.j,span=[1,4,7,10,13,15,16,17,19,22].includes(n)?12:0;
@@ -141,7 +147,7 @@
       a.compression=max(0,a.compression-dt);
       const floor=map.footing(g.x,g.z);
       if(e.flight){
-        const to=sky(g.x,g.z),solid=support(g.x,g.z);
+        const to=max(floor+e.air.height,sky(g.x,g.z,e.air.height)),solid=support(g.x,g.z);
         a.on=false;a.fall=0;
         a.y=max(floor,solid??-Infinity,(a.y??floor)+T.clamp(to-(a.y??floor),-dt*11,dt*23));
         return;

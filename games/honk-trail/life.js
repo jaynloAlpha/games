@@ -83,7 +83,9 @@
       if(l.batch&&l.batch!==o&&l.batch.target==='oven')home(l.batch);
       l.batch=o;l.served=false;
       o.z=p.z+1.08;o.h=.845;
-      effect('bake',7);
+      const damp=o.wetUntil>clock();
+      effect('bake',damp?10:7);
+      if(damp){o.wetUntil=0;send('sound','hiss');send('burst',p,'flour',6);}
       if(o.id==='apple')secret('chef');
       if(!npcs[3].carrying)mode(npcs[3],'listen',4.2,pos(p.x+1.16,p.z+1.52));
     }
@@ -167,6 +169,10 @@
       send('burst',{x:g.x,z:g.z,h:.21},'flour');
     }
     function brace(on){
+      if(l.ride){
+        if(on&&!active('oar')){effect('oar',1.3);flap();send('burst',g,'blue',9);}
+        return;
+      }
       if(l.trip.cave.active||l.trip.roof.on){
         l.braced=false;if(on)ability();return;
       }
@@ -427,7 +433,8 @@
       if(l.ride||boat.remaining){
         // Keep the boat on its course even if the rider jumps off. The tilted
         // ellipse clears the north bank, the lily pads and the landing.
-        boat.remaining=Math.max(0,(l.ride||boat.remaining)-dt);
+        const gust=active('oar')?Math.sin(Math.PI*(effects.oar-t)/1.3):0;
+        boat.remaining=Math.max(0,(l.ride||boat.remaining)-dt*(1+gust*.84));
         const a=(10-boat.remaining)*Math.PI*.2,s=Math.sin(a),c=Math.cos(a);
         boat.x=boat.home.x+5*(c-1);
         boat.z=boat.home.z+2.44*s+.73*(1-c);
@@ -484,6 +491,7 @@
       g.x-=1.19*Math.cos(yaw);g.z+=1.19*Math.sin(yaw);
     }
     function ability(){
+      if(l.ride){brace(true);return;}
       if(l.trip.cave.active){l.trip.cave.act(l.trip.cave.nearest(),'wing');return;}
       if(l.trip.roof.on){l.trip.skill(false);return;}
       if(l.trip&&(l.trip.flight||l.trip.road.heat||l.trip.road.snow||T.wild.edge(g.x,g.z)>0&&!wet(g.x,g.z)&&!l.ride)){l.trip.skill(false);return;}

@@ -40,7 +40,7 @@
           g.seeds=0;p.seed=1;p.damage=0;p.pollen=.62;
           send('burst',p,'leaf',8);send('sound','rustle');
         }else if(e.road.drip>0){
-          p.water=1;e.road.drip=0;send('sound','splash');send('burst',p,'blue',9);
+          p.water=1;l.body.water=0;send('sound','splash');send('burst',p,'blue',9);
         }else if(p.damage>.23){
           p.damage=0;send('sound','rustle');send('burst',p,'leaf',6);
         }else{
@@ -191,6 +191,15 @@
       if(key==='Dog'){
         if(a.inspectUntil>t&&!a.inspectNest.guard)return go('curious',a.inspectNest,3.78,0);
         if(a.answer>t)return go('answer',g,3.58,.67);
+        // Read the trail, not the player's current coordinates. A swim
+        // leaves a dead end, and rain rapidly erases the last scent.
+        if(!hide&&!rain&&!late&&!herd&&!get('alarm')&&a.base.z>=0){
+          for(const p of l.prints){
+            if(!p.mud||p.t<=(a.sniffed??-1)||t-p.t>4.8||dist(a,p)>5||dist(p,a.base)>13)continue;
+            if(dist(a,p)<.78){a.sniffed=p.t;continue;}
+            if(!map.blocked(p.x,p.z,true))return go('sniff',p,2.92,.13);
+          }
+        }
       }
       if(!hide&&!a.refuge&&!(grain&&dist(grain,a.base)<8&&dist(g,grain)>3)){
         const choice=l.nature.birds(a,t,go);

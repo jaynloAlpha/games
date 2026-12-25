@@ -185,8 +185,8 @@
     props.letter.scale.multiplyScalar(1.4);props.hat.scale.setScalar(1.38);props.apple.scale.setScalar(1.25);
     const catchModel=spawn('Trout');catchModel.scale.multiplyScalar(.86);
     const troutSize=catchModel.scale.clone();
-    const fishColors=[0xd5eeff,0xffaa78,0x6ac6ad,0xffc84b].map(c=>new G.Color(c).convertSRGBToLinear());
-    const fins=[0x719ebe,0xed6545,0x488c87,0xff8431].map(c=>new G.Color(c).convertSRGBToLinear());
+    const fishColors=[0xd5eeff,0xffaa78,0x6ac6ad,0xffc84b,0xd37830].map(c=>new G.Color(c).convertSRGBToLinear());
+    const fins=[0x719ebe,0xed6545,0x488c87,0xff8431,0x884832].map(c=>new G.Color(c).convertSRGBToLinear());
     const coatings=[];
     catchModel.traverse(m=>{
       if(!m.isMesh)return;
@@ -210,7 +210,7 @@
         color.needsUpdate=true;
       });
     });
-    let heldFish=null;
+    let heldFish=null,roast=false;
     const flecks=new G.InstancedMesh(new G.OctahedronGeometry(1),new G.MeshBasicMaterial(),14);
     flecks.frustumCulled=false;scene.add(flecks);
     const fin=new G.Object3D(),pond=l.animals.filter(a=>a.key==='Minnow');
@@ -290,7 +290,17 @@
         new G.MeshBasicMaterial({color:0xd4fff2,transparent:true,depthWrite:false,side:G.DoubleSide}));
       m.rotation.x=-Math.PI/2;m.visible=false;scene.add(m);return m;
     });
-    let lastWake=-1;
+    // The outer edges of the flight wake stay where each wing passed.
+    const fans=Array.from({length:9},()=>{
+      const group=new G.Group();
+      const mat=new G.MeshBasicMaterial({color:0xd4fff2,transparent:true,depthWrite:false,side:G.DoubleSide});
+      for(const sign of [-1,1]){
+        const side=new G.Mesh(new G.RingGeometry(.936,1,20,1,Math.PI*.12,Math.PI*.48),mat);
+        side.rotation.x=-Math.PI/2;side.scale.x=sign;group.add(side);
+      }
+      scene.add(group);group.visible=false;return {group,mat,start:0};
+    });
+    let lastWake=-1,lastSkim=-1;
     const particles=[],fragment=new G.IcosahedronGeometry(1);
     const colors={leaf:0xbdda55,flour:0xfff7e0,pink:0xff6c66,gold:0xffd35a,apple:0xef3720,blue:0x7ce7ff,call:0xfff5ce};
     const paints={};
@@ -320,9 +330,10 @@
       const bite=g.minnow?1:T.smooth(.49,.79,(g.swallow||0)-game.time);
       catchModel.visible=bite>.01;
       if(catchModel.visible){
-        if(g.minnow&&g.minnow!==heldFish){
+        if(g.minnow&&(g.minnow!==heldFish||roast!==g.minnow.cooked)){
           heldFish=g.minnow;
-          for(const paint of coatings)paint(heldFish.species);
+          roast=heldFish.cooked;
+          for(const paint of coatings)paint(roast?4:heldFish.species);
         }
         catchModel.scale.copy(troutSize).multiplyScalar(bite*(heldFish?.scaleFish||1));
         catchModel.position.set(0,-.099,.235+.279*bite).applyMatrix4(head.matrixWorld);
@@ -334,15 +345,28 @@
           const show=T.smooth(.36,.84,hold.age)*(1-T.smooth(.75,1,hold.age/hold.duration));
           catchModel.rotateY(-.69*hold.side*show*hold.weight*T.smooth(.32,.94,Math.abs(angle)));
         }
-        catchModel.rotateX(.13*sin(t*17));catchModel.rotateZ(.22*sin(t*13));
+        if(!roast){catchModel.rotateX(.13*sin(t*17));catchModel.rotateZ(.22*sin(t*13));}
       }
       celebrate(g.minnow?catchModel.position:null);
       const holding=game.feedback.active;
       const presenting=holding?.kind==='fish'&&holding.weight>.1;
       accent(cues[0],presenting||active===tracked?null:active,t,0);accent(cues[1],presenting?null:tracked,t,1);
-      if(w&&!l.ride&&!game.trip.flight&&t-lastWake>(g.speed>.3?.31:1.36)){
+      const skim=game.trip.air.skim&&game.map.wet(g.x,g.z);
+      if(skim&&t-lastSkim>.076){
+        const q=fans.find(q=>!q.group.visible);
+        if(q){
+          q.group.visible=true;q.group.position.set(g.x,game.map.floor(g.x,g.z)+.024,g.z);
+          q.group.rotation.y=g.yaw;q.start=lastSkim=t;
+        }
+      }
+      for(const q of fans)if(q.group.visible){
+        const age=(t-q.start)/.64;
+        q.group.visible=age>=0&&age<1;q.group.scale.set(.27+age*1.42,1,.56+age*.83);
+        q.mat.opacity=.54*(1-age);
+      }
+      if(w&&!l.ride&&t-lastWake>(g.speed>.3?.31:1.36)){
         const m=wakes.find(q=>!q.visible);
-        if(m){m.visible=true;m.position.set(g.x,-.241,g.z);lastWake=m.userData.start=t;}
+        if(m){m.visible=true;m.position.set(g.x,game.map.floor(g.x,g.z)+.024,g.z);lastWake=m.userData.start=t;}
       }
       for(const m of wakes)if(m.visible){
         const age=(t-m.userData.start)/1.14;
@@ -515,7 +539,7 @@
     let veil=0;
     const follow=T.cameraFollow();
     const grove=game.map.decor.filter(p=>p.model.startsWith('Tree'));
-    let altitude=0,forest=0,crest=0,manualFor=0,previousYaw=T.bearing,previousZoom=zoom;
+    let peekX=0,peekZ=0,altitude=0,forest=0,crest=0,manualFor=0,previousYaw=T.bearing,previousZoom=zoom;
     let autoFrame=1;
     function camera(dt,intro,cover){
       const aspect=width/height,narrow=aspect<.92;
@@ -536,7 +560,7 @@
       const guide=intro||roof.on?0:autoFrame;
       forest+=(T.smooth(1.42,4.87,weight)*guide*(1-altitude)-forest)*blend;
       crest+=(T.smooth(.58,.91,ridge)*guide-crest)*blend;
-      altitude+=((game.trip.flight?1:0)-altitude)*(dt?1-Math.exp(-dt*4.3):1);
+      altitude+=((game.trip.flight?1-.45*game.trip.air.low:0)-altitude)*(dt?1-Math.exp(-dt*4.3):1);
       const summit=T.wild.summits[T.wild.sector(g.x,g.z)];
       const relic=T.wild.relics.find(q=>T.dist(g,q)<13);
       const clearing=relic||game.trip.near.find(q=>q.kind==='riddle'&&T.dist(g,q)<10);
@@ -555,6 +579,14 @@
       const pass=T.wild.passAt(g.x,g.z);
       const vistaWeight=pass?(1-T.smooth(4,24,T.dist(pass,g)))*(1-altitude):0;
       z-=vistaWeight*2.6;
+      const bend=T.wild.trailAt(g.x,g.z,22);
+      const sight=game.trip.detour||(!bend?.small&&bend);
+      const peek=sight&&T.rewardMotion()&&!intro&&!game.cave.active?
+        autoFrame*(1-T.smooth(7,23,T.dist(sight,g)))*(game.trip.flight?.16:.085):0;
+      const drift=dt?1-Math.exp(-dt*3.4):1;
+      peekX+=((peek?(sight.x-g.x)*peek:0)-peekX)*drift;
+      peekZ+=((peek?(sight.z-g.z)*peek:0)-peekZ)*drift;
+      x+=peekX;z+=peekZ;
       const normal=cover?3.06:intro?(narrow?3.67/aspect:4.29):Math.min(21,Math.max(3.94,(3.74+.22*aim.run)/aspect)*zoom+open*1.78+plaza*(narrow?3.75:.62)+vistaWeight*(narrow?3.83:2.21)+altitude*6.21+vista*(summit.i===6?4.36:3.12));
       const sceneWidth=relic?6.36:4.94;
       const panorama=game.trip.explore.panorama;

@@ -160,7 +160,19 @@
       crossing-=dt;
       if(crossing<=0){
         crossing=23+8*(1+sin(e.age));flock.length=0;
-        if(e.flight||l.rain>.55)return;
+        if(l.rain>.55)return;
+        if(e.flight){
+          // Cross into the same air current, coast beside the player, then
+          // peel away on the original bearing. No steering or route marker.
+          if(e.air.low>.5||e.air.orbit||g.speed<10)return;
+          const id=['swallow','magpie','egret','swallow','kestrel','pigeon','crane','swallow'][W.sector(g.x,g.z)];
+          for(let j=0;j<(id==='kestrel'?2:4);j++){
+            const side=(j%2?1:-1)*(2.4+(j>>1)*1.7),yaw=g.yaw,along=-6-abs(side)*1.4;
+            flock.push({id,yaw,side,x:g.x+sin(yaw)*along+cos(yaw)*side,z:g.z+cos(yaw)*along-sin(yaw)*side,
+              phase:j*.73,age:0,air:1,bank:0,peck:0,cruise:g.speed,visibility:0,y:4});
+          }
+          return;
+        }
         const i=W.sector(g.x,g.z),yaw=1.13+1.74*sin(e.age*.317);
         const id=l.period==='清晨'?'crane':l.period==='夜晚'?'owl':['swallow','magpie','egret','swallow','kestrel','pigeon','crane','swallow'][i];
         const number=l.period==='清晨'?7:id==='owl'||id==='kestrel'?1:id==='swallow'?5:3;
@@ -172,6 +184,18 @@
       }
       for(const a of flock){
         a.age+=dt;
+        if(a.cruise){
+          const k=smooth(5.6,8.6,a.age),ahead=(g.x-a.x)*sin(a.yaw)+(g.z-a.z)*cos(a.yaw);
+          const along=dt*(a.cruise+(1-k)*T.clamp((ahead+1-abs(a.side)*.56)*.84,-5,6)),side=dt*k*a.side*1.16;
+          a.x+=along*sin(a.yaw)+side*cos(a.yaw);a.z+=along*cos(a.yaw)-side*sin(a.yaw);
+          a.glide=.6+.4*sin(a.age*1.71+a.phase);a.bank=.1*a.side*k;
+          a.y=4.58+.69*sin(a.age+a.phase)+k*2;
+          a.visibility=smooth(0,1,a.age)*(1-smooth(7.1,9.3,a.age));
+          if(a.age>2.1&&a.age-dt<=2.1&&a.phase===0&&dist(g,a)<6&&e.flight){
+            e.wind=max(e.wind,6);send('sound','chirp');
+          }
+          continue;
+        }
         const d=dt*(waders.includes(a.id)?4.32:6.47);
         a.x+=sin(a.yaw)*d;a.z+=cos(a.yaw)*d;
         const clearance=W.edge(a.x,a.z)<12||W.inTown(a.x,a.z,9)?5.8:3.55;
@@ -303,7 +327,19 @@
       if(Array.isArray(ids))for(const id of ids)if(species.has(id))seen.add(id);
       active.clear();flock.length=0;refX=Infinity;focus=null;
     }
-    return {tick,active,seen,flock,restore,plaza};
+    function imitate(){
+      let best=9,target=null;
+      for(const a of active.values()){
+        const d=dist(g,a);
+        if(d<best&&!a.escape&&a.visibility>.54&&seen.has(a.id)&&species.get(a.id)?.notes.length){
+          best=d;target=a;
+        }
+      }
+      if(!target)return false;
+      send('voice',target.id,.86);
+      target.reply=.88;voice=.78;return true;
+    }
+    return {tick,active,seen,flock,restore,plaza,imitate};
   }
   T.wildlife={list,species,chorus,square,perches,bugs,waders,create,homes};
 })(globalThis.Trail);

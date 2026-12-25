@@ -262,9 +262,10 @@
     }
     const cut=cuts.get(key);
     if(cut)for(const p of cut)y=shape(p,x,z,y);
-    return y;
+    return W.trailHeight?W.trailHeight(x,z,y):y;
   }
   function reserve(x,z,m){
+    if(W.trailAt?.(x,z,7+m))return true;
     const pass=passAt(x,z);
     if(pass){
       const u=x-pass.x,v=z-pass.z;

@@ -298,7 +298,7 @@
       if(p.riddle===6&&hypot(u+2.55,v+1.22)<.33+margin)return true;
       if(p.riddle===5&&[-1,1].some(sign=>hypot(x-p.x-sign*1.55,z-p.z+.2)<.42+margin))return true;
     }
-    if(T.wild.townBlocked(x,z,margin)||T.wild.ruinWall?.(x,z,margin))return true;
+    if(T.wild.trailBlocked?.(x,z,margin)||T.wild.townBlocked(x,z,margin)||T.wild.ruinWall?.(x,z,margin))return true;
     return cell(ix(x),iz(z)).trees.some(o=>(o.x-x)**2+(o.z-z)**2<(.24*o.size+margin)**2);
   }
   function nearby(x,z,r){

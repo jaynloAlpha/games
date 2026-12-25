@@ -229,7 +229,7 @@
       const n=Math.ceil(dist(a,b)/.18);
       for(let i=1;i<n;i++){
         const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n;
-        if(W.edge(x,z)>6){if(W.solid(x,z,0))return false;continue;}
+        if(W.edge(x,z)>6){if(state.blocks?.(x,z,0)||W.solid(x,z,0))return false;continue;}
         const list=cells.get(Math.floor(x)*128+Math.floor(z));
         if(list&&list.some(o=>o.opaque&&!(o.kind==='basin'&&b.target==='spring')&&inside(o,x,z)))return false;
       }

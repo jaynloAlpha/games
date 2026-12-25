@@ -143,6 +143,47 @@
     const lit=new Set(),plumes=new Set(),visited=new Set();
     const e={lit,plumes,visited,flight:false,wind:0,pin:null,region:-1,
       detour:null,returnTo:null,near:[],floats:[],tracks:[],inside:false,rings:[],streak:0,surge:0,chains:0};
+    const air=e.air={hold:false,orbit:false,bank:0,low:0,lift:0,height:4.32,skim:false,back:false};
+    let missed=null,expires=0,linger=0,heading=0;
+    // Hold quiet to circle without dropping the route. Steering breaks the
+    // circle immediately and gives fine control just above the surface.
+    air.steer=function(dt,manual){
+      const circle=e.flight&&air.hold&&!manual;
+      if(circle&&!air.orbit)heading=g.yaw;
+      air.orbit=circle;
+      const low=e.flight&&!circle&&(g.quiet||air.hold||g.rush);
+      air.bank+=((circle?1:0)-air.bank)*(1-Math.exp(-dt*4));
+      air.low+=((low?1:0)-air.low)*(1-Math.exp(-dt*5));
+      if(!circle)return;
+      heading+=dt*1.32;
+      return {x:sin(heading),z:cos(heading)};
+    };
+    function altitude(dt){
+      air.skim=false;
+      if(!e.flight){air.lift=0;air.height=4.32;return;}
+      const {x,z,yaw}=g;
+      const rise=map.floor(x+sin(yaw)*4,z+cos(yaw)*4)-map.floor(x,z);
+      const thermal=road.hearths.some(p=>!p.doused&&dist(g,p)<4.5);
+      const up=thermal?3.8:clamp((rise-.45)*1.8,0,4);
+      air.lift+=(up-air.lift)*(1-Math.exp(-dt*(up>air.lift?7:1.65)));
+      air.height=.2+(4.12+air.lift)*(1-air.low);
+    }
+    function offer(dt){
+      air.back=false;
+      if(!e.flight||!e.pin||g.holding||e.returnTo||dist(g,e.pin)<28){missed=e.detour=null;return;}
+      // A closer neighbour must not steal a tap just as the player reacts.
+      linger=max(0,linger-dt);
+      if(missed&&linger>0&&e.detour!==missed){
+        air.back=dist(g,missed)>(missed.pass?49:missed.trailStop?24:29);
+        e.detour=missed;expires-=dt;return;
+      }
+      if(e.detour){
+        if(e.detour!==missed)linger=3.4;
+        missed=e.detour;expires=5;
+      }else if(missed&&(expires-=dt)>0&&!lit.has(missed.id)){
+        air.back=true;e.detour=missed;
+      }else missed=null;
+    }
     const roof=e.roof=T.roofs.create(g,e,map,send);
     const outing=e.outing=outings(g,l,e,send);
     const cave=e.cave=T.caves(g,l,e,send);
@@ -210,6 +251,7 @@
     function land(){
       if(!e.flight)return;
       e.flight=false;e.detour=null;clearCourse();
+      missed=null;air.orbit=air.hold=air.skim=air.back=false;air.low=0;
       if(!roof.land()&&map.blocked(g.x,g.z))Object.assign(g,map.near(g,false)||pos(6.7,4.93));
       if(g.route.length)g.route=[];
     }
@@ -224,7 +266,7 @@
     let refX,refZ,age=0,lastTrack=0,wet=map.wet(g.x,g.z),lastSplash=-10,zoneTime=0;
     let arrival=null;
     function prepare(p){
-      arrival=null;
+      arrival=null;missed=e.detour=null;air.back=false;
       if(e.pin&&p!==e.pin)e.pin=null;
       if(roof.on&&dist(g,p)>6)e.flight=true;
       if(dist(g,p)>(p.relic?122:72)&&(W.edge(g.x,g.z)>0||W.edge(p.x,p.z)>0))e.flight=true;
@@ -232,7 +274,7 @@
     }
     function divert(p){
       if(!p||!e.flight||!e.pin||!p.field||p.scenery||e.pin===p)return false;
-      const resume=arrival?.id.startsWith('field-trial')?W.summits[arrival.i]:e.pin;
+      const resume=e.returnTo||(arrival?.id.startsWith('field-trial')?W.summits[arrival.i]:e.pin);
       aim(p);e.returnTo=resume;
       return true;
     }
@@ -245,7 +287,7 @@
       if(p.cave){
         e.pin=p;e.flight=true;e.still=0;go(p,false);arrival=p;return;
       }
-      if(p.relic||p.kind==='riddle'||p.haven||p.stop){e.pin=p;go(p,false);arrival=p;return;}
+      if(p.trailStop||p.relic||p.kind==='riddle'||p.haven||p.stop){e.pin=p;go(p,false);arrival=p;return;}
       if(crown(p)&&!lit.has(trial(p).id)){
         const q=trial(p);e.pin=q;
         go(q,false);arrival=q;
@@ -370,9 +412,13 @@
       }
     }
     function speed(base){
-      if(e.flight)return (e.surge>0?42:e.wind>0||W.summits.every(q=>lit.has(q.id))?27:18)+(has(6)?5:0);
+      if(e.flight){
+        const cruise=(e.surge>0?42:e.wind>0||W.summits.every(q=>lit.has(q.id))?27:18)+(has(6)?5:0);
+        const target=g.quiet||air.hold?7.4:g.rush?max(29,cruise):cruise;
+        return cruise+(target-cruise)*air.low;
+      }
       if(!e.inside)return base;
-      if(map.wet(g.x,g.z)&&has(2))return base*1.67;
+      if(map.wet(g.x,g.z)&&(has(2)||l.trails.current))return base*(l.trails.current?1.94:1.67);
       return base*(1+(e.wind>0?.37:0)+(has(4)?.21:0)+(has(5)&&g.quiet?.6:0));
     }
     function update(dt,time){
@@ -396,16 +442,19 @@
         visited.add(region);if(age>zoneTime){notify(W.regions[region].name);zoneTime=age+3;}send('save');
       }
       e.region=region;
-      e.still=g.speed<.05&&!g.route.length?(e.still||0)+dt:0;
+      altitude(dt);
+      e.still=!air.orbit&&g.speed<.05&&!g.route.length?(e.still||0)+dt:0;
       if(e.flight&&(l.ride||e.still>.8))land();
       if(e.flight){l.braced=false;l.dive=0;l.flap=max(.7,l.flap);}
-      if(arrival&&dist(g,arrival)<1.76){
+      if(!air.orbit&&arrival&&dist(g,arrival)<(arrival.trailStop?.69:1.76)){
         land();g.route=[];
-        e.pin=null;
+        e.pin=arrival.trailStop?e.returnTo:null;
+        if(arrival.trailStop)e.returnTo=null;
         arrival=null;
       }
       if(e.pin&&!e.pin.field&&dist(g,e.pin)<.35)e.pin=null;
       if(!outing.tick(dt,time))roof.tick(dt);
+      air.skim=e.flight&&air.low>.8&&roof.y-map.floor(g.x,g.z)<.61;
       if(roof.on){
         e.detour=null;towns.active=null;
         fauna.tick(dt,time);e.age=age;towns.tick(dt);return;
@@ -422,7 +471,7 @@
       }
       while(e.tracks.length&&age-e.tracks[0].t>3.6)e.tracks.shift();
       e.age=age;towns.tick(dt);
-      if(edge< -14)return;
+      if(edge< -14){e.detour=missed=null;return;}
       if(localStop&&dist(g,localStop)>6)localStop=null;
       let sideCost=Infinity;
       e.detour=null;
@@ -434,11 +483,16 @@
         if(lit.has(p.id)||p===W.home||towns.active?.p===p)continue;
         const value=d*(post(p)?.72:1)*(p.kind===e.recent?1.74:1);
         // Offer one visible side trip. It never takes control until E or a tap.
-        if(e.flight&&e.pin&&p!==e.pin&&d<(p.pass?49:29)&&dist(g,e.pin)>65&&value<sideCost&&
+        if(e.flight&&e.pin&&p!==e.pin&&d<(p.pass?49:29)&&dist(g,e.pin)>max(65,28+g.speed*3.4)&&value<sideCost&&
             !crown(p)&&!p.id.startsWith('field-trial')&&!g.holding){
           e.detour=p;sideCost=value;
         }
       }
+      if(e.flight&&!e.detour&&e.pin&&!e.pin.trailStop&&dist(g,e.pin)>max(65,28+g.speed*3.4)&&!e.returnTo){
+        const q=W.trailAt(g.x,g.z,24,true);
+        if(q?.landing&&!l.trails.done.has(q.id))e.detour=q.landing;
+      }
+      offer(dt);
       for(const p of e.floats){
         if(plumes.has(p.id)||dist(g,p)>(has(7)?4.2:1.68))continue;
         plumes.add(p.id);e.wind=max(e.wind,has(0)?20:10);
@@ -448,13 +502,15 @@
       }
       function floorSpeed(){return Math.floor((g.speed||0)*2.4);}
     }
-    function save(){return {cave:cave.save(),rooftop:roof.on,fauna:[...fauna.seen],finds:explore.save(),towns:towns.save(),chains:e.chains,pin:e.pin?.id||null,resume:e.returnTo?.id||null,lit:[...lit],plumes:[...plumes],visited:[...visited]};}
+    function save(){return {road:road.snapshot(),cave:cave.save(),rooftop:roof.on,fauna:[...fauna.seen],finds:explore.save(),towns:towns.save(),chains:e.chains,pin:e.pin?.id||null,resume:e.returnTo?.id||null,lit:[...lit],plumes:[...plumes],visited:[...visited]};}
     function restore(data){
       if(!data)return;
       e.pin=W.index.get(data.pin)||null;e.returnTo=W.index.get(data.resume)||null;
       if(e.returnTo?.scenery)e.returnTo=null;
+      if(!e.pin&&e.returnTo){e.pin=e.returnTo;e.returnTo=null;}
       if(Number.isSafeInteger(data.chains)&&data.chains>0)e.chains=data.chains;
       for(const key of Array.isArray(data.lit)?data.lit:[])if(W.index.has(key))lit.add(key);
+      road.restore(data.road);
       towns.restore(data.towns);explore.restore(data.finds);fauna.restore(data.fauna);
       if(e.pin&&(e.pin.scenery||lit.has(e.pin.id)))e.pin=null;
       for(const key of Array.isArray(data.plumes)?data.plumes:[])if(typeof key==='string'&&/^f-?\d{1,6}$/.test(key))plumes.add(key);

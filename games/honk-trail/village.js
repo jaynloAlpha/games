@@ -772,7 +772,8 @@
       ['农场后门','低身钻过围板，或咬住绳结再往后拉。坐到蛋窝里保持安静，有动物靠近就叫一声护巢。'],
       ['石泉合照','靠近石泉南边的三脚架互动。找邮差、奶奶和孩子，长鸣邀请他们，或带来他们喜欢的物品。闪光后到珍藏里的明信片看照片。'],
       ['水殿与旧驿','沉钟水殿的闸后在冒泡，水獭也在听。雪埋旧驿两侧的岩壁会回应嘎叫，比较声音和雪粉的方向。'],
-      ['乘风与收翅','从地图选乘风出村。野外借风起飞，飞过屋顶时收翅落脚。在金环旁嘎叫加速，落地后可点续程。'],
+      ['乘风与收翅','野外借风起飞，金环旁嘎叫加速。轻点低飞可掠水，按住不动会盘旋，松开续飞。冲刺俯冲，收翅落地。错过景点后几秒内还能折返。'],
+      ['山路上的发现','衔住藤蔓往后拉，试着向回音拱长鸣。地热能融冰，湿羽能浇花，叼鱼靠近火堆可以烤熟。坐船时展翅能加速，轻步靠近认得的鸟再长鸣会学它叫。'],
       ['解谜与洞穴','靠近机关看动作，在线索处听提示。解过的山道谜题可从地图重玩。洞内地图的实线是能走的路，虚线是未通的路。'],
       ['探索与珍藏','轻步靠近动物，停下记录。遗迹开箱可得胸针，在珍藏里佩戴。村内纪念品收进芦苇收藏册，可带回鹅窝布置。'],
       ['键盘快捷键','E 互动　R 轻啄　F 展翅或潜水　空格嘎叫　X 轻步　C 物品用途　M 地图　Q 手册　B 珍藏　Esc 设置或关闭。手册左右键翻页。']
@@ -999,16 +1000,16 @@
     const road=trip.road;
     const gust=trip.explore.local?.j===13&&!trip.explore.unlocked(trip.explore.local)
       ||close?.findable&&close.k===2&&!close.wet;
-    label('skill',game.cave.active?close?.key==='wing'?close.word:'展翅':trip.roof.on?'起飞':trip.flight?'收翅':road.heat&&!road.current?'扑火':road.snow&&!road.current?'抖雪':g.quiet&&!game.map.wet(g.x,g.z)&&game.body.water>.16?'甩水':(road.current||gust||g.quiet)&&!game.map.wet(g.x,g.z)?'扇风':trip.inside&&!g.holding&&!game.map.wet(g.x,g.z)?'借风':game.map.wet(g.x,g.z)&&!L.ride?'潜水':L.braced?'威慑':'展翅');
+    label('skill',L.ride?'鼓风':game.cave.active?close?.key==='wing'?close.word:'展翅':trip.roof.on?'起飞':trip.flight?'收翅':road.heat&&!road.current?'扑火':road.snow&&!road.current?'抖雪':(g.quiet||road.current?.k===2)&&!game.map.wet(g.x,g.z)&&road.drip?'甩水':(road.current||gust||g.quiet)&&!game.map.wet(g.x,g.z)?'扇风':trip.inside&&!g.holding&&!game.map.wet(g.x,g.z)?'借风':game.map.wet(g.x,g.z)&&!L.ride?'潜水':L.braced?'威慑':'展翅');
     if(wing.getAttribute('aria-label')!==wing.textContent){
       wing.setAttribute('aria-label',wing.textContent);
-      wing.title=game.cave.active?wing.textContent:trip.roof.on?'从屋顶再次起飞':road.current?'在地面扇风，离开谜题后可借风飞行':trip.flight?'收翅落地':trip.inside?'借风飞行，F 收翅':'按住展翅，嘎叫威慑';
+      wing.title=L.ride?'扇动翅膀，给小船加速':game.cave.active?wing.textContent:trip.roof.on?'从屋顶再次起飞':road.current?'在地面扇风，离开谜题后可借风飞行':trip.flight?'收翅落地':trip.inside?'借风飞行，F 收翅':'按住展翅，嘎叫威慑';
     }
     wing.classList.toggle('spread',L.braced||trip.flight);
-    wing.hidden=!!L.ride||!!game.cave.active&&(!!game.cave.travel||!!game.cave.opening||close?.key==='wing');
+    wing.hidden=!!game.cave.active&&(!!game.cave.travel||!!game.cave.opening||close?.key==='wing');
     const act=UI.action(game,close,game.beak.target());
     const pose=game.body;
-    label('quiet',pose.dead?'装死':pose.low?'趴伏':'轻步');
+    label('quiet',trip.flight?(trip.air.orbit?'盘旋':trip.air.low>.5?'掠行':'低飞'):pose.dead?'装死':pose.low?'趴伏':'轻步');
     if(g.quiet&&!game.home.held&&pose.coat()&&!game.cave.active&&!g.holding&&!g.minnow&&!trip.flight&&!game.map.wet(g.x,g.z))act.extra='理羽';
     const use=$('use'),nip=$('nip');
     use.hidden=!act.word;
