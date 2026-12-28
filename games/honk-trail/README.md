@@ -1,8 +1,20 @@
-# 嘎嘎山道 · 灯下人家
+# 嘎嘎山道 · 八方长卷
 
 从石泉广场出发，沿溪去苹果农庄，也可以绕到面包街、邮局小巷、风车牧场、森林营地和湖畔码头。七个区域共用一张地图，途中不用切换场景。旧版仍可从 [classic.html](classic.html) 进入。
 
 制作过程与提示词记录见 [docs/honk-trail-prompt-process.md](../../docs/honk-trail-prompt-process.md)。
+
+## 第三十版 · 八方长卷
+
+打开地图选「八方长卷」，点一页就能前往故事发生的地方。八区可以交错探索，不影响归家节。沿途的发现自动保存，已经解开的旧街、矿井和雪驿机关也能接续。
+
+- 在蜜柚原轻步接花粉，绕到花的外侧朝蜂巢扇风。在红枫坞牵住悬桥的信索，找出盖着同样邮戳的人家，把最后一封回信送到门廊。
+- 白鹭泽的船搁浅了。潜到船尾看水痕，设法排干旧街，从重新打开的排水口进入落潮水宫。浮闸和水位会影响上游的湖面。通航后能在苇荡和渔湾之间搭渡船，留意苇荡新来的珍珠白鱼。
+- 在霞草甸用站位、轻步和叫声赶羊过岩拱。在琥珀峡给矿车配重，操纵吊斗，等炉火变成橙色再拉出车闸。
+- 在松雾岭静听两种鸟鸣，再用长短声回答。在雪绒峰用热水化冰，滑过冰道，重启旧观测站。在蓝花谷等月亮升起，从倒影中读出转镜的线索。
+- 打开「山野珍藏 → 自然馆」去村西旧仓找研究员。带一根树枝和一块布修展柜。老鱼谱、昆虫、植物会自动入馆。每章的残件带回工作台拼好后，可以在古物柜翻看来历。馆藏集齐一类，鹅窝旁就多一座展台。
+- 在虫鸟附近用轻步停留，天气和时辰也会影响出现的种类。鱼谱按鳞色保留最长纪录，写下地点和捕获时的天色。旧记录里没有这些信息的部分，等下次捕获再补。
+- 在芦苇鹅窝「营造」可建歇脚架、织机和湖边露台。投食会引来小鸟，修复水车后可把两份绒羽织成布，露台能邀动物聚会。用湿羽毛浇花，雨水和转动的水车也能灌溉。「装扮」里可以分别换帽子、围巾和飞羽，胸针在山野珍藏里佩戴。
 
 ## 第二十九版 · 灯下人家
 
@@ -420,6 +432,8 @@ node art-source/honk-trail/test-roofs.cjs
 node art-source/honk-trail/test-ecology.cjs
 node art-source/honk-trail/test-living.cjs
 node art-source/honk-trail/test-neighbours.cjs
+node art-source/honk-trail/test-journeys.cjs
+node art-source/honk-trail/test-museum.cjs
 node art-source/honk-trail/test-home.cjs
 node art-source/honk-trail/test-legacy.cjs
 node art-source/honk-trail/test-passages.cjs
@@ -431,5 +445,5 @@ node art-source/honk-trail/test-ui.cjs
 python art-source/honk-trail/release.py
 python art-source/honk-trail/release.py --check
 node art-source/honk-trail/test-cache.cjs
-python art-source/honk-trail/bundle.py honk-valley-29.html
+python art-source/honk-trail/bundle.py honk-valley-30.html
 ```

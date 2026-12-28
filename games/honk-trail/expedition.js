@@ -390,6 +390,7 @@
       }
     }
     function skill(call){
+      if(l.journeys?.voyage||!call&&l.journeys?.fan())return;
       if(l.ride)return;
       if(roof.on){
         if(!call){e.flight=true;e.still=0;l.flap=1;send('sound','wings');}

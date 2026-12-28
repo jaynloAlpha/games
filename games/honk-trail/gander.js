@@ -209,7 +209,7 @@
       else if(flying)floorY=smooth(floorY,ground,6.67);
       else if(abs(ground-floorY)>.72)floorY=ground;
       else floorY+=T.clamp(ground-floorY,-dt*2.65,dt*3.3);
-      hero.position.set(g.x,floorY+hop*hop*(reaction.heat?.27:.106)+(roof?flying?.073*sin(t*2.7):0:liftOff*(4.32+.119*sin(t*2.7)))+(l.ride?.385+T.boatBob(t):water*(-.466+.032*sin(t*4.6))-.37*dip),g.z);
+      hero.position.set(g.x,floorY+hop*hop*(reaction.heat?.27:.106)+(roof?flying?.073*sin(t*2.7):0:liftOff*(4.32+.119*sin(t*2.7)))+(l.journeys?.voyage?.27+T.boatBob(t):l.ride?.385+T.boatBob(t):water*(-.466+.032*sin(t*4.6))-.37*dip),g.z);
       hero.rotation.set(1.09*dip,g.yaw+drag*PI,0,'YXZ');
       if(react.leap)hero.position.y+=react.leap;
       body.position.set(-.034*sway,.614-.113*pull+.133*release+.014*sin(t*2.2)+stepRise+.061*call-.106*quiet-.215*sleep-.093*tuck+.045*stop+.065*strut+.149*startle-.052*push+.019*spread*sin(phase-.71),.063*stop-.086*startle);

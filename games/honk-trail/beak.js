@@ -35,6 +35,16 @@
           field.unshift(size({...b,base:b,phase:1+d,yaw:0,stride:0,i:'moon'+d,key:'Minnow',rescued:true},d>0?3:2,.76));
         }
       }
+      const ferry=life.journeys?.points.keel;
+      if(ferry&&life.journeys.done(2)&&dist(g,ferry)<17&&!field.some(a=>a.ferry)){
+        while(field.length>2)field.pop();
+        for(const d of [-1,1]){
+          const b=pos(ferry.x+d*.93,ferry.z-1.84);
+          const fish=size({...b,base:b,phase:1+d,yaw:0,stride:0,i:'ferry'+d,key:'Minnow',ferry:true},d>0?2:1,.71);
+          if(d>0)fish.variant=5;
+          field.unshift(fish);
+        }
+      }
       if(Math.abs(lastX-g.x)+Math.abs(lastZ-g.z)<6)return;
       lastX=g.x;lastZ=g.z;
       for(let i=field.length-1;i>=0;i--)if(dist(g,field[i])>21)field.splice(i,1);
@@ -50,6 +60,8 @@
           const q={i,j,x:a,z:b,base:pos(a,b),phase:rand()*6.28,yaw:rand()*6.28,stride:0,key:'Minnow'};
           const roll=rand();
           field.push(size(q,roll<.09?3:roll<.32?2:roll<.66?1:0,rand()));
+          const hue=rand();
+          if(hue<.118)q.variant=hue<.055?5:6;
         }
       }
     }
@@ -118,7 +130,7 @@
     }
     function target(){
       if(trip.roof.y!==null||trip.cave.active)return;
-      if(g.holding||life.ride||trip.flight||trip.explore.busy())return;
+      if(g.holding||life.ride||life.journeys?.voyage||trip.flight||trip.explore.busy())return;
       if(g.minnow)return {p:feeding()||g,type:'release',word:feeding()?'喂猫':g.minnow.cooked?'吃烤鱼':wet(g.x,g.z)?'放生':'送回'};
       const dx=Math.sin(g.yaw),dz=Math.cos(g.yaw),t=clock(),water=wet(g.x,g.z);
       let best=Infinity,hit;

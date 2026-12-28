@@ -7,7 +7,10 @@
     ['bell','竹风铃',.39,[1,0,0,1]],
     ['mat','野餐垫',.84,[0,1,1,0]],
     ['pool','睡莲浅池',1.03,[2,0,2,0]],
-    ['shed','芦顶小棚',1.38,[3,2,0,1]]
+    ['shed','芦顶小棚',1.38,[3,2,0,1]],
+    ['perch','动物歇脚架',.74,[2,0,0,1]],
+    ['shop','水车织机',.87,[2,1,0,0]],
+    ['patio','湖边露台',1.18,[3,1,1,0]]
   ];
   const names=['树枝','布料','花朵','绒羽'];
   const talents=['授粉催花','寻羽辨音','汲水寻宝','召回离群羊','掘矿推石','钻缝安抚','试冰探雪','循光辨星'];
@@ -119,7 +122,8 @@
       }
       if(dist(nest,g)>13)return;
       wheel.word=h.repaired?'拨水车':'修水车';
-      list.push(wheel,...h.layout);
+      list.push(wheel);
+      for(const q of h.layout)if(!list.some(p=>p.museum&&p.x===q.x&&p.z===q.z))list.push(q);
     }
     function use(q){
       if(q.homeAct==='pick'){begin(q.key);return;}

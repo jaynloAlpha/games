@@ -377,7 +377,7 @@
       if(c.opening&&(c.opening+=dt)>=1.18){c.opening=0;g.peck=0;}
     }
     function snapshot(){
-      return {layout:2,states:states.map(v=>({...v})),inside:c.active?.i,
+      return {layout:2,canal:!!c.active?.canal,states:states.map(v=>({...v})),inside:c.active?.i,
         x:c.travel?c.travel.dest.x:g.x,z:c.travel?c.travel.dest.z:g.z};
     }
     function restore(data){
@@ -398,12 +398,13 @@
         v.open=v.open||v.claimed||(n===0&&v.right&&v.level===2)||(n===2&&v.prop&&!v.up);
       }
       if(Number.isInteger(data.inside)&&sites[data.inside]){
-        build(sites[data.inside]);
+        build(data.canal&&data.inside===0?canal(l.journeys.points.well):sites[data.inside]);
         const safe=data.layout===2&&Number.isFinite(data.x+data.z)&&pass(data.x,data.z);
         Object.assign(g,safe?pos(data.x,data.z):pos(0,.36),{route:[],speed:0});
       }
     }
-    return Object.assign(c,{pass,route,room,actions,nearest,act,tick,exit,done,hint,save:snapshot,restore,
+    function canal(p){return {...sites[0],x:p.x,z:p.z,canal:true};}
+    return Object.assign(c,{enterCanal:p=>enter(canal(p)),pass,route,room,actions,nearest,act,tick,exit,done,hint,save:snapshot,restore,
       elevation,floor,wet,collected,available,ground:()=>c.travel?c.travelY:floor(g.x,g.z)});
   };
   T.caveSites=sites;

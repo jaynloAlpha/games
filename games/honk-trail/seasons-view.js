@@ -65,7 +65,21 @@
     // bubbles and wake point to the obstruction even above the waterline.
     const grate=node(o,2,bed,-10.5);
     for(let i=0;i<3;i++)pole(grate,i===2?iron:stone,0,.16+i*.24,0,1.06-i*.091,.29);
-    for(let i=-2;i<=2;i++)box(grate,bronze,i*.31,.81,0,.12,.12,1.57);
+    // The same obstruction that caused the flood becomes the canal entrance.
+    const grille=node(root,2,bed+.81,-11.285);
+    for(let i=-2;i<=2;i++)box(grille,bronze,i*.31,0,.785,.12,.12,1.57);
+    for(const d of [.11,1.44])box(grille,bronze,0,.028,d,1.5,.09,.099);
+    T.bakeScenery(grille);
+    const shaft=node(root,2,bed+.789,-10.5);
+    pole(shaft,0x123335,0,0,0,.753,.06);
+    pole(shaft,0x247985,0,.043,0,.551,.043);
+    for(const d of [-1,1]){
+      pole(shaft,copper,.38*d,.286,.55,.052,.578);
+      ball(shaft,gold,.38*d,.612,.55,.078);
+    }
+    box(shaft,wood,0,.254,.55,.818,.072,.09);
+    T.bakeScenery(shaft);
+    let opening=game.journeys.chapters[2].step>=2?1:0,previous=game.time;
     const limb=node(root,2,-.58,-10.5);
     cord(limb,[-.86,.34,-.22],[.46,-3.45,.21],.23,bark);
     cord(limb,[-.72,.11,-.12],[.64,.31,.22],.152,wood);
@@ -81,6 +95,10 @@
     steps.push(t=>{
       const water=game.nature.level(b.lake.x,b.lake.z)-b.lake.base;
       street.visible=game.life.dive>0||b.drain>.04;
+      const unlocked=game.journeys.chapters[2].step>=2;
+      opening=unlocked?min(1,opening+max(0,game.time-previous)*1.21):0;previous=game.time;
+      grille.rotation.x=-1.72*smooth(0,1,opening);
+      shaft.visible=opening>.03;
       gong.rotation.z=.24*sin(t*6)*(game.trip.resonance||0);
       limb.visible=b.drain<.61;
       const pull=b.pull,dir=T.angle(b.jam,game.goose);

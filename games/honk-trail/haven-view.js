@@ -100,6 +100,55 @@
             ball(o,brass,x,y+.053,z,.086);
           }
         }
+      }else if(r.key==='perch'){
+        const perch=node(o);
+        cord(perch,[-.19,0,0],[.04,1.43,-.12],.105,wood);
+        cord(perch,[-.09,.72,0],[-.61,1.11,.22],.072,oak);
+        box(o,oak,0,1.31,0,1.09,.095,.76);
+        for(const d of [-1,1]){
+          pole(o,wood,.388*d,1.64,0,.055,.656);
+          box(o,pine,0,1.94,d*.252,1.37,.116,.638).rotation.x=d*.48;
+          cord(o,[d*.42,1.39,-.33],[d*.42,1.39,.33],.043,rope);
+        }
+        pole(o,brass,0,2.09,0,.063,1.44).rotation.z=PI/2;
+        ball(o,mint,.34,.142,.313,.367,.169,.29);
+        const grain=root.grain=node(root);
+        for(let i=0;i<16;i++)ball(grain,i%2?brass:cream,.34+.204*sin(4*i),.286+.04*cos(i),.313+.12*cos(4*i),.049);
+        T.bakeScenery(grain);
+      }else if(r.key==='shop'){
+        const wheel=root.spindle=node(root,-.55,.649,.244);
+        for(let i=0;i<10;i++){
+          const a=i*PI/5;
+          box(wheel,i%2?wood:oak,.527*sin(a),.527*cos(a),0,.352,.114,.322).rotation.z=-a;
+          if(i%2)cord(wheel,[0,0,0],[.49*sin(a),.49*cos(a),0],.044,oak);
+        }
+        pole(wheel,brass,0,0,0,.138,.526).rotation.x=PI/2;
+        T.bakeScenery(wheel);
+        box(o,wood,0,.078,0,1.64,.144,.791);
+        for(const x of [-.55,-.016,.712])pole(o,oak,x,.675,-.157,.082,1.348);
+        for(const y of [.44,1.17])cord(o,[-.106,y,-.113],[.84,y,-.113],.082,wood);
+        for(let j=0;j<10;j++)cord(o,[.061+j*.064,1.19,-.082],[.061+j*.064,.31,.18],.031,j%4<2?mint:cream);
+        root.shuttle=ball(root,brass,.32,.71,.107,.27,.047,.058);
+        for(let j=0;j<3;j++)pole(o,[pine,cream,red][j],.174+j*.197,.23,.38,.089,.198);
+      }else if(r.key==='patio'){
+        for(let j=-4;j<=4;j++)box(o,j%3?oak:0xc48d57,j*.245,.017,0,.239,.174,1.94-.062*abs(j));
+        for(const d of [-1,1]){
+          pole(o,wood,.98*d,.947,-.77,.061,2.04);
+          ball(o,brass,.98*d,1.99,-.77,.094);
+          ball(o,d>0?red:mint,.685*d,.193,.237,.314,.139,.361);
+        }
+        for(let i=-3;i<=3;i++){
+          const x=i*.28,y=1.64+x*x*.32;
+          cord(o,[x-.14,y-.079*x,-.77],[x+.14,y+.079*x,-.77],.016,rope);
+          if(i%2===0)prop(o,'Lantern',x,y-.352,-.77,.48);
+          else ball(o,cream,x,y-.086,-.77,.072);
+        }
+        pole(o,wood,0,.246,0,.235,.339);pole(o,oak,0,.428,0,.486,.078);
+        for(const d of [-1,1])prop(o,'Cup',.25*d,.469,.066,.49);
+        prop(o,'Apple',0,.47,-.13,.46);
+        const tea=root.tea=node(root);
+        for(let i=0;i<5;i++)ball(tea,brass,.083*i-.18,.526,.238+.041*cos(4*i),.066);
+        T.bakeScenery(tea);
       }else if(r.key==='mat'){
         box(o,cream,0,.036,0,1.59,.08,1.23);
         for(let i=-4;i<=4;i++)box(o,i%2?red:0xe8885c,i*.16,.082,0,.063,.018,1.19);
@@ -152,16 +201,41 @@
       feather.rotation.set(.22,-sign*(.16+j*.14),0);
       feather.material=feather.material.clone();plumes.push(feather);
     }
+    const gallery=game.museum,head=part('Head');
+    const hats=[null,node(head,0,.178,-.031),node(head,0,.171,0),node(head,0,.184,-.011)];
+    prop(hats[1],'PropHat',0,0,0,.927);
+    pole(hats[1],pine,0,.086,0,.232,.056);
+    ball(hats[2],0x23557e,0,.035,0,.249,.144,.252);
+    ball(hats[2],0x244669,0,.007,.205,.247,.029,.161);
+    ball(hats[2],brass,0,.083,.237,.051,.057,.014);
+    ball(hats[2],brass,0,.179,0,.025);
+    for(let i=0;i<16;i++){
+      const a=i*PI/8,x=.216*sin(a),z=.208*cos(a);
+      ball(hats[3],i%3?green:pine,x,.01,z,.056,.031,.095).rotation.set(-.22,a+1.176,0,'YXZ');
+      if(i%4===0){
+        for(let k=0;k<5;k++)ball(hats[3],cream,x+.049*sin(k*1.257),.054,z+.046*cos(k*1.257),.031,.023,.031);
+        ball(hats[3],brass,x,.075,z,.037);
+      }
+    }
+    for(const hat of hats.slice(1))T.bakeScenery(hat);
     const town=T.livedView(scene,game,k,mobile);
     let angle=0,last=0;
     function show(r,t,preview){
       const obj=models.get(r.key)||piece(r);
       obj.visible=true;obj.position.set(r.x,land(r.x,r.z)+(preview?.14+.041*sin(t*4):0),r.z);
       obj.rotation.y=r.yaw;
+      if(obj.spindle){
+        obj.spindle.rotation.z=angle*2.1;
+        obj.shuttle.position.x=.354+.237*sin(angle*9);
+      }
+      if(obj.grain)obj.grain.visible=gallery.fed>game.time;
+      if(obj.tea)obj.tea.visible=gallery.party();
+      if(r.kind==='plant')obj.scale.setScalar(.38+.62*(gallery.plants[r.key]?.age||.05));
       if(obj.chimes)obj.chimes.rotation.z=(.088+.19*h.flutter)*sin(3.8*t);
     }
     return t=>{
       town(t);
+      for(let i=1;i<hats.length;i++)hats[i].visible=gallery.hat===i;
       for(const m of plumes){
         m.visible=h.coat>0;
         if(m.visible)m.material.color.setHex([0xffffff,brass,0x38c6a1,0xc87ccf][h.coat]).convertSRGBToLinear();
@@ -172,7 +246,7 @@
       if(!yard.visible)return;
       laundry(t);repairs.visible=h.repaired;
       fixed.visible=h.available(h.bundle);tuft.visible=h.available(h.down);bouquet.visible=h.available(h.flowers);
-      angle-=min(.1,t-last)*(h.spin?.91:.21);last=t;
+      angle-=min(.1,t-last)*(h.spin?2.67:.21);last=t;
       mill.rotation.z=h.repaired?angle:-.49;
       for(const m of models.values())m.visible=false;
       for(const q of h.layout)if(q.key!==r?.key)show(q,t,false);

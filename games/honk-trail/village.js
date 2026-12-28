@@ -178,6 +178,49 @@
       $('content').querySelector('.tabs').append(b);
     });
   }
+  function depart(p){
+    if(g.minnow||g.holding||L.ride||game.home.held||game.journeys.voyage)return tipAfterClose('先放下东西或靠岸再出发。');
+    close();
+    if(p===game.museum.guide){
+      if(W.edge(g.x,g.z)>0||trip.flight)trip.jump(W.home);
+      game.go(p,false);
+    }else if(!trip.jump(p))trip.aim(p);
+  }
+  function adventureBook(){
+    const a=game.journeys;
+    panel('八方长卷','<div class="grid" id="chapters"></div>','map',atlas);
+    for(const c of a.chapters){
+      const p=a.where(c.i),done=a.done(c.i);
+      const card=document.createElement('button'),where=document.createElement('small'),clue=document.createElement('small');
+      card.className='quest'+(done?' done':'');
+      card.textContent=c.name;
+      where.textContent=done?'已找回 · '+c.relic:W.regions[c.i].name+'　'+(c.step+1)+' / '+c.end+'　→ '+p.label;
+      clue.textContent=a.hint(c.i);
+      card.append(where,clue);card.onclick=()=>depart(p);$('chapters').append(card);
+    }
+  }
+  function showHall(content){
+    const m=game.museum,b=document.createElement('button');
+    b.textContent=m.full()?'参观湖畔自然馆':'去西侧旧仓找研究员';b.className='gold';b.onclick=()=>depart(m.guide);content.append(b);
+    const tally=document.createElement('p');
+    tally.textContent=m.names.map((n,i)=>n+' '+m.count(i)+'/'+m.goals[i]).join('　');content.append(tally);
+    const shelf=document.createElement('div');shelf.className='wild-album';content.append(shelf);
+    for(const a of m.rare){
+      const q=document.createElement('button'),im=document.createElement('img'),text=document.createElement('span');
+      im.src=view.stamp('wild/'+a.id);im.alt='';
+      q.className=m.specimens&(1<<a.i)?'recorded':'unknown';
+      text.textContent=a.label+' · '+a.clue;
+      q.append(im,text);q.onclick=()=>depart(W.ways[[6,18,21,4][a.i]]);shelf.append(q);
+    }
+    const cases=document.createElement('div');cases.className='grid';content.append(cases);
+    for(const c of game.journeys.chapters){
+      const card=document.createElement('button'),line=document.createElement('small');
+      const restored=m.relics&(1<<c.i),recovered=game.journeys.done(c.i);
+      card.className='quest'+(restored?' done':'');card.textContent=c.relic;
+      line.textContent=restored?c.history:recovered?'带去自然馆的工作台拼合':c.name;
+      card.append(line);card.onclick=recovered?()=>depart(m.guide):adventureBook;cases.append(card);
+    }
+  }
   function fieldbook(which=0){
     if(game.cave.active)return caveBook();
     const f=trip.explore,box=W.album;
@@ -185,11 +228,12 @@
     const page=$('pages');
     const tabs=document.createElement('div');tabs.className='shelves';
     const content=document.createElement('div');page.append(tabs,content);
-    const choices=['胸针 '+f.badges.size+'/16','物藏 '+f.samples.size+'/48','登高 '+f.seen.size+'/8','生灵 '+trip.fauna.seen.size+'/'+T.wildlife.list.length,'鱼谱 '+Object.keys(game.feedback.fish).length+'/4'];
+    const choices=['胸针 '+f.badges.size+'/16','物藏 '+f.samples.size+'/48','登高 '+f.seen.size+'/8','生灵 '+trip.fauna.seen.size+'/'+T.wildlife.list.length,'鱼谱 '+Object.keys(game.feedback.fish).length+'/4','自然馆'];
     choices.forEach((name,i)=>{
       const b=document.createElement('button');b.textContent=name;
       b.classList.toggle('selected',i===which);b.onclick=()=>fieldbook(i);tabs.append(b);
     });
+    if(which===5)return showHall(content);
     if(which===4){
       const record=game.feedback;
       const text=document.createElement('p');
@@ -200,7 +244,13 @@
         const label=document.createElement('strong'),desc=document.createElement('small');
         label.textContent=(p?name:'？')+(p?'　'+p.cm+' 厘米　× '+p.count:'');
         desc.textContent=['湖边成群游动，撒面包能引来一群。','红尾巴常在码头下出没。','体型大，听见快步声会避开。','偶尔在野外的水塘中闪过金光。'][i];
-        row.append(label,desc);content.append(row);
+        row.append(label,desc);
+        for(const q of game.museum.records.filter(q=>q.species===i)){
+          const line=document.createElement('small');
+          line.textContent=game.museum.colors[q.color]+'　'+q.cm+' 厘米　'+q.place+' · 第'+q.day+'天'+q.phase+' · '+q.weather;
+          row.append(line);
+        }
+        content.append(row);
       });
       return;
     }
@@ -393,6 +443,16 @@
           b.disabled=!ok(i);
         });
       }
+      const m=game.museum;
+      for(const [k,label,names,locks] of [['hat','帽子',m.hatNames,['','开馆','观察珍稀访客','修复古物']],['scarf','围巾',m.scarfNames,['','采集植物','抓鱼','修水车或唤醒蜂后','记录珍稀访客或点亮星台']]]){
+        line(label);
+        for(const [i,name] of names.entries()){
+          const ok=m.usable(k,i),b=button((m[k]===i?'✓ ':'')+name+(ok?'':' · '+locks[i]),()=>{
+            const top=sheet.scrollTop;m.wear(k,i);yard(tab);sheet.scrollTop=top;
+          });
+          b.disabled=!ok;
+        }
+      }
       line('古谱　长按嘎叫演奏');
       options('song',h.tunes,h.tune,h.learned,['','旧街敲钟','旧驿鸣磬','暮钟石窟']);
       line('飞羽　收集风羽或找到珍稀鸟羽');
@@ -497,6 +557,7 @@
       const b=document.createElement('button');b.textContent=label;b.className=cls;b.onclick=fn;menu.append(b);return b;
     }
     if(!puzzles&&!stories){
+      button('八方长卷',adventureBook,'way');
       if(game.legacy.invited)button('山谷归家节',returnHome,'gold');
       button('三处洞天　'+game.cave.sites.filter(p=>game.cave.done(p.i)).length+'/3',caveBook);
       button('遗迹与宝箱　'+trip.explore.badges.size+'/16',()=>fieldbook());
@@ -625,6 +686,7 @@
     const note=document.createElement('small');note.textContent=b.w+' × '+b.h+' 米　沿街发现 '+total+' / 3';menu.append(note);
     button('三处洞天',caveBook,'way');
     button('八方人家',()=>worldAtlas(true),'gold');button('远行地图',()=>worldAtlas());
+    button('八方长卷',adventureBook,'way');
     button('山道谜题',()=>worldAtlas(false,true),'way');button('遗迹与宝箱',()=>fieldbook(),'way');
     button('回石泉广场',()=>walk(W.home),'way');
     sheet.onclick=ev=>{
@@ -722,6 +784,7 @@
     }
     place('further','map','远行地图',()=>worldAtlas());
     place('homes','home','八方人家',()=>worldAtlas(true));
+    place('chronicles','map','八方长卷',adventureBook);
     place('caves','cave','三处洞天',caveBook);
     place('puzzles','puzzle','山道谜题',()=>worldAtlas(false,true));
     place('ruins','box','遗迹与宝箱',()=>fieldbook());
@@ -1000,7 +1063,7 @@
     const road=trip.road;
     const gust=trip.explore.local?.j===13&&!trip.explore.unlocked(trip.explore.local)
       ||close?.findable&&close.k===2&&!close.wet;
-    label('skill',L.ride?'鼓风':game.cave.active?close?.key==='wing'?close.word:'展翅':trip.roof.on?'起飞':trip.flight?'收翅':road.heat&&!road.current?'扑火':road.snow&&!road.current?'抖雪':(g.quiet||road.current?.k===2)&&!game.map.wet(g.x,g.z)&&road.drip?'甩水':(road.current||gust||g.quiet)&&!game.map.wet(g.x,g.z)?'扇风':trip.inside&&!g.holding&&!game.map.wet(g.x,g.z)?'借风':game.map.wet(g.x,g.z)&&!L.ride?'潜水':L.braced?'威慑':'展翅');
+    label('skill',L.ride?'鼓风':game.cave.active?close?.key==='wing'?close.word:'展翅':trip.roof.on?'起飞':trip.flight?'收翅':road.heat&&!road.current?'扑火':road.snow&&!road.current?'抖雪':(g.quiet||road.current?.k===2)&&!game.map.wet(g.x,g.z)&&road.drip?'甩水':(road.current||gust||game.journeys.canFan()||g.quiet)&&!game.map.wet(g.x,g.z)?'扇风':trip.inside&&!g.holding&&!game.map.wet(g.x,g.z)?'借风':game.map.wet(g.x,g.z)&&!L.ride?'潜水':L.braced?'威慑':'展翅');
     if(wing.getAttribute('aria-label')!==wing.textContent){
       wing.setAttribute('aria-label',wing.textContent);
       wing.title=L.ride?'扇动翅膀，给小船加速':game.cave.active?wing.textContent:trip.roof.on?'从屋顶再次起飞':road.current?'在地面扇风，离开谜题后可借风飞行':trip.flight?'收翅落地':trip.inside?'借风飞行，F 收翅':'按住展翅，嘎叫威慑';
@@ -1065,6 +1128,7 @@
     keepLocal();
     start.disabled=false;start.textContent=restored?'继续冒险 · '+(trip.lit.size?T.zone(g):game.done.size+'/'+T.jobs.length):'进山捣蛋';
     let last=performance.now();
+    const mist=$('river-mist');let ferryMist=0;
     function frame(now){
       requestAnimationFrame(frame);
       let dt=Math.min(.12,(now-last)*.001);last=now;
@@ -1075,6 +1139,9 @@
         // and follow speed of the entire displayed frame.
         const steps=Math.ceil(dt*40);
         for(let i=0;i<steps;i++)game.tick(dt/steps);
+        const ride=game.journeys.voyage;
+        const alpha=ride?1-T.smooth(.14,.85,Math.abs(ride.age-1.44)):0;
+        if(ferryMist!==alpha)mist.style.opacity=String(ferryMist=alpha);
         const j=Math.floor(g.stride/Math.PI);
         if(j!==stepIndex){
           stepIndex=j;

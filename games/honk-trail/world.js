@@ -211,7 +211,10 @@
       if((Math.abs(z-3)<3.6&&Math.abs(x)>33)||(Math.abs(x-10)<4.3&&Math.abs(z)>21))continue;
       if(crossings.some(v=>Math.abs(z-v)<1.83)|| Math.abs(Math.abs(x)-14)<1.52||Math.abs(x-8)<1.65)continue;
       if(decor.some(o=>Math.hypot(o.x-x,o.z-z)<(['Cottage','Barn','Cafe'].includes(o.model)?5.6:3.3)))continue;
-      tree(x,z,.82+rnd()*.82,i%6===0);
+      // Leave a view down the old barn's central aisle from the village path.
+      const size=.82+rnd()*.82;
+      if(x>-36&&x< -27&&z>23)continue;
+      tree(x,z,size,i%6===0);
     }
     function hidden(p){
       if(W.edge(p.x,p.z)<8)return hides.some(h=>dist(h,p)<.95);

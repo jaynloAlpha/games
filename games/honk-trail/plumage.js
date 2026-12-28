@@ -183,7 +183,7 @@
     function longCall(){
       body.long=.91;
       if(g.quiet&&!e.road.current&&e.fauna.imitate()){body.echo=.78;return;}
-      sound('longHonk');emit(g,15);protect();l.stories.call(true);l.home.call(true);l.trails.call(true);
+      sound('longHonk');emit(g,15);protect();l.journeys.call(true);l.stories.call(true);l.home.call(true);l.trails.call(true);
       if(e.towns.friend){e.towns.friend.hello=3;e.towns.friend.reply=.73;}
       const p=T.wild.passAt(g.x,g.z);
       if(p&&[1,7,10,11,12,17,19].includes(p.i*3+p.j)||T.wild.climate(g.x,g.z,4)>.58||dist(g,sites.clock)<5){

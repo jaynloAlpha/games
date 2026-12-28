@@ -235,31 +235,32 @@
           break;
         case 7:case 17:{
           const pool=key===7,c=pool?0x7a9591:0x9c967a;
+          const canopy=pool?node(root):o;
           for(const x of p.piers)pillar(x,-7,abs(x)>3?(x<0?2.7:1.05):5.47,c);
-          box(o,c,0,5.88,-7,8.05,.65,1.46);
-          box(o,stone,0,6.29,-7,8.56,.28,1.91);
+          box(canopy,c,0,5.88,-7,8.05,.65,1.46);
+          box(canopy,stone,0,6.29,-7,8.56,.28,1.91);
           if(pool){
             T.bellStreet(game,kit,o,root,y,steps);
             for(const d of [-1,1]){
-              box(o,pine,0,6.86,-7+d*.71,9.26,.29,1.82).rotation.x=.46*d;
+              box(canopy,pine,0,6.86,-7+d*.71,9.26,.29,1.82).rotation.x=.46*d;
               for(let j=-12;j<=12;j++)
-                link([j*.37,7.34,-7],[j*.37,6.62,-7+1.56*d],.088,0x347270);
+                link([j*.37,7.34,-7],[j*.37,6.62,-7+1.56*d],.088,0x347270,canopy);
               pole(o,brass,d*3,5.08,-7,.737,.14);
             }
-            box(o,brass,0,7.37,-7,9.5,.21,.29);
+            box(canopy,brass,0,7.37,-7,9.5,.21,.29);
           }else{
             box(o,moss,0,6.55,-7,8.71,.31,2.16);
             set('TreeFir',-5.42,-10.21,1.48);set('TreeFir',4.7,-11.23,2.15);
           }
           for(const d of [-1,1]){
-            link([d*3,3.56,-7],[d*1.22,5.61,-7],.25,bark);
+            link([d*3,3.56,-7],[d*1.22,5.61,-7],.25,bark,canopy);
             for(let i=0;i<4;i++)boulder(d*(2.1+rand()*4.7),-2-rand()*4,.54+rand()*.7,c,moss);
           }
           if(pool){
             const grate=node(root,0,0,-8.17);
             for(const d of [-1,1]){
-              link([d*2.6,-1.08,-8.17],[d*2.6,5.62,-8.17],.114,pine);
-              link([d*2.6,4.52,-8.17],[d*3,4.91,-7],.152,bark);
+              link([d*2.6,-1.08,-8.17],[d*2.6,5.62,-8.17],.114,pine,canopy);
+              link([d*2.6,4.52,-8.17],[d*3,4.91,-7],.152,bark,canopy);
             }
             for(let j=-5;j<=5;j++)pole(grate,pine,j*.46,.28,0,.06,2.08);
             for(const h of [-.72,1.22])box(grate,brass,0,h,0,5.12,.15,.19);
@@ -273,7 +274,21 @@
               const a=k*.628;
               oval(bell,gold,.846*sin(a),-2.26,.846*cos(a),.073,.073,.073);
             }
+            // After the lake drains the old street is a floor below the
+            // gate. Fade its upper assembly while looking under the roof.
+            const paints=[];
+            for(const group of [canopy,bell,grate]){
+              T.bakeScenery(group);
+              group.traverse(m=>{if(m.isMesh)paints.push(m.material);});
+            }
             steps.push(t=>{
+              const g=game.goose;
+              const depth=T.smooth(-.43,-3.32,game.map.floor(g.x,g.z));
+              const weight=(1-T.smooth(6.4,11,T.dist(g,game.stories.basin.jam)))*game.stories.basin.drain*depth;
+              for(const m of paints){
+                m.opacity=1-weight*.874;
+                if(m.transparent!==(weight>.001)){m.transparent=weight>.001;m.needsUpdate=true;}
+              }
               const echo=game.trip.resonance||0;
               bell.rotation.z=.052*sin(t*1.32)+.21*sin((1.7-echo)*7)*echo;
             });

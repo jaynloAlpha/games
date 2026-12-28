@@ -872,8 +872,9 @@
       }};
     }
     const returnees=T.returnView(scene,game,kit,{animal,inhabitant,critters,dyes},mobile);
+    const fieldwork=T.journeyView(scene,game,kit,{animal,inhabitant});
     return (p,t)=>{
-      returnees(t);
+      returnees(t);fieldwork(t);
       const s=d.view;
       for(const [k,h] of lodges)h.root.visible=s?.i===k;
       if(s){

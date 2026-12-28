@@ -139,6 +139,7 @@
       if(n===kid&&n.helpUntil>t&&items.apple.state!=='home')
         return run('lookApple',n.hint,'循着脚印找苹果','look',3);
       const shared=l.neighbours?.decide(n,run);if(shared)return shared;
+      const outing=l.museum?.visit(n,run);if(outing)return outing;
       if(n===kid&&n.visit>t&&dist(g,n)<16&&!forgetful(n)&&!e.flight&&map.sight(n,g))
         return run('meetGoose',g,'跑来陪鹅玩','call',3);
       if(key==='Fisher'&&n.memory.offer&&items.fish.state==='home')
@@ -172,6 +173,7 @@
     function applied(n,j){
       const t=clock();
       l.neighbours?.applied(n,j);
+      if(j.id==='museum')l.museum?.arrived(n,j);
       if(j.period!=null)n.period=j.period;
       switch(j.id){
         case 'millBag':if(kitchen.stage==='request')kitchen.bag=true;break;

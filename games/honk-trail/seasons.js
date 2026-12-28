@@ -33,7 +33,7 @@
     const frozen=(x,z)=>a.ice>=.84&&nearby(ice,x,z,4)&&hypot((x-ice.x)/3.83,(z-ice.z)/2.57)<1;
     function level(x,z){
       if(nearby(basin,x,z,28))return -.27-4.65*smooth(0,1,l.stories.basin.drain);
-      if(nearby(marsh,x,z,26))return -.27+a.rise*.39;
+      if(nearby(marsh,x,z,26))return -.27+a.rise*.39+(l.journeys?.level||0)*.42;
       if(nearby(ice,x,z,4.4)&&hypot((x-ice.x)/3.83,(z-ice.z)/2.57)<1.08)return W.ways[19].base-.14;
       return W.trailPool(x,z);
     }

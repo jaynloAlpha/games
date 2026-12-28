@@ -152,6 +152,10 @@
     library.getObjectByName('Trout').traverse(m=>{
       if(m.isMesh&&/^MatEnamel(Fish|Fin)$/.test(m.material.name))enamel[m.material.name]=m.material.color.clone();
     });
+    const wool=[];
+    library.getObjectByName('GooseRoot').traverse(m=>{
+      if(m.isMesh&&m.material.name.startsWith('MatScarf'))wool.push(m.material.color.clone());
+    });
     T.roofs.load(library);T.palette(library);
     const roof=game.trip.roof,cave=game.cave;
     if(roof.checkpoint){roof.restore(roof.checkpoint.x,roof.checkpoint.z);delete roof.checkpoint;}
@@ -174,6 +178,29 @@
     const part=name=>hero.getObjectByName('Goose'+name);
     const land=T.landscape(scene,game,spawn,part);
     const head=part('Head');
+    // The scarf wraps over the neck as well as the two moving ends.
+    // Repaint just those vertices, retaining the folds and the original red.
+    const cloth=[],dyes=[null,0x24aa83,0x2684d4,0xf6a324,0xa462c6].map(c=>c&&new G.Color(c).convertSRGBToLinear());
+    hero.traverse(m=>{
+      if(!m.isMesh||!m.geometry.attributes.color)return;
+      const src=m.geometry.attributes.color,rows=[];
+      for(let i=0;i<src.count;i++){
+        const c=wool.find(a=>Math.abs(src.getX(i)-a.r)+Math.abs(src.getY(i)-a.g)+Math.abs(src.getZ(i)-a.b)<.0001);
+        if(c)rows.push([i,c]);
+      }
+      if(!rows.length)return;
+      m.geometry=m.geometry.clone();
+      const colors=m.geometry.attributes.color;
+      cloth.push(dye=>{
+        for(const [i,c] of rows){
+          const shade=c.r<.65?.48:1;
+          if(!dye)colors.setXYZ(i,c.r,c.g,c.b);
+          else colors.setXYZ(i,dye.r*shade,dye.g*shade,dye.b*shade);
+        }
+        colors.needsUpdate=true;
+      });
+    });
+    let worn=0;
     const actors=npcs.map(n=>{
       const obj=spawn(n.key);if(n.key==='Kid')obj.scale.setScalar(.79);
       const bones=new Map();
@@ -185,8 +212,8 @@
     props.letter.scale.multiplyScalar(1.4);props.hat.scale.setScalar(1.38);props.apple.scale.setScalar(1.25);
     const catchModel=spawn('Trout');catchModel.scale.multiplyScalar(.86);
     const troutSize=catchModel.scale.clone();
-    const fishColors=[0xd5eeff,0xffaa78,0x6ac6ad,0xffc84b,0xd37830].map(c=>new G.Color(c).convertSRGBToLinear());
-    const fins=[0x719ebe,0xed6545,0x488c87,0xff8431,0x884832].map(c=>new G.Color(c).convertSRGBToLinear());
+    const fishColors=[0xd5eeff,0xffaa78,0x6ac6ad,0xffc84b,0xd37830,0xfff5de,0xd582ff].map(c=>new G.Color(c).convertSRGBToLinear());
+    const fins=[0x719ebe,0xed6545,0x488c87,0xff8431,0x884832,0x97e7ff,0x7049da].map(c=>new G.Color(c).convertSRGBToLinear());
     const coatings=[];
     catchModel.traverse(m=>{
       if(!m.isMesh)return;
@@ -217,13 +244,13 @@
     function fishMarks(t){
       let n=0;
       for(const list of [pond,game.beak.field])for(const a of list){
-        if(a.caught||a.hiddenUntil>game.time||T.dist(g,a)>12||!a.species)continue;
+        if(a.caught||a.hiddenUntil>game.time||T.dist(g,a)>12||!a.species&&!a.variant)continue;
         const k=a.scaleFish,dx=sin(a.yaw),dz=cos(a.yaw);
         const y=game.map.floor(a.x,a.z)+.024;
         fin.position.set(a.x-dx*.168*k,y,a.z-dz*.168*k);
         fin.rotation.set(0,a.yaw+.34*sin(a.stride),0);
         fin.scale.set(.096*k,.027,.153*k);
-        fin.updateMatrix();flecks.setMatrixAt(n,fin.matrix);flecks.setColorAt(n++,fishColors[a.species]);
+        fin.updateMatrix();flecks.setMatrixAt(n,fin.matrix);flecks.setColorAt(n++,fishColors[a.variant||a.species]);
         if(a.species===3){
           fin.scale.setScalar(.036+.023*sin(t*5));fin.position.set(a.x+.08,y+.084,a.z);
           fin.updateMatrix();flecks.setMatrixAt(n,fin.matrix);flecks.setColorAt(n++,fishColors[3]);
@@ -338,6 +365,10 @@
     let idle=0;
     function animate(dt){
       const t=game.time+idle,w=roof.y===null&&game.map.wet(g.x,g.z);
+      if(worn!==game.museum.scarf){
+        worn=game.museum.scarf;
+        for(const repaint of cloth)repaint(dyes[worn]);
+      }
       grotto.outside(t);
       pose(t,dt,w);fauna(t);fishMarks(t);
       const bite=g.minnow?1:T.smooth(.49,.79,(g.swallow||0)-game.time);
@@ -346,7 +377,7 @@
         if(g.minnow&&(g.minnow!==heldFish||roast!==g.minnow.cooked)){
           heldFish=g.minnow;
           roast=heldFish.cooked;
-          for(const paint of coatings)paint(roast?4:heldFish.species);
+          for(const paint of coatings)paint(roast?4:heldFish.variant||heldFish.species);
         }
         catchModel.scale.copy(troutSize).multiplyScalar(bite*(heldFish?.scaleFish||1));
         catchModel.position.set(0,-.099,.235+.279*bite).applyMatrix4(head.matrixWorld);
@@ -665,9 +696,12 @@
       }
       const k=dt===0||intro?1:1-Math.exp(-dt*7);
       half+=(target-half)*k;
-      const elev=intro?.339:(narrow?.69:.567)+.14*(zoom-1)+.044*forest-.123*crest+.087*altitude+.111*plaza+(relic?.047:.298)*survey-.167*reveal-(narrow?.33:.253)*overlook;
+      // A rising bank and the bell gate can both obscure a swimmer after draining.
+      const basin=game.stories.basin;
+      const deepStreet=(1-T.smooth(6.8,13,T.dist(g,basin.jam)))*basin.drain*(1-altitude);
+      const elev=intro?.339:(narrow?.69:.567)+deepStreet*(narrow?.22:.34)+.14*(zoom-1)+.044*forest-.123*crest+.087*altitude+.111*plaza+(relic?.047:.298)*survey-.167*reveal-(narrow?.33:.253)*overlook;
       const yaw=intro?-.409:T.bearing+overlook*(3.2-panorama)*.364;
-      lookY+=((intro?game.map.floor(g.x,g.z)+1.04:(roof.y??game.map.floor(g.x,g.z))+.75+market*.82+vistaWeight*1.57-altitude*.45+(relic?2.21*survey*(1-reveal):0)+vista*(summit.i===6?3.71:2.92))-lookY)*k;
+      lookY+=((intro?game.map.floor(g.x,g.z)+1.04:(roof.y??game.map.floor(g.x,g.z))+.75+market*.82+vistaWeight*(1.57-1.46*deepStreet)-altitude*.45+(relic?2.21*survey*(1-reveal):0)+vista*(summit.i===6?3.71:2.92))-lookY)*k;
       const y=lookY;
       const distance=half/Math.tan(cam.fov*Math.PI/360);
       const r=distance*cos(elev);
