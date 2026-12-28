@@ -208,8 +208,8 @@
       box(fixed,ink,offset,.229,0,.712,.4,.62);
       for(const z of [-.31,.31])pole(fixed,oak,offset,.46,z,.24,.072).rotation.x=PI/2;
       cord(fixed,[offset,.151,0],[-.82,.148,0],.092,ink);
-      for(const z of [.686,1.324])box(fixed,ink,-3.27,.088,z,7.86,.076,.085);
-      for(let i=0;i<11;i++)box(fixed,wood,.48-i*.715,.031,1,.161,.069,.95);
+      for(const z of [.686,1.324])box(fixed,ink,-4.01,.088,z,9.34,.076,.085);
+      for(let i=0;i<13;i++)box(fixed,wood,.48-i*.715,.031,1,.161,.069,.95);
       T.bakeScenery(fixed);
       const handle=node(o,offset,.46,0);
       pole(handle,ink,0,.362,0,.063,.76);ball(handle,red,0,.76,0,.139);
@@ -226,7 +226,7 @@
           a.material.color.setHex(c).convertSRGBToLinear();
           a.material.emissive.copy(a.material.color).multiplyScalar(.18+temp*.5);
         }
-        cart.visible=v.cart>0;cart.position.set(-2.15*(3.2-v.cart),.084,1);
+        cart.visible=v.cart>0;cart.position.set(-2.76*(3.2-v.cart),.084,1);
       };
     });
     for(const [i,p] of [P.tap,P.trill].entries())zone(p,o=>{
@@ -240,6 +240,10 @@
     });
     zone(P.echo,o=>{
       const pipes=[];
+      pole(o,0x87775e,0,.161,0,1.39,.36);
+      pole(o,teal,0,.368,0,1.23,.13);
+      box(o,wood,0,.61,0,2.28,.306,.44);
+      for(let j=-2;j<=2;j++)ball(o,j%2?cream:gold,j*.387,.631,.245,.098,.083,.043);
       for(let i=-2;i<=2;i++){
         const x=i*.39,y=1.65-.28*i;
         pole(o,wood,x,y/2,0,.157,y);
@@ -413,6 +417,64 @@
         T.animalPose(bird,t,a.i%2?a.lift:1,0);
       };
     },37);
+    const year=game.almanac;
+    zone(game.sites.spring,o=>{
+      const b=live(o,'robin',1.31),festoons=node(o);
+      const flags=[];
+      for(const d of [-1,1]){
+        const x=d*4;
+        pole(festoons,wood,x,1.51,2.34,.058,3.4);
+        ball(festoons,gold,x,3.25,2.34,.139);
+        for(let i=0;i<4;i++){
+          const u=d*(.5+i);
+          cord(festoons,[u-.5,2.48+.038*(u-.5)**2,2.34],[u+.5,2.48+.038*(u+.5)**2,2.34],.021,cream);
+          const flag=node(festoons,u,2.48+.038*u*u,2.34);
+          box(flag,[pink,teal,red,ice][i],0,-.25,0,.58,.54,.032);
+          ball(flag,gold,0,-.26,.038,.147,.15,.042);
+          flags.push(flag);
+        }
+      }
+      return t=>{
+        festoons.visible=l.legacy.festival.active;
+        if(festoons.visible)flags.forEach((q,i)=>{
+          q.visible=v.done(i)||year.quarter===i%4;
+          q.rotation.x=.23*sin(2.9*t+i);
+        });
+        b.visible=!festoons.visible&&l.period!=='夜晚'&&l.rain<.68;
+        if(!b.visible)return;
+        const u=7-year.startled,fly=T.smooth(0,1.42,u)*(1-T.smooth(5.45,7,u));
+        const arc=4*fly*(1-fly),bob=max(0,sin(t*3.2))**9;
+        b.position.set(-1.41-3.38*fly,.074+.072*fly+1.54*arc+.112*bob,1.16+2.51*fly);
+        b.rotation.y=fly>.04&&fly<.96?(u<4?-.93:2.21):2.61+.41*sin(2.2*t);
+        T.animalPose(b,t,T.smooth(0,.37,arc),arc>.12?0:max(0,sin(t*1.94)));
+      };
+    });
+    // A small handcart with cloth rolls, a folding canopy and an attendant.
+    for(const p of year.stops)zone(p,o=>{
+      const cart=node(o,0,0,-.68),goods=node(o,0,0,-.68);
+      const seller={x:p.x-.93,z:p.z+.06,key:'Post',yaw:1.2,shift:0,stride:0,react:0,workMix:0,waveMix:0};
+      const show=inhabitant(node(o,-o.position.x,-o.position.y,-o.position.z),seller,{i:1,cheer:0});
+      for(const d of [-1,1]){
+        pole(cart,dark,d*.77,1.16,0,.052,1.91);
+        pole(cart,wood,d*.82,.34,0,.345,.119).rotation.z=PI/2;
+        pole(cart,gold,d*.89,.34,0,.107,.124).rotation.z=PI/2;
+        box(cart,oak,0,.687,d*.392,1.68,.207,.062);
+      }
+      box(cart,wood,0,.53,0,1.67,.162,.846);
+      for(let i=-3;i<=3;i++){
+        const c=i%2?cream:teal;
+        box(cart,c,i*.28,2.04,0,.281,.138,1.17).rotation.x=.121;
+        ball(cart,c,i*.28,1.916,.526,.141,.15,.067);
+        pole(goods,[red,green,gold,cream,iris,teal,pink][i+3],.212*i,.82,0,.11,.676).rotation.x=PI/2;
+      }
+      T.bakeScenery(cart);T.bakeScenery(goods);
+      return t=>{
+        o.visible=year.shop===p;if(!o.visible)return;
+        goods.visible=year.sold!==year.day;
+        seller.waveMix=dist(g,p)<4.21?.78:0;seller.workMix=seller.waveMix?0:.68;
+        seller.yaw=T.turn(seller.yaw,seller.waveMix?T.angle(seller,g):2.17,.12);show(t);
+      };
+    });
     return t=>{for(const draw of all)draw(t);};
   };
 })(globalThis.Trail,THREE);

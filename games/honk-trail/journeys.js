@@ -18,7 +18,7 @@
     ['芦苇里的船搁浅了。潜到船尾找旧水线。','让旧街露出水面，敲响旧街深处的迎客钟。','从迎客钟右侧打开的排水口下水宫，送船到浮闸，满水开门后调回中水。','渔湾的桥修好后，靠近泊位，嘎叫让船靠岸。','在苇荡和渔湾之间可以坐渡船了。'],
     ['在风坡的牧铃下长鸣，召回领头羊。','从羊后面靠近，轻步把三只羊赶过石拱。叫声会把它们推远。','峡谷的铃声传不过山谷，站在高处的风旗旁长鸣。'],
     ['矿筐有轻重之分，天车的配重上有三道刻痕。','把空斗降到井底，等车挂稳再提起来。','在炉边扇风升温，趁火色橙亮拉开出车闸。'],
-    ['轻步靠近雾杉门的啄木鸟，等它敲完。','到树冠驿舍的巢边静听另一声回应。','石祠先回响高处的声音，再回响低处的声音。试试长短鸣。'],
+    ['轻步靠近雾杉门的啄木鸟，等它敲完。','到树冠驿舍的巢边静听另一声回应。','苔衣石祠的千羽回声堂先回响高处的声音，再回响低处的声音。试试长短鸣。'],
     ['在雪窝暖泉装一壶热水。','把热水浇到结冰的滑轨上，再从入口直滑撞开冰封。','唤醒旧驿石磬后，在瞭望镜旁扇去余雪。'],
     ['入夜后轻步靠近蓝铃花。白天可以在长椅上等月亮。','潜到双月湖的倒影下，让三道涟漪依次亮起。','转动星台两侧的镜片，让两束光汇在湖中记下的位置，嘎叫回应。']
   ];
@@ -292,7 +292,7 @@
       if(listen){
         const old=v.listen;v.listen+=dt;
         if(old<.22&&v.listen>=.22){
-          if(listen===bird)send('voice',step(5)?'oriole':'pecker',.8);
+          if(listen===bird)send('voice',step(5)?'oriole':'pecker',.8,bird);
           else sound(l.dive?'bubble':'rustle');
         }
         if(v.listen>=(listen===bird?1.7:1.14)){
@@ -308,7 +308,7 @@
       }
     }
     function snapshot(){
-      return {steps:chapters.map(c=>c.step),...state,flock:sheep.map(a=>[a.x,a.z,a.safe])};
+      return {steps:chapters.map(c=>c.step),...state,heat:v.heat,answer:v.answer,listening:v.listening?.journey,listen:v.listen,flock:sheep.map(a=>[a.x,a.z,a.safe])};
     }
     function restore(data){
       if(!data)return;
@@ -316,6 +316,10 @@
       for(const key of ['weight','heavy','buds','end','left','right'])state[key]=clamp(data[key]|0,key==='end'?-1:0,
         {weight:5,heavy:2,buds:7,end:1,left:2,right:2}[key]);
       v.crossed=state.end&&g.x>cord.x+4&&near(W.ways[4],13);state.hook=data.hook===true;state.melt=data.melt===true;
+      v.heat=Number.isFinite(data.heat)?clamp(data.heat,0,1.33):0;
+      v.answer=Number.isFinite(data.answer)?clamp(data.answer,0,4.5):0;
+      v.listening=sites.find(p=>p.journey===data.listening&&active(p));
+      v.listen=v.listening&&Number.isFinite(data.listen)?clamp(data.listen,0,1.7):0;
       v.level=step(2)>=3?.8:0;
       sheep.forEach((a,i)=>{
         const q=data.flock?.[i];

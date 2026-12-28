@@ -89,7 +89,17 @@
       if(n===7&&abs(v+13.68)<1.42&&u<2.78)y=T.land(p.x,p.z-13.68)+4.9-.54*abs(v+13.68);
       if(n===20&&abs(v+13.68)<1.49&&u<3.34)y=T.land(p.x,p.z-13.68)+4.94-.51*abs(v+13.68);
       if(n===20&&abs(v+17.4)<1.26&&u<2.99)y=T.land(p.x,p.z-17.4)+3.59-.5*abs(v+17.4);
-      if(n===17&&abs(v+7)<1&&u<4.31)y=p.base+6.71;
+      if(n===14){
+        if(abs(x-p.x-3)<1.52&&abs(v+6)<1.4)y=p.base+7.32;
+        if(abs(x-p.x-5.72)<1.95&&abs(v+6.91)<2.12)y=max(y,p.base+6.12);
+        if(abs(x-p.x+5.47)<2.09&&abs(v-.69)<2.22)y=p.base+3.12-.105*(v-.69);
+      }
+      if(n===17){
+        if(u<7.1&&abs(v+11.66)<4.97)y=p.base+5.66-.677*abs(u-4.88);
+        if(u<3.69&&abs(v+11.77)<5.03)y=p.base+11.36-.96*u;
+        const b=max(abs(x-p.x+4.76),abs(v+11.41));
+        if(b<2.04)y=p.base+max(13.58,20.26-b*3.34);
+      }
     }
     for(const b of near(x,z)){
       const dx=x-b.x,dz=z-b.z;
@@ -119,6 +129,11 @@
     if(p){
       const n=p.i*3+p.j,span=[1,4,7,10,13,15,16,17,19,22].includes(n)?12:0;
       if(span)y=max(y,p.base+span*(1-T.smooth(8,21,hypot(x-p.x,z-p.z+5))));
+      if(n===17){
+        y=max(y,p.base+12.46*(1-T.smooth(7.3,19,hypot(x-p.x,z-p.z+11.7))));
+        y=max(y,p.base+21.42*(1-T.smooth(2.8,10,hypot(x-p.x+4.76,z-p.z+11.41))));
+      }
+      if(n===14)y=max(y,p.base+8.43*(1-T.smooth(3.6,11,hypot(x-p.x-3,z-p.z+6))));
     }
     for(const b of near(x,z)){
       const d=hypot(x-b.x,z-b.z);

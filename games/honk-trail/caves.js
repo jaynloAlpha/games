@@ -378,6 +378,8 @@
     }
     function snapshot(){
       return {layout:2,canal:!!c.active?.canal,states:states.map(v=>({...v})),inside:c.active?.i,
+        motion:c.active?{bats:c.bats,draft:c.draft,call:c.call&&{...c.call},water:c.water,ship:c.ship,
+          chest:c.opening?c.box?.id:null,opening:c.opening}:null,
         x:c.travel?c.travel.dest.x:g.x,z:c.travel?c.travel.dest.z:g.z};
     }
     function restore(data){
@@ -401,6 +403,22 @@
         build(data.canal&&data.inside===0?canal(l.journeys.points.well):sites[data.inside]);
         const safe=data.layout===2&&Number.isFinite(data.x+data.z)&&pass(data.x,data.z);
         Object.assign(g,safe?pos(data.x,data.z):pos(0,.36),{route:[],speed:0});
+        const m=data.motion;
+        if(m){
+          const read=(n,hi,lo=0)=>Number.isFinite(n)?clamp(n,lo,hi):lo;
+          if(i===1){
+            c.bats=read(m.bats,16);
+            const a=m.call;
+            if(a&&[a.t,a.left,a.right,a.origin].every(Number.isFinite)&&!s.open)
+              c.call={t:read(a.t,5),left:read(a.left,8),right:read(a.right,8),origin:read(a.origin,20,-20),live:s.beams,clear:s.cleared};
+          }
+          if(i===0){c.water=read(m.water,heights[2],heights[0]);c.ship=read(m.ship,1);}
+          if(i===2&&m.draft>0&&s.prop&&!s.up){s.open=!!data.states[2].open;c.draft=read(m.draft,2.16);}
+          const box=c.props.find(q=>q.id===m.chest&&/^(vault|box[0-3])$/.test(q.id)&&available(q));
+          if(box&&dist(box,g)<box.range+.18&&m.opening>0&&m.opening<.72){
+            c.box=box;c.opening=m.opening;
+          }
+        }
       }
     }
     function canal(p){return {...sites[0],x:p.x,z:p.z,canal:true};}

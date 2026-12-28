@@ -52,11 +52,11 @@
   window.visualViewport?.addEventListener('resize',fit);
   const cover=location.search.includes('cover=1');
   let playing=false,paused=false,view,noticeUntil=0,stepIndex=0;
-  const photos=new Map(),keys=new Set();
+  const keys=new Set();
   let stick=null,quiet=false;
   const gestures=UI.gestures();
   const game=T.newGame(event),g=game.goose;
-  let held=null,hover=null;
+  let held=null,hover=null,pointer=null;
   function tip(words,duration=1.65){
     $('notice').textContent=words;$('notice').hidden=false;noticeUntil=game.time+game.cave.clock+duration;
   }
@@ -77,7 +77,10 @@
     if(kind==='secret'){mark();save();return;}
     if(kind==='win'){mark();view.burst(g,'gold',9);save();}
     if(kind==='burst')view.burst(p,value,amount);
-    if(kind==='voice')sound.voice(p,value);
+    if(kind==='voice')sound.voice(p,value,amount&&sound.hearing(game,amount,17));
+    if(kind==='bump')sound.bump(p);
+    if(kind==='signature')sound.signature(p);
+    if(kind==='say'&&p&&T.dist(g,p)<7)sound.signature(p.key,sound.hearing(game,p,8));
     if(kind==='sound')sound[p]?.(p==='honk'?g.streak:undefined);
     if(kind==='move')view.move(p);
     // Limit unsolicited text to instructions that have no visible equivalent yet.
@@ -85,7 +88,7 @@
     if(kind==='tip'&&p.startsWith('收藏了'))mark();
   }
   function albumBoard(){
-    game.legacy.cards=[...photos].filter(([t])=>!t.startsWith('山谷归家节')).slice(-2).map(([,src])=>src);
+    game.legacy.cards=[...photos.values()].filter(p=>!p.title.startsWith('山谷归家节')).slice(-2).map(p=>p.src);
   }
   function showPhoto(title){
     const festival=title.startsWith('山谷归家节');
@@ -94,12 +97,8 @@
       if(game.cave.active||resetting)return;
       let shot;
       try{shot=view.postcard(title.startsWith('石泉合照'),title.startsWith('旧渡口'),festival);}catch{tip('明信片没拍成，游戏进度已保留');return;}
-      photos.delete(title);photos.set(title,shot);
-      if(photos.size>6)photos.delete([...photos.keys()].find(k=>!k.startsWith('山谷归家节'))??photos.keys().next().value);
-      albumBoard();
-      mark();
-      // Store photographs separately so the main save can take priority.
-      try{localStorage.setItem(albumKey,JSON.stringify([...photos]));}catch{}
+      shelf.put(title,shot).catch(()=>tip('这张照片暂存在本次游戏，请从明信片另存。',4));
+      albumBoard();mark();
     });
   }
   const overlay=$('overlay'),sheet=overlay.querySelector('.sheet');
@@ -113,9 +112,14 @@
     pressedInPanel=false;
   },true);
   const openers={map:atlas,book:()=>book(),album:()=>fieldbook(lastShelf),settings:()=>settings()};
+  let warmTimer;
   function panel(title,html,section='map',back=null){
     if(!paused)opener=document.activeElement;
     pressedInPanel=false;paused=true;release();$('uses').hidden=true;
+    clearTimeout(warmTimer);
+    warmTimer=setTimeout(()=>{
+      if(paused&&pane==='map')view.warm(()=>paused&&pane==='map');
+    },1800);
     $('play').setAttribute('inert','');pane=section;
     for(const b of overlay.querySelectorAll('[data-pane]'))b.setAttribute('aria-pressed',b.dataset.pane===pane);
     $('panel-title').textContent=title;
@@ -128,6 +132,7 @@
     overlay.querySelector('.panel').focus({preventScroll:true});
   }
   function close(){
+    clearTimeout(warmTimer);
     overlay.hidden=true;paused=false;pane='';$('play').removeAttribute('inert');
     if(opener?.isConnected&&!opener.hidden)opener.focus({preventScroll:true});
     opener=null;input();
@@ -135,26 +140,84 @@
   for(const b of overlay.querySelectorAll('[data-pane]'))b.onclick=()=>openers[b.dataset.pane]();
   $('close').onclick=close;
   overlay.onclick=e=>{if(e.target===overlay)close();};
-  const L=game.life,saveKey='clayplay.honktrail.valley.2';
-  const albumKey=saveKey+'.postcards';
-  let restored=false,canSave=true,resetting=false,lastSave=-1,lastBeat=-1;
-  try{restored=game.restore(JSON.parse(localStorage.getItem(saveKey)));}catch{canSave=false;}
-  if(restored)try{
-    const saved=JSON.parse(localStorage.getItem(albumKey));
-    if(Array.isArray(saved))for(const [title,src] of saved.slice(-6)){
-      if(typeof title==='string'&&typeof src==='string'&&src.startsWith('data:image/jpeg;base64,'))photos.set(title,src);
-    }
-  }catch{}
-  albumBoard();
+  const L=game.life;
+  let restored=false,canSave=true,resetting=false,lastSave=-1,lastBeat=-1,warning='';
+  let storage,diary;
+  try{storage=window.localStorage;diary=T.diary(storage);}
+  catch{storage=null;canSave=false;diary=T.diary(null);}
+  const shelf=T.photoShelf(storage,diary.name),photos=shelf.photos;
+  try{
+    const data=diary.open();
+    if(data)restored=game.restore(data);
+    if(diary.recovered)warning='上次存档损坏，已从备份恢复';
+    if(diary.blocked){canSave=false;warning='本档无法读取，已保留原件，请在设置中换档';}
+  }catch{canSave=false;}
+  shelf.ready.then(albumBoard);
   function save(){
-    if(!playing||resetting)return;
-    try{
-      const data=JSON.stringify(game.save());
-      try{localStorage.setItem(saveKey,data);}
-      catch{localStorage.removeItem(albumKey);localStorage.setItem(saveKey,data);}
-      lastSave=game.time+game.cave.clock;
+    if(!playing||resetting)return false;
+    lastSave=game.time+game.cave.clock;
+    try{diary.write(game.save());canSave=true;return true;}
+    catch(err){
+      if(canSave)tip(err.name==='Error'?err.message:'空间不足，进度可从设置导出',4);
+      canSave=false;return false;
     }
-    catch{if(canSave)tip('浏览器没有存储空间，这一局只能暂时保留');canSave=false;}
+  }
+  function download(name,url){
+    const a=document.createElement('a');a.href=url;a.download=name;app.append(a);a.click();a.remove();
+  }
+  function exportGame(){
+    const data=new Blob([diary.pack(game.save())],{type:'application/json'});
+    const src=URL.createObjectURL(data);
+    download('honk-trail-'+(diary.current+1)+'-'+Date.now()+'.json',src);
+    setTimeout(()=>URL.revokeObjectURL(src),60000);
+  }
+  function archives(){
+    panel('存档与迁移','<div id="files" class="grid"></div><p id="saveInfo" role="status"></p>'+
+      '<div class="footer"><button id="exportGame">导出当前进度</button><button id="recover">恢复备份</button></div>'+
+      '<p>进度文件可以在网页版和离线版之间导入。照片独立保留在本机，在「珍藏 → 明信片」可另存原图。</p>'+
+      '<input id="readGame" hidden type="file" accept=".json,application/json">','settings',settings);
+    const note=$('saveInfo'),file=$('readGame');
+    const desc=d=>!d?'空白旅程':d.bad?'存档无法读取':
+      '第 '+(1+Math.floor((d.time+65)/480))+' 天 · '+d.done.length+' 件小事'+(d.savedAt?' · '+new Date(d.savedAt).toLocaleString():'');
+    note.textContent=canSave?'选择空白旅程可从头开始。':'自动保存不可用，请先导出进度。';
+    function guarded(fn){
+      try{fn();}catch(err){resetting=false;note.textContent=err.name==='Error'?err.message:'保存失败，原进度未清除。';}
+    }
+    function reload(i){diary.switchTo(i);resetting=true;location.reload();}
+    let target=0,expected;
+    for(let i=0;i<3;i++){
+      const data=diary.inspect(i),active=i===diary.current;
+      const row=document.createElement('div'),b=document.createElement('button'),read=document.createElement('button');
+      b.className='quest';b.textContent='旅程 '+(i+1)+(active?' · 当前':data?' · 切换':' · 新建');
+      const sub=document.createElement('small');sub.textContent=desc(data);b.append(sub);
+      b.disabled=active||!storage;
+      b.onclick=()=>guarded(()=>{
+        if(!diary.blocked&&!save())throw Error('未能保存当前进度，请先导出。');
+        reload(i);
+      });
+      read.textContent='导入到旅程 '+(i+1);read.disabled=!storage||!!data?.bad;
+      read.onclick=()=>{target=i;expected=diary.raw(i);file.value='';file.click();};
+      row.append(b,read);$('files').append(row);
+    }
+    $('exportGame').onclick=exportGame;
+    const copy=diary.inspect(diary.current,true);
+    $('recover').disabled=!copy||copy.bad||diary.blocked;
+    $('recover').onclick=()=>guarded(()=>{
+      if(!confirm('恢复到'+desc(copy)+'？当前进度会转为备份。'))return;
+      diary.restoreBackup();reload(diary.current);
+    });
+    file.onchange=async()=>{
+      const f=file.files[0];if(!f)return;
+      try{
+        if(f.size>5000000)throw Error();
+        const data=diary.loadFile(await f.text());
+        if(!file.isConnected||!confirm('导入到旅程 '+(target+1)+'，'+desc(data)+'？'+(expected?'原进度将转为备份。':'')))return;
+        guarded(()=>{
+          if(target!==diary.current&&!diary.blocked&&!save())throw Error('请先导出当前进度');
+          diary.replace(target,data,expected);reload(target);
+        });
+      }catch{note.textContent='文件不完整或版本不兼容，未覆盖原存档。';}
+    };
   }
   window.addEventListener('pagehide',save);
   document.addEventListener('visibilitychange',()=>{if(document.hidden){release();save();}});
@@ -166,9 +229,11 @@
     panel(title,'<div class="tabs"></div><div id="pages"></div>',album?'album':'book');
     if(photos.size)buttons.push(['明信片',()=>{
       section('旅途相册',album);
-      for(const [title,src] of photos){
-        const img=document.createElement('img');img.src=src;img.alt=title;
-        const p=document.createElement('p');p.textContent=title;$('pages').append(p,img);
+      for(const {title,src} of [...photos.values()].reverse()){
+        const img=document.createElement('img');img.loading='lazy';img.decoding='async';img.src=src;img.alt=title;
+        const p=document.createElement('p'),b=document.createElement('button');
+        b.textContent='另存照片';b.onclick=()=>download(title+'-'+Date.now()+'.jpg',src);
+        p.append(title,'　',b,img);$('pages').append(p);
       }
     }]);
     buttons.forEach(([label,click],i)=>{
@@ -188,7 +253,8 @@
   }
   function adventureBook(){
     const a=game.journeys;
-    panel('八方长卷','<div class="grid" id="chapters"></div>','map',atlas);
+    panel('八方长卷','<p id="season"></p><div class="grid" id="chapters"></div>','map',atlas);
+    $('season').textContent=game.almanac.report();
     for(const c of a.chapters){
       const p=a.where(c.i),done=a.done(c.i);
       const card=document.createElement('button'),where=document.createElement('small'),clue=document.createElement('small');
@@ -802,7 +868,7 @@
       '<div class="option-title">操作<button id="centre">镜头回正</button></div><div id="prefs"></div></section>'+
       '<section class="manual"><div class="option-title">随手翻一翻</div></section></div>'+
       '<div class="record">'+L.period+' · '+L.weather+'　'+(canSave?'本机自动存档':'仅本次有效')+'<br>v'+buildId+(!hosted?' · 离线单文件':localReady?' · 已缓存':'')+'</div>'+
-      '<div class="footer"><button id="restart">重新开始</button><button class="gold" id="back">继续玩</button></div>','settings');
+      '<div class="footer"><button id="archives">存档与迁移</button><button id="restart">重新开始</button><button class="gold" id="back">继续玩</button></div>','settings');
     const mute=$('mute');
     function refresh(){
       mute.textContent=sound.isMuted()?'已静音':'声音开启';
@@ -846,9 +912,13 @@
       d.innerHTML='<summary>'+title+'</summary><p>'+copy+'</p>';
       $('content').querySelector('.manual').append(d);
     }
+    $('archives').onclick=()=>{save();archives();};
     $('restart').onclick=()=>{
-      panel('重开这次探险？','<p>此浏览器的任务、秘密印章和收藏会清空。</p><button id="cancel">取消</button> <button id="again">确定重开</button>','settings',settings);
-      $('again').onclick=()=>{resetting=true;try{localStorage.removeItem(saveKey);localStorage.removeItem(albumKey);}catch{}location.reload();};
+      panel('重开这次探险？','<p>只重置当前旅程，保留相册和重开前的备份。也可以返回设置新建另一份旅程。</p><button id="cancel">取消</button> <button id="again">确定重开</button>','settings',settings);
+      $('again').onclick=()=>{
+        try{diary.write(T.newGame().save(),true);resetting=true;location.reload();}
+        catch{close();tip('无法创建备份，未重开。');}
+      };
       $('cancel').onclick=settings;
     };
     $('back').onclick=close;
@@ -856,7 +926,7 @@
   $('settings').onclick=settings;
   function release(){
     game.body.cancel();holdIds.clear();
-    wingId=null;L.brace(false);keys.clear();gestures.reset();hover=null;stopStick();
+    wingId=null;L.brace(false);keys.clear();gestures.reset();pointer=hover=null;stopStick();
   }
   function input(){
     let dx=stick?.x||0,dz=stick?.z||0;
@@ -939,10 +1009,10 @@
     stick=d>(tablet?8:6)?{x:dx/d,z:dy/d,run:d>w*(tablet?.37:.32)}:null;
     pad.classList.toggle('run',!!stick?.run);input();
   }
-  function nearbyAt(e){
+  function nearbyAt(e,list=game.actions()){
     let nearest=null,d=e.pointerType==='mouse'?23:game.quality.profile==='tablet'?39:33;
     const target=game.guide();
-    for(const p of game.actions()){
+    for(const p of list){
       if(p!==target&&T.dist(p,g)>14)continue;
       for(const h of [p.h||.22,(p.h||.3)*.56,(p.h||.56)+.61]){
         const pt=view.screen(p,h),q=Math.hypot(e.clientX-pt.x,e.clientY-pt.y);
@@ -954,7 +1024,7 @@
   canvas.onpointerdown=e=>{
     if(!playing||paused||e.button!==0&&e.button!==2)return;
     if(!$('uses').hidden){$('uses').hidden=true;return;}
-    hover=null;trip.explore.panorama=0;game.feedback.interrupt();
+    pointer=hover=null;game.almanac.outlook=0;trip.explore.panorama=0;game.feedback.interrupt();
     if(!gestures.start(e,app.clientWidth))return;
     canvas.setPointerCapture(e.pointerId);
     if(gestures.zooming)stopStick();
@@ -962,13 +1032,13 @@
   canvas.onpointermove=e=>{
     if(!playing||paused)return;
     const action=gestures.move(e);
-    if(!action){if(e.pointerType==='mouse'&&!e.buttons)hover=nearbyAt(e);return;}
+    if(!action){if(e.pointerType==='mouse'&&!e.buttons)pointer=e;return;}
     if(action.scale)view.scale(action.scale);
     else if(action.turn!==undefined){
       T.bearing+=action.turn*4.3*prefs.sensitivity/app.clientWidth;input();
     }else drag(action);
   };
-  canvas.onpointerleave=()=>{hover=null;};
+  canvas.onpointerleave=()=>{pointer=hover=null;};
   canvas.onlostpointercapture=canvas.onpointercancel=e=>{if(gestures.end(e,true).stop)stopStick();};
   canvas.onpointerup=e=>{
     const {stop,tap}=gestures.end(e);
@@ -1051,6 +1121,7 @@
   function label(id,words){if($(id).textContent!==words)$(id).textContent=words;}
   function hud(){
     const list=game.actions(),target=game.guide();
+    if(pointer){hover=nearbyAt(pointer,list);pointer=null;}
     if(held!==g.holding){
       held=g.holding;$('uses').hidden=true;$('cargo').hidden=!held;
       if(held){
@@ -1083,6 +1154,7 @@
     if(game.time+game.cave.clock>noticeUntil)$('notice').hidden=true;
     const hot=hover&&list.includes(hover)&&T.dist(g,hover)<9?hover:null;
     const near=hot||act.object;
+    game.intent=near&&near!==g&&T.dist(g,near)<3.6?near:null;
     const tracked=prefs.hints&&game.tracked&&target&&list.includes(target)&&T.dist(g,target)<6?target:null;
     view.hint(near===g||near===game.legacy.shutter||near?.findable||act.beak&&!hot?null:near,tracked);
     focusCue(act);
@@ -1113,7 +1185,7 @@
   $('start').onclick=()=>{
     sound.init();playing=true;$('intro').hidden=true;$('play').hidden=false;
     view.render(0,false,false);
-    if(!canSave)tip('浏览器无法保存进度');
+    if(warning||!canSave)tip(warning||'浏览器无法保存进度',4);
   };
   async function boot(){
     // Reuse the invitation button. GLTFLoader reports bytes from the same
@@ -1145,13 +1217,13 @@
         const j=Math.floor(g.stride/Math.PI);
         if(j!==stepIndex){
           stepIndex=j;
-          if(!quiet&&!trip.flight)sound.step(j%2,game.cave.active?L.dive||game.cave.wet()?'water':game.cave.room()?.style==='timber'?'wood':'stone':trip.roof.on?'wood':game.map.wet(g.x,g.z)?'water':game.legacy.deck(g.x,g.z)!==null||T.bridge(g.x,g.z)||T.dock(g.x,g.z)||W.crossing(g.x,g.z)!==null?'wood':T.dist(g,game.sites.spring)<3.8?'stone':'grass');
+          if(!quiet&&!trip.flight)sound.step(j%2,game.cave.active?L.dive||game.cave.wet()?'water':game.cave.room()?.style==='timber'?'wood':'stone':game.almanac.surface());
         }
         const beat=Math.floor(game.time*3.6),area=T.area(g),region=trip.region;
         const chase=game.npcs.some(n=>n.mode==='chase'&&T.dist(g,n)<11);
         const night=L.period==='夜晚',local=trip.towns.active;
         sound.score({area,region,chase,night,flight:trip.flight,cave:!!game.cave.active,
-          dive:L.dive>0,listen:trip.road.current?.k===10||local?.i===7&&!local.stage});
+          dive:L.dive>0,listen:!!game.journeys.listening||trip.road.current?.k===10||local?.i===7&&!local.stage});
         sound.landscape(game,T.bearing);
         sound.advance(game.feedback.active);
         if(game.cave.active)sound.grotto(game.cave);

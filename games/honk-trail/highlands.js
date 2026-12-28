@@ -672,6 +672,11 @@
           if(d>=far)continue;
           const m=take(house.model,house.x,house.z,0,house.size*(1-T.smooth(far-6,far,d)),house.yaw,districtPlan.i);
           if(m.userData.sails)m.userData.sails.rotation.z=time*.69;
+          if(!m.userData.court){
+            const yard=T.houseYard(kit,m,house.model,districtPlan.i,house.model==='Workshop'?-1:1);
+            yard.traverse(q=>q.layers.set(2));m.userData.court=yard;
+          }
+          m.userData.court.visible=d<(mobile?26:38);
           if(m.userData.trim){
             const detail=d<(mobile?26:37)*game.quality.density*min(1,32/range);
             for(const part of m.userData.trim)part.visible=detail;

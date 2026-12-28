@@ -594,7 +594,7 @@
     const follow=T.cameraFollow();
     const grove=game.map.decor.filter(p=>p.model.startsWith('Tree'));
     let peekX=0,peekZ=0,altitude=0,forest=0,crest=0,manualFor=0,previousYaw=T.bearing,previousZoom=zoom;
-    let autoFrame=1;
+    let autoFrame=1,pursuit=0,leadX=0,leadZ=0,kilnFrame=0,hallFrame=0,gorge=0,summitView=0;
     function camera(dt,intro,cover){
       const aspect=width/height,narrow=aspect<.92;
       const aim=follow(g,intro?0:dt,narrow,l.ride);
@@ -639,6 +639,29 @@
       const pass=T.wild.passAt(g.x,g.z);
       const vistaWeight=pass?(1-T.smooth(4,24,T.dist(pass,g)))*(1-altitude):0;
       z-=vistaWeight*2.6;
+      const free=!intro&&!manualFor&&!game.cave.active;
+      const chase=free&&game.npcs.some(n=>n.mode==='chase'&&T.dist(g,n)<10);
+      const ease=dt?1-Math.exp(-dt*4.8):1;
+      pursuit+=(Number(chase)-pursuit)*ease;
+      const lane=pass===T.wild.ways[11]||pass===T.wild.ways[19];
+      gorge+=((lane?vistaWeight*guide:0)-gorge)*blend;
+      const entry=game.cave.sites.find(q=>T.dist(g,q)<7.4);
+      const passage=entry?guide*(1-T.smooth(2.45,7.4,T.dist(g,entry)))*(1-altitude):0;
+      const ahead=chase?Math.min(1.46,g.speed*.26):0;
+      leadX+=((entry?(entry.x-g.x)*.26*passage:0)+ahead*sin(g.yaw)-leadX)*ease;
+      leadZ+=((entry?(entry.z-g.z)*.26*passage:0)+ahead*cos(g.yaw)-leadZ)*ease;
+      x+=leadX;z+=leadZ;
+      const church=T.wild.ways[17],distToHall=T.dist(g,church);
+      const seeing=free&&g.z>church.z-4&&distToHall<34&&cos(T.bearing)>.54;
+      const framingHall=seeing?(1-T.smooth(17,34,distToHall))*T.smooth(-3,5,g.z-church.z)*(1-altitude):0;
+      hallFrame+=(framingHall-hallFrame)*blend;
+      const yard=T.wild.ways[14];
+      const framingYard=free&&cos(T.bearing)>.6?(1-T.smooth(12,23,T.dist(g,yard)))*T.smooth(1,6,g.z-yard.z)*(1-altitude):0;
+      kilnFrame+=(framingYard-kilnFrame)*blend;
+      z+=(yard.z-1.24-z)*.46*kilnFrame;
+      x+=(-1.4+church.x-x)*.4*hallFrame;
+      z+=(church.z-4.4-z)*.67*hallFrame;
+      summitView+=((free&&game.almanac?.outlook>0?T.smooth(0,1,game.almanac.outlook):0)-summitView)*blend;
       const bend=T.wild.trailAt(g.x,g.z,22);
       const sight=game.trip.detour||(!bend?.small&&bend);
       const peek=sight&&T.rewardMotion()&&!intro&&!game.cave.active?
@@ -677,6 +700,8 @@
       let target=base+extra+(Math.min(base,Math.max(2.78,2.06/aspect))-base)*reveal+overlook*6.41;
       target+=(crest*(narrow?2.74:2.12)-forest*base*.101)*(1-survey)*(1-overlook)*(1-reveal);
       target+=market*(1-reveal)*(narrow?1.51:1.23);
+      target+=pursuit*(narrow?1.69:1.16)+.67*passage+1.74*kilnFrame+summitView*3.26;
+      target+=Math.max(0,(narrow?Math.max(16.2,10.4/aspect):15.98)-target)*hallFrame;
       const festival=game.legacy.festival;
       if(festival.active&&!intro){
         const k=autoFrame*T.smooth(0,1.9,festival.age)*(1-T.smooth(7,15,T.dist(g,game.legacy.plaza)));
@@ -699,9 +724,9 @@
       // A rising bank and the bell gate can both obscure a swimmer after draining.
       const basin=game.stories.basin;
       const deepStreet=(1-T.smooth(6.8,13,T.dist(g,basin.jam)))*basin.drain*(1-altitude);
-      const elev=intro?.339:(narrow?.69:.567)+deepStreet*(narrow?.22:.34)+.14*(zoom-1)+.044*forest-.123*crest+.087*altitude+.111*plaza+(relic?.047:.298)*survey-.167*reveal-(narrow?.33:.253)*overlook;
+      const elev=intro?.339:(narrow?.69:.567)+deepStreet*(narrow?.22:.34)+.14*(zoom-1)+.044*forest-.123*crest-.133*gorge-.162*hallFrame-.126*summitView+.087*altitude+.111*plaza+(relic?.047:.298)*survey-.167*reveal-(narrow?.33:.253)*overlook;
       const yaw=intro?-.409:T.bearing+overlook*(3.2-panorama)*.364;
-      lookY+=((intro?game.map.floor(g.x,g.z)+1.04:(roof.y??game.map.floor(g.x,g.z))+.75+market*.82+vistaWeight*(1.57-1.46*deepStreet)-altitude*.45+(relic?2.21*survey*(1-reveal):0)+vista*(summit.i===6?3.71:2.92))-lookY)*k;
+      lookY+=((intro?game.map.floor(g.x,g.z)+1.04:(roof.y??game.map.floor(g.x,g.z))+.75+market*.82+5.06*hallFrame+.56*kilnFrame+.91*summitView+vistaWeight*(1.57-1.46*deepStreet)-altitude*.45+(relic?2.21*survey*(1-reveal):0)+vista*(summit.i===6?3.71:2.92))-lookY)*k;
       const y=lookY;
       const distance=half/Math.tan(cam.fov*Math.PI/360);
       const r=distance*cos(elev);
@@ -893,7 +918,7 @@
       return stamps.get(id);
     }
     function scale(f){zoom=T.clamp(zoom*f,.71,1.83);}
-    return {render,screen,ground,burst,move,scale,postcard,hint,stamp,redraw(){if(needsDraw)render(0,false,false);},resetCamera(){zoom=1;T.bearing=0;}};
+    return {render,screen,ground,burst,move,warm:grotto.warm,scale,postcard,hint,stamp,redraw(){if(needsDraw)render(0,false,false);},resetCamera(){zoom=1;T.bearing=0;}};
   }
   T.view=view;
 })(globalThis.Trail);

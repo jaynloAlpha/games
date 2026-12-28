@@ -176,7 +176,7 @@
         f.hold=6.6;w.attended++;
         g.honk=.58;g.yaw=0;
         send('reward','homecoming',5,{at:shutter,full:true,zone:f.pals.length,priority:12,
-          photo:'山谷归家节 · '+f.roster.length+'位来客',exposure:.65});
+          photo:'山谷归家节 · '+l.almanac.season+'日 · '+f.roster.length+'位来客',exposure:.65});
         save();
       }
     }

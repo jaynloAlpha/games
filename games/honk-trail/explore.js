@@ -66,7 +66,7 @@
     [[-94,694,'鹭影苇荡'],[-133,1189,'沉钟水殿'],[-149,1391,'高脚渔湾']],
     [[-544,423,'三磨风坡'],[-1065,829,'牧云石拱'],[-1471,1144,'落霞峡谷']],
     [[-742,-56,'螺旋采坑'],[-1042,-70,'天车矿井'],[-1566,-95,'余烬炉台']],
-    [[-600,-584,'雾杉门'],[-863,-840,'树冠驿舍'],[-1179,-1147,'苔衣石祠']],
+    [[-600,-584,'雾杉门'],[-863,-840,'树冠驿舍'],[-1179,-1147,'千羽回声堂']],
     [[55,-822,'雪窝暖泉'],[64,-989,'蓝冰裂谷'],[79,-1268,'雪埋旧驿']],
     [[711,-556,'蓝铃花海'],[953,-755,'月轮星台'],[1378,-1103,'双月湖']]
   ];
@@ -82,6 +82,14 @@
       const h={model,x:p.x+x,z:p.z+z,size,c:1,s:0,i};
       p.houses.push(h);shelters.push(h);
       wall(x,z,(model.startsWith('Watch')?1.9:2.51)*size,2.12*size);
+      if(![8,14].includes(i*3+j)){
+        const r=model.startsWith('Watch')?2.05:3.08;
+        for(const d of [-1,1]){
+          // Keep the listening trail open between the snow wall and the huts.
+          if(i===6&&j===2&&x*d>0)continue;
+          wall(x+d*r*size,z,.12*size,2.1*size);
+        }
+      }
     }
     switch(i*3+j){
       case 0:for(const side of [-1,1])for(const z of [-3,-8,-13])wall(side*6,z,.37);break;
@@ -104,6 +112,11 @@
             }
             wall(1.66*d,-13.68,.34);
           }
+        }else{
+          wall(0,-11.67,6.61,4.76);
+          for(const d of [-1,1]){
+            wall(d*7.5,-2.38,.14,2.93);wall(d*5.66,1.03,1.94,.19);
+          }
         }
         break;
       case 8:house('PorchLog',-6,-6,.91);house('PorchBay',6,-6,.8);break;
@@ -111,7 +124,14 @@
       case 10:for(const d of [-1,1])wall(d*6,-5,2.15,2.1);break;
       case 11:house('PorchBay',-6,-6,.92);break;
       case 13:for(const x of [-3,3])for(const z of [-3,-9])wall(x,z,.35);break;
-      case 14:house('Workshop',-3,-6,1);wall(3,-6,1.88);break;
+      case 14:
+        house('Workshop',-3,-6,1);wall(3,-6,1.88);
+        wall(-5.45,.67,1.683,1.91);wall(6.21,-5.96,1.04,3.14);
+        wall(-3.35,-9.22,4.67,.14);
+        for(const d of [-1,1]){
+          wall(d*7.92,-5.855,.16,3.38);wall(d*7.92,1.64,.16,1.54);
+          wall(d*5.5,3.12,2.46,.16);
+        }break;
       case 16:for(const d of [-1,1])wall(d*6,-5.51,.93,1.67);break;
       case 18:house('PorchLog',-7,-5,.85);break;
       case 19:for(const d of [-1,1])for(let a=0;a<4;a++)wall(d*(4+a%2),-3-a*4,1.44);break;
@@ -271,6 +291,14 @@
     if(pass){
       const u=x-pass.x,v=z-pass.z;
       if(abs(u)<11+m&&abs(v+4)<9+m||abs(u)<5+m&&v>2&&v<11+m)return true;
+      if(pass===ways[14]||pass===ways[17]){
+        const kiln=pass===ways[14];
+        if(!kiln&&abs(u)<7.5+m&&abs(v+11.6)<5.2+m)return true;
+        if(v>3&&v<(kiln?42:22)){
+          const join=x-10+5*sin(z*.083)+12*cos(z*.031)+(kiln?1540:1210);
+          if(abs(u+(join-u)*smooth(5,kiln?38:19,v))<2.25+m)return true;
+        }
+      }
       if(pass.i===4&&pass.j===0&&hypot(u,v+4)<22+m)return true;
       if(pass.i===2&&pass.j===0&&abs(v)<16&&abs(u-3.4*sin(v*.25))<2+m)return true;
     }

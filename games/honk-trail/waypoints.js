@@ -89,6 +89,7 @@
       for(const h of p.houses){
         const m=kit.building(h.model,h.i),x=h.x-p.x,z=h.z-p.z;
         m.position.set(x,y(x,z),z);m.scale.setScalar(h.size);root.add(m);
+        if(![8,14].includes(key))T.houseYard(kit,m,h.model,h.i,x<0?-1:1,key===20);
         if(m.userData.sails)steps.push(t=>m.userData.sails.rotation.z=t*.55+x);
         if(key===8){
           for(const u of [-1.96,1.96])for(const v of [-1.65,1.72])
@@ -233,7 +234,8 @@
             pole(o,bark,3.06,-.55,-2.37,.115,2.34);
           }
           break;
-        case 7:case 17:{
+        case 17:T.court(kit,game,p,o,root,steps,y);break;
+        case 7:{
           const pool=key===7,c=pool?0x7a9591:0x9c967a;
           const canopy=pool?node(root):o;
           for(const x of p.piers)pillar(x,-7,abs(x)>3?(x<0?2.7:1.05):5.47,c);
@@ -383,7 +385,18 @@
               crank.rotation.z=down*1.87;
             });
           }else if(key===14){
-            for(let i=0;i<12;i++)pole(o,i%2?0xb86540:0x985036,3,.27+.56*i,-6,1.9-i*.098,.564);
+            T.court(kit,game,p,o,root,steps,y);
+            for(let i=0;i<12;i++){
+              const r=1.9-i*.098,h=.27+.56*i;
+              pole(o,i%2?0xb86540:0x985036,3,h,-6,r,.564);
+              // Offset refractory brick courses and iron ties around the stack.
+              for(let j=0;j<12;j++){
+                const a=(j+.5*(i%2))*PI/6;
+                box(o,[(i+j)%3?0xa75332:0xbb6842,0xb56341][i%2],3+sin(a)*r,h,-6+cos(a)*r,
+                  r*.499,.502,.117).rotation.y=a;
+                if(i===3||i===7)oval(o,brass,3+sin(a)*(r+.154),i===3?1.67:3.92,-6+cos(a)*(r+.154),.052);
+              }
+            }
             for(const h of [1.67,3.92,6.71])pole(o,iron,3,h,-6,2.08-h*.17,.27);
             box(o,bark,3,.679,-4.32,1.71,1.45,.37);
             const flame=prop(o,'HearthFire',3,.19,-4.06,1.24);

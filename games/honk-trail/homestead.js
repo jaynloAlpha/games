@@ -130,6 +130,10 @@
       if(q.homeAct==='wheel'){
         if(!h.repaired&&!ownsPart()){say('轴心空了。找水宫铜轴、熔铜片，或两块遗址碎陶。');return;}
         if(!h.repaired){h.repaired=true;send('reward','home',4,{at:q});send('portrait','旧渡口 · 水车初转');}
+        if(built('shop')&&h.stock[2]&&l.almanac.spun!==l.almanac.day){
+          l.almanac.spun=l.almanac.day;h.stock[2]--;h.stock[1]++;
+          say('织机用一朵花染出了一匹'+['桃粉','湖青','枫红','霜白'][l.almanac.quarter]+'布');noise('stamp');
+        }
         h.spin=9;e.wind=max(35,e.wind);changed(wheel,'blue');noise('paddle');return;
       }
       if(used.has(q.id))return;

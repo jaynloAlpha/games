@@ -41,8 +41,8 @@
     if(l.ride)return {word:'下船'};
     const extra=hit&&hit.type!=='site'&&(hit.type!=='item'||hit.p.loud)?hit.word:null;
     if(near){
-      // With an item in the bill, actions() exposes only its destinations and the gate.
-      const delivery=g.holding&&!near.neighbour&&near.id!=='gate';
+      // With an item in the bill, actions() exposes its destinations and contextual interactions.
+      const delivery=g.holding&&!near.neighbour&&!near.almanac&&near.id!=='gate';
       const word=delivery?'交付':near.field&&e.post(near)&&e.lit.has(near.id)?'地图':describe(near);
       return {word,object:near,extra:word===extra?null:extra};
     }
@@ -67,10 +67,11 @@
     function start(e,width){
       if(points.size>=2||points.has(e.pointerId))return false;
       const x=e.clientX,y=e.clientY;
-      const p={x,y,x0:x,y0:y,at:e.timeStamp,role:e.button===2?'turn':null,left:x<width*.5};
+      const p={x,y,x0:x,y0:y,at:e.timeStamp,edge:e.pointerType!=='mouse'&&(x<14||x>width-14),role:e.button===2?'turn':null,left:x<width*.5};
       points.set(e.pointerId,p);
       if(points.size===2){
         const [first]=points.values();
+        first.paired=p.paired=true;
         if(walk!==null&&!p.left)p.role='turn';
         else if(first.role==='turn'&&p.left)p.role='walk';
         else{
@@ -87,7 +88,8 @@
       p.x=e.clientX;p.y=e.clientY;
       if(zoom!==null){
         if(points.size===2){
-          const d=Math.max(12,span()),scale=zoom/d;
+          const d=Math.max(12,span());if(Math.abs(d-zoom)<2.75)return;
+          const scale=Math.min(2,Math.max(.5,zoom/d));
           zoom=d;return {scale};
         }
         return;
@@ -107,7 +109,7 @@
       const stop=walk===e.pointerId;
       if(stop)walk=null;
       if(!points.size)zoom=null;
-      return {stop,tap:!cancel&&!p.role&&e.timeStamp-p.at<530&&Math.hypot(e.clientX-p.x0,e.clientY-p.y0)<11};
+      return {stop,tap:!cancel&&!p.paired&&!p.edge&&!p.role&&e.timeStamp-p.at<530&&Math.hypot(e.clientX-p.x0,e.clientY-p.y0)<11};
     }
     return {start,move,end,reset(){points.clear();walk=zoom=null;},get zooming(){return zoom!==null;}};
   }

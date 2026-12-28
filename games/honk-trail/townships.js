@@ -242,6 +242,7 @@
       if(abs(x-q.x)>5||abs(z-q.z)>5)continue;
       if(T.inside(q,x,z,m))return true;
       const u=(x-q.x)*q.c-(z-q.z)*q.s,v=(z-q.z)*q.c+(x-q.x)*q.s;
+      if(q!==b.lodge&&abs(abs(u)-(q.model.startsWith('Watch')?2.05:3.08)*q.size)<.12*q.size+m&&abs(v)<2.1*q.size+m)return true;
       if(q.model==='PorchLog'&&abs(abs(u)-2.552*q.size)<.14*q.size+m&&abs(v-2.77*q.size)<.16*q.size+m)return true;
       if(q.model==='Workshop'&&abs(u+.87*q.size)<1.58*q.size+m&&v>0&&v<2.77*q.size+m)return true;
       if(q.model.startsWith('Watch')&&abs(u)<q.size+m&&v>0&&v<2.23*q.size+m)return true;

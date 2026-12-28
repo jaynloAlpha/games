@@ -209,7 +209,7 @@
       return h&&!h.used;
     }
     function cancel(){
-      hands.clear();e.air.hold=false;body.low=body.dead=false;body.down=body.slide=body.pull=0;
+      hands.clear();body.prepare=0;e.air.hold=false;body.low=body.dead=false;body.down=body.slide=body.pull=0;
       body.grip=body.aim=body.brood=null;
     }
 
@@ -239,9 +239,11 @@
     }
     function tick(dt){
       const freeNow=free(),land=freeNow&&!wet(g.x,g.z);
+      body.prepare=0;
       for(const [key,h] of hands){
         h.t+=dt;
         if(h.used)continue;
+        if(key==='use'||key==='honk')body.prepare=max(body.prepare,min(1,h.t/(key==='use'?.29:.46)));
         if(key==='use'&&h.t>.29){h.used=true;stretch();}
         if(key==='quiet'&&h.t>.27){h.used=true;e.air.hold=e.flight;body.low=land;}
         if(key==='honk'&&h.t>.46){h.used=true;if(freeNow)longCall();}

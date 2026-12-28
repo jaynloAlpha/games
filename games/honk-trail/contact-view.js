@@ -64,7 +64,7 @@
         straw.rotation.set(.23,-r,.3,'YXZ');
       }
       const eggs=[0,1,2].map(i=>add(root,sphere,i?0xffedbf:0xfffae7,.144*cos(i*2.09),.186,.143*sin(i*2.09),.108,.153,.109));
-      const chick=spawn(q.i?'Duck':'Hen');chick.scale.multiplyScalar(q.i?.6:.39);chick.visible=false;
+      const chick=spawn(q.i?'Duck':'Hen');chick.scale.multiplyScalar(q.i?.6:.39);chick.userData.hatchScale=chick.scale.clone();chick.visible=false;
       const leaves=new G.Group();root.add(leaves);
       if(q.i===2)for(let i=0;i<8;i++){
         const r=i*2.39;
@@ -121,6 +121,8 @@
         });
         if(chick.visible){
           const p=q.chick;
+          const age=Math.max(0,game.time-game.almanac.hatch[q.i]);
+          chick.scale.copy(chick.userData.hatchScale).multiplyScalar(1+.61*T.smooth(0,1440,age));
           chick.position.set(p.x,T.floor(p.x,p.z)+(p.walk?.058*Math.abs(sin(t*11)):0),p.z);
           chick.rotation.set(.087*sin(t*6),p.yaw,p.walk?.13*sin(t*11):0,'YXZ');
         }

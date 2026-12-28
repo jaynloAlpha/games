@@ -118,7 +118,7 @@
       T.softLight(s);
       Object.assign(s.uniforms,{weather,roadPlot:plot,streets:{value:streets},hamlets:{value:T.wild.towns.map(b=>new G.Vector4(b.p.x,b.p.z,b.w/2,b.h/2))},wildGrass:{value:T.wild.regions.map(r=>new G.Color(r.grass).convertSRGBToLinear())},lanterns:{value:lamps},lampTime:T.night,paint:{value:mask},nap:{value:brush},fibers:{value:T.pigment()}});
       s.vertexShader='varying vec2 hillside;varying vec2 patchXZ;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n patchXZ=position.xz;hillside=vec2(position.y,normal.y);');
-      s.fragmentShader='uniform vec2 weather;uniform vec3 roadPlot;uniform sampler2D streets;uniform vec4 hamlets[8];uniform vec3 wildGrass[8];uniform sampler2D paint,nap,fibers; uniform float lampTime;uniform vec2 lanterns['+lamps.length+'];varying vec2 hillside;varying vec2 patchXZ;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+      s.fragmentShader='uniform vec3 weather;uniform vec3 roadPlot;uniform sampler2D streets;uniform vec4 hamlets[8];uniform vec3 wildGrass[8];uniform sampler2D paint,nap,fibers; uniform float lampTime;uniform vec2 lanterns['+lamps.length+'];varying vec2 hillside;varying vec2 patchXZ;\n'+s.fragmentShader.replace('#include <map_fragment>',`
         vec2 p=patchXZ;
         vec4 field=texture2D(fibers,p*.064)-.5;
         vec4 tufts=texture2D(fibers,p*.43)-.5;
@@ -164,6 +164,18 @@
             if(abs(k-18.)<1.6||k>20.5||abs(k-12.)<1.6)road=0.;
             track=mix(road*.72,track,smoothstep(11.,24.,length(local)));
           }
+          // The cart lane and the pilgrims' path turn into the nearest north-south road.
+          // Use world coordinates so the junction stays put as plots stream out.
+          vec2 kiln=p-vec2(-1566.,-95.),choir=p-vec2(-1179.,-1147.);
+          if(dot(kiln,kiln)<3600.||dot(choir,choir)<900.){
+            bool mill=abs(kiln.x)<60.;
+            vec2 yard=mill?kiln:choir;
+            float turn=smoothstep(5.,mill?38.:19.,yard.y);
+            float joinX=lane.x+(mill?1540.:1210.);
+            float verge=abs(mix(yard.x,joinX,turn)+.53*sin(yard.y*.46)*(1.-turn)+.21*broad);
+            float spur=(1.-smoothstep(mill?.88:.57,mill?2.15:1.61,verge))*smoothstep(2.,4.,yard.y);
+            track=max(track,spur*(1.-smoothstep(mill?38.:19.,mill?42.:22.,yard.y)));
+          }
           vec3 paths=vec3(track,0.,0.);
           for(int i=0;i<8;i++){
             vec2 delta=p-hamlets[i].xy;
@@ -184,6 +196,10 @@
         // Two scales of broken brush marks, with broad sweeps between them.
         float under=texture2D(nap,(p.yx+.14*field.rg)*vec2(-.187,.223)).r-.5;
         grass*=1.+napColor*.47+under*.24+tufts.g*.19+dirt.b*.12;
+        float fall=max(0.,cos(6.28318*(weather.z-.625)));
+        float seasonFrost=max(0.,cos(6.28318*(weather.z-.875)));
+        grass*=mix(vec3(1.),vec3(1.52,.86,.67),fall*fall);
+        grass=mix(grass,vec3(.62,.74,.73),seasonFrost*seasonFrost*clamp(.29+broad*.52,0.,.59));
         grass*=mix(vec3(.71,.86,1.09),vec3(1.07,1.03,.96),smoothstep(-.22,.27,broad));
         float plaza=length(p-vec2(9.,2.));
         float worn=smoothstep(5.6,10.1,plaza+1.4*broad);
@@ -438,13 +454,13 @@
     const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
     const map=groundMask(mobile);
     flagstones(scene,rand);
-    const weather={value:new G.Vector2()};
+    const weather={value:new G.Vector3()};
     const plot={value:new G.Vector3(1e4,1e4,-1)};
     return {road:map.road,material:()=>sod(map.finish(game.map),nap(rand),game.map.decor,plot,weather),
       seed:(...args)=>{
         const paint=verges(scene,game,mobile,rand,...args);
         return (p,t)=>{
-          weather.value.set(Math.max(game.life.rain,game.life.damp||0),t);
+          weather.value.set(Math.max(game.life.rain,game.life.damp||0),t,game.almanac.yearPhase);
           const site=game.trip.near.find(q=>(q.kind==='riddle'||q.pass)&&T.dist(q,p)<64);
           if(site)plot.value.set(site.x,site.z,site.pass?20+site.i*3+site.j:site.riddle);
           else plot.value.set(1e4,1e4,-1);

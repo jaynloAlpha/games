@@ -138,10 +138,12 @@
       nextUpdate=now+.07;
       if(!quiet&&silent)entered=now;
       quiet=silent;
-      const target=quiet ? 0 : state.listen ? .17 : state.dive ? .48 : state.night ? .74 : 1;
+      // A small rest between stretches of free roaming. Keep cues and chases intact.
+      const rest=!state.listen&&!state.dive&&!state.chase&&!state.flight&&now%188>174;
+      const target=quiet ? 0 : state.listen ? .17 : state.dive ? .48 : rest ? .035 : state.night ? .74 : 1;
       if(target!==trim){
         trim=target;
-        mix.gain.setTargetAtTime(trim,now,trim<.2 ? .105 : .38);
+        mix.gain.setTargetAtTime(trim,now,rest ? 1.38 : trim<.2 ? .105 : .38);
       }
       if(quiet){
         candidate=0;

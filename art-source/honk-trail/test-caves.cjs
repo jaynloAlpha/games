@@ -80,7 +80,8 @@ for(let i=0;i<3;i++){
   const chest=back.cave.props.find(p=>p.id==='box0');
   Object.assign(back.goose,{x:chest.x,z:chest.z});back.use();advance(back,.52);assert(back.cave.opening);
   const replay=T.newGame();replay.restore(back.save());
-  assert.equal(replay.cave.state.cache,0);replay.use();advance(replay,.79);
+  assert.equal(replay.cave.state.cache,0);assert.equal(replay.cave.opening,back.cave.opening);
+  replay.use();advance(replay,.27);
   assert(replay.cave.opening>0&&replay.cave.state.cache===1);
   const afterReveal=T.newGame();afterReveal.restore(replay.save());
   assert.equal(afterReveal.life.memories.size,1);

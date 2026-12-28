@@ -1,8 +1,17 @@
-# 嘎嘎山道 · 八方长卷
+# 嘎嘎山道 · 四季回声
 
 从石泉广场出发，沿溪去苹果农庄，也可以绕到面包街、邮局小巷、风车牧场、森林营地和湖畔码头。七个区域共用一张地图，途中不用切换场景。旧版仍可从 [classic.html](classic.html) 进入。
 
 制作过程与提示词记录见 [docs/honk-trail-prompt-process.md](../../docs/honk-trail-prompt-process.md)。
+
+## 第三十一版 · 四季回声
+
+- 从石泉广场出发，试着回应小鸟，观察旅人的帽子和响动的花篱。靠近物件时，大鹅会看向目标。行走或转镜头可接管自动取景。
+- 余烬炉台的车道接上山路，穿过院门能看到料棚、炉膛和吊斗。扇风控制炉温，趁橙色时开闸。松雾岭的苔衣石祠改建为千羽回声堂，在堂前回应两种鸟鸣，观察彩窗和钟塔。
+- 院落参考 [Historic England 的传统农庄布局](https://historicengland.org.uk/images-books/publications/south-east-farmsteads-character-statement/se-farmsteads-guidance/#page=19)与[冶炼场的装料平台](https://historicengland.org.uk/images-books/publications/archaeometallurgy-guidelines-best-practice/heag003-archaeometallurgy-guidelines/#page=29)。回声堂借鉴[尖拱与彩色玻璃的建筑传统](https://www.metmuseum.org/essays/gothic-art)，采用单侧钟楼和羽毛花窗。
+- 打开「地图 → 八方长卷」查看时令。游戏内每三天换季。行商会在石泉、柚香梯田、三磨风坡和雾杉门轮流停留。遇上居民过生日，可在身边鸣叫或送花。修好水车、摆好织机后，带花拨动水车可以染布。
+- 「设置 → 存档与迁移」有三个独立旅程。旧档对应旅程一。支持恢复最近的自动备份，或把进度导出到 JSON 后在另一个版本导入。照片单独留在当前浏览器，需从明信片逐张另存。清除网站数据前请先导出。
+- 自动测试覆盖同名照片、存储写满、双窗口冲突、洞穴开箱、谜题中途恢复和院门通行。test-load.cjs 记录模拟耗时，实际帧率需要在目标设备上测量。
 
 ## 第三十版 · 八方长卷
 
@@ -433,6 +442,9 @@ node art-source/honk-trail/test-ecology.cjs
 node art-source/honk-trail/test-living.cjs
 node art-source/honk-trail/test-neighbours.cjs
 node art-source/honk-trail/test-journeys.cjs
+node art-source/honk-trail/test-calendar.cjs
+node art-source/honk-trail/test-archive.cjs
+node art-source/honk-trail/test-load.cjs
 node art-source/honk-trail/test-museum.cjs
 node art-source/honk-trail/test-home.cjs
 node art-source/honk-trail/test-legacy.cjs
@@ -445,5 +457,5 @@ node art-source/honk-trail/test-ui.cjs
 python art-source/honk-trail/release.py
 python art-source/honk-trail/release.py --check
 node art-source/honk-trail/test-cache.cjs
-python art-source/honk-trail/bundle.py honk-valley-30.html
+python art-source/honk-trail/bundle.py honk-valley-31.html
 ```

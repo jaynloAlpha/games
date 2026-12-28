@@ -837,6 +837,7 @@
     }
     const celebrate=T.rewardView(vault,game,true);
     let trackingHeight=0;
+    let corridor=0;
     function draw(t,dt,aspect,zoom){
       const i=c.active.i,reset=prev!==c.rooms;
       if(reset){
@@ -873,7 +874,8 @@
       const ax=aim.x+dx*pan,az=aim.z+dz*pan;
       // Look over the water gate once the goose has passed underneath.
       const beyond=i===0&&T.rewardMotion()?T.smooth(-16,-19.4,g.z)*(1-T.smooth(3.4,6.8,Math.abs(g.x-6))):0;
-      const elevation=.788+.204*beyond,reach=r*cos(elevation);
+      corridor+=(Number(!c.room()||!!c.travel)-corridor)*(1-Math.exp(-dt*5));
+      const elevation=.788+.109*corridor+.204*beyond,reach=r*cos(elevation);
       cam.position.set(ax+sin(T.bearing)*reach,h+r*sin(elevation),az+cos(T.bearing)*reach);
       cam.lookAt(ax,h+.52,az+.39);cam.updateMatrixWorld();
       soot.set(g.x,y+.8,g.z).applyMatrix4(cam.matrixWorldInverse);
@@ -882,7 +884,45 @@
       vault.fog.near=r+3;vault.fog.far=r+22;
       vault.children.push(hero);
       try{renderer.render(vault,cam);}finally{vault.children.pop();}
+      if(temporary.length){
+        for(const paint of temporary)paint.dispose();
+        temporary.length=0;
+      }
     }
-    return {draw,outside};
+    // Compile one shared program at a time while a menu is idle. No dungeon
+    // geometry, render targets, game state or GPU readback on this path.
+    const temporary=[];
+    let waiting=false,queue;
+    function warm(allowed){
+      if(waiting||prev||!window.requestIdleCallback||queue?.length===0)return;
+      waiting=true;
+      window.requestIdleCallback(budget=>{
+        waiting=false;
+        if(prev||!allowed()||document.hidden)return;
+        if(renderer.getContext().isContextLost())return;
+        if(budget.timeRemaining()>14){
+          if(!queue){
+            queue=[];
+            const used=new Set();
+            hero.traverse(m=>{
+              if(!m.isMesh||used.has(m.material))return;
+              used.add(m.material);queue.push(m);
+            });
+            cutaway(pigment);
+            queue.push(new G.Mesh(box,pigment),new G.InstancedMesh(box,pigment,1));
+            for(const vertexColors of [true,false]){
+              const paint=new G.MeshLambertMaterial({vertexColors});
+              temporary.push(paint);cutaway(paint);queue.push(new G.Mesh(box,paint));
+            }
+          }
+          const preview=new G.Scene();
+          preview.fog=new G.Fog(0x484051,15,39);
+          preview.children.push(ambient,sun,lamp,queue.pop());
+          renderer.compile(preview,cam);
+        }
+        warm(allowed);
+      });
+    }
+    return {draw,outside,warm};
   };
 })(globalThis.Trail,THREE);

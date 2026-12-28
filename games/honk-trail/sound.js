@@ -289,7 +289,11 @@
   const nocturne={0:12,6:19,9:17,13:15,17:10,20:12,27:7};
   const airs=[[0],[0,4,7,4],[7,3,0,5,3],[0,-5,0,7,12]];
   const echoes=[[[.145,.82,.23],[.34,.75,.11]],[[.24,.97,.22],[.45,.9,.158],[.71,.87,.082]],[[.118,1.027,.17]]];
-  let nextSound=0;
+  let nextSound=0,nextTheme=0,region=-1,partner=-1;
+  const themes={
+    Traveler:[7,14,11],Farmer:[-5,2,0],Gran:[0,7,9,4],Fisher:[4,2,9],birthday:[4,11,9,16],
+    pal:[12,7,14],land:[[4,7,14],[2,9,16],[9,4,11],[0,5,9],[-5,0,7],[7,2,11],[14,11,7],[0,9,16,11]]
+  };
   var api = {
     perform,advance,volume,
     melody(i){
@@ -303,10 +307,40 @@
     caveEcho(i){
       echoes[i]?.forEach(([delay,rate,vol],j)=>call(1,rate,vol,delay,j%2?.55:-.36));
     },
+    hearing(game,p,r){
+      const T=root.Trail,g=game.goose,d=T.dist(p,g);
+      if(!(d<r))return {level:0};
+      const clear=game.map.sight(g,p);
+      const level=Math.min(1,1.34*(1-d/r)**1.24)*(clear?1:.33)*(game.trip.flight?.57:1);
+      return {level,pan:Math.sin(T.angle(g,p)-T.bearing)*.86};
+    },
+    signature(id,where={level:1,pan:0}){
+      if(!ctx||muted||!levels.world||!where.level||line)return;
+      const notes=typeof id==='number'?themes.land[id]:themes[id];
+      if(!Array.isArray(notes)||ctx.currentTime<nextTheme&&id!=='birthday')return;
+      nextTheme=ctx.currentTime+(typeof id==='number'?16:7);
+      notes.forEach((v,i)=>tone({bus:'world',pan:where.pan,type:id==='Farmer'?'triangle':'sine',
+        f0:293.66*2**(v/12),delay:i*.127+(i===2?.061:0),dur:i===notes.length-1?.51:.23,
+        attack:.012,vol:.047*where.level}));
+    },
+    bump(surface){
+      const soft=['snow','mud','leaves','grass'].includes(surface);
+      noiseBurst({dur:soft?.22:.125,f0:soft?570:1350,f1:141,vol:.103,filter:'lowpass'});
+      tone({type:'triangle',f0:surface==='stone'?289:165,f1:68,dur:.114,vol:soft?.046:.098});
+    },
     landscape(game,bearing){
       if(!ctx||muted||!levels.world||ctx.currentTime<nextSound||game.cave.active)return;
       const {goose:g,home}=game,T=root.Trail;
       nextSound=ctx.currentTime+.47;
+      if(game.trip.region!==region){
+        region=game.trip.region;
+        if(region>=0&&!game.trip.flight)api.signature(region);
+      }
+      const buddy=game.trip.towns?.buddy??-1;
+      if(partner!==buddy){
+        partner=buddy;
+        if(partner>=0)api.signature('pal');
+      }
       const [falls,village]=T.wild.relics;
       function source(p,r,water){
         if(!p)return false;
@@ -460,6 +494,15 @@
       if(surface==='water'){noiseBurst({dur:.15,f0:1050,f1:295,vol:.076});return;}
       if(surface==='wood'){tone({f0:154,f1:95,dur:.1,vol:.064,type:'triangle'});return;}
       if(surface==='stone'){tone({f0:423,f1:172,dur:.061,vol:.038});return;}
+      if(surface==='snow'||surface==='leaves'){
+        const snow=surface==='snow';
+        noiseBurst({dur:snow?.157:.098,f0:snow?2250:3300,f1:snow?420:1260,vol:.046});
+        noiseBurst({delay:.053,dur:.067,f0:783,f1:341,vol:.033});return;
+      }
+      if(surface==='mud'){
+        noiseBurst({dur:.1,f0:611,f1:139,vol:.058});
+        tone({delay:.062,f0:149,f1:294,dur:.068,vol:.037});return;
+      }
       noiseBurst({ dur: 0.055, f0: alt ? 260 : 210, f1: 110, vol: 0.055, filter: "lowpass", q: 1.2 });
     },
     pick: function () {
@@ -506,14 +549,15 @@
       osc.start(t0); vib.start(t0);
       osc.stop(t0 + 0.46); vib.stop(t0 + 0.46);
     },
-    voice: function (id, gain) {
+    voice: function (id, gain=1, where={level:1,pan:0}) {
+      if(!where.level)return;
       const bird=root.Trail?.wildlife?.species.get(id);
       if(!bird)return;
       const tap=id==='pecker',low=bird.notes[0]<550;
       const gap=tap?.085:low?.216:.108;
       bird.notes.forEach((f,i)=>{
         tone({bus:'world',type:tap?'triangle':'sine',f0:f,f1:f*(tap?.38:low?.83:i%2?.78:1.29),
-          dur:tap?.079:gap*1.4,vol:(gain||1)*(low?.103:.054),delay:i*gap,attack:tap?.004:.013});
+          dur:tap?.079:gap*1.4,pan:where.pan,vol:gain*where.level*(low?.103:.054),delay:i*gap,attack:tap?.004:.013});
       });
     },
     chirp: function () {

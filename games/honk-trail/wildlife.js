@@ -173,9 +173,12 @@
           }
           return;
         }
-        const i=W.sector(g.x,g.z),yaw=1.13+1.74*sin(e.age*.317);
-        const id=l.period==='清晨'?'crane':l.period==='夜晚'?'owl':['swallow','magpie','egret','swallow','kestrel','pigeon','crane','swallow'][i];
-        const number=l.period==='清晨'?7:id==='owl'||id==='kestrel'?1:id==='swallow'?5:3;
+        const i=W.sector(g.x,g.z),season=l.almanac?.quarter;
+        const migration=l.period!=='夜晚'&&[dist(g,W.ways[6])<64,hypot(g.x+7,g.z-19)<27,
+          dist(g,W.ways[6])<64,dist(g,W.ways[23])<64][season];
+        const yaw=migration?[2.78,.81,-.36,-1.8][season]:1.13+1.74*sin(e.age*.317);
+        const id=migration?'egret':l.period==='清晨'?'crane':l.period==='夜晚'?'owl':['swallow','magpie','egret','swallow','kestrel','pigeon','crane','swallow'][i];
+        const number=migration?6:l.period==='清晨'?7:id==='owl'||id==='kestrel'?1:id==='swallow'?5:3;
         for(let j=0;j<number;j++){
           const side=(j%2?1:-1)*Math.ceil(j/2)*1.36,along=-23-abs(side)*1.36;
           flock.push({id,x:g.x+sin(yaw)*along+cos(yaw)*side,z:g.z+cos(yaw)*along-sin(yaw)*side,
@@ -214,7 +217,7 @@
       // The flock lands elsewhere and waits for the square to clear.
       const gap=hypot(g.x-12.16,g.z+.59);
       if(gap<12||plaza.some(b=>b.flee)){
-        if(call&&gap>=3&&gap<8&&voice<=0){
+        if(!l.almanac?.startled&&call&&gap>=3&&gap<8&&voice<=0){
           const singer=plaza[Math.floor(t)%plaza.length];
           singer.call=1.09;voice=2.36;
         }
@@ -232,7 +235,7 @@
           }
           b.x=12.16+.65*cos(i*2.094+.61)+[3.8,1.7,-1.3][i]*b.away;
           b.z=-.59+.49*sin(i*2.094+.61)+[-2.12,-4.04,-3.72][i]*b.away;
-          if(b.call>.67&&b.call-dt<=.67)send('voice',b.id,1);
+          if(b.call>.67&&b.call-dt<=.67)send('voice',b.id,1,b);
           b.call=max(0,b.call-dt);
         }
       }
@@ -296,7 +299,7 @@
           if(song&&voice<=0&&e.road.current?.k!==10&&(answer||a.wait<=0&&r<6.5&&
             (a.id==='frog'||l.rain<.53)&&(night<.54||['owl','frog','snowowl'].includes(a.id)))){
             a.call=.65;a.wait=8.2+q.seed*11;voice=answer?1.43:3.87;
-            send('voice',a.id,answer?.89:.48);
+            send('voice',a.id,answer?.89:.48,a);
           }
         }
       }
@@ -336,7 +339,7 @@
         }
       }
       if(!target)return false;
-      send('voice',target.id,.86);
+      send('voice',target.id,.86,target);
       target.reply=.88;voice=.78;return true;
     }
     return {tick,active,seen,flock,restore,plaza,imitate};

@@ -491,19 +491,20 @@
         // its stand on exit so it can't follow the bird across the valley.
         const hand=r.current?.carry;
         if(hand){Object.assign(hand,hand.home);r.current.carry=null;}
-        if(s){send('field',p.label+' · '+clues[s.k],3.2);if(s.k===10){s.age=0;s.beat=-1;}}
+        if(s){send('field',p.label+' · '+clues[s.k],3.2);if(s.k===10&&!s.resuming){s.age=0;s.beat=-1;}s.resuming=false;}
         r.current=s;
       }
       if(s)puzzle(s,dt);
     }
-    // Keep durable changes, never references to the scene, timers of a hint,
-    // or the bird's current input. A carried object rests back on its stand.
+    // Persist puzzle state by part index. Live input stays with the device.
     function snapshot(){
       const trials=[];
       for(const [p,s] of states){
         if(s.done||e.lit.has(p.id)||!s.started)continue;
         const index=q=>s.parts.indexOf(q);
         trials.push({k:s.k,bits:s.bits,progress:s.progress,radius:s.radius,
+          hand:index(s.carry),push:index(s.pushTo),follow:!!s.follow,age:s.age,beat:s.beat,
+          vx:s.vx,vz:s.vz,
           slide:s.dest?[s.dest.x-p.x,s.dest.z-p.z]:null,
           dust:s.dust?.map(index),parts:s.parts.map(q=>{
             const t=q===s.carry?q.home:q;
@@ -535,13 +536,20 @@
           q.on=a[2]===true;
           if(k===7)q.on=!!(s.bits&(1<<i));
           if(k===8)q.dir=[-1,1].includes(a[4])?a[4]:0;
-          if(['letter','snow','sheep','duck'].includes(q.type)&&Number.isFinite(a[0])&&Number.isFinite(a[1])){
+          if(['weight','gourd','letter','snow','sheep','duck'].includes(q.type)&&Number.isFinite(a[0])&&Number.isFinite(a[1])){
             q.x=p.x+clamp(a[0],-4,4);q.z=p.z+clamp(a[1],-3.7,3.7);
           }
           if((k===9&&i>=2&&[0,1].includes(a[3]))||(k===5&&i===5&&[1,2].includes(a[3]))){
             const target=s.parts[a[3]];
             Object.assign(q,{at:target,x:target.x,z:target.z});
           }
+        }
+        if(k===6){s.vx=number(v.vx??0,4,-4);s.vz=number(v.vz??0,4,-4);}
+        if(k===9&&[0,1].includes(v.push))s.pushTo=s.parts[v.push];
+        if(k===11)s.follow=!!v.follow;
+        if(k===10&&Number.isFinite(v.age)){s.age=number(v.age,8);s.beat=number(v.beat,2,-1)|0;s.resuming=true;}
+        if(dist(g,p)<6.32&&((k===5&&v.hand===5)||(k===9&&[2,3].includes(v.hand)))){
+          s.carry=s.parts[v.hand];s.carry.at=null;
         }
       }
     }

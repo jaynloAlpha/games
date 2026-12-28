@@ -132,7 +132,7 @@
       return {d,leg:j('Leg'),foot:j('Foot'),wing:flightSurface(j('Wing'),d),eye:j('Eye')};
     });
     let floorY, yaw=g.yaw,lean=0,brake=0,pace=0,spread=0,phase=0,alert=0,rest=0,water=0,dip=0,dry=0;
-    let liftOff=0,look=0,focus=0,quiet=0,drag=0,tuck=0,sleep=0,preen=0;
+    let ready=0,liftOff=0,look=0,focus=0,quiet=0,drag=0,tuck=0,sleep=0,preen=0;
     const state=game.body||{};
     let paddle=0,lastX=g.x,lastZ=g.z;
     let low=0,roll=0,nest=0,tug=0;
@@ -178,7 +178,7 @@
       dip=smooth(dip,l.dive?Math.min(1,l.dive*3):0,8);
       const shakeTime=l.trip?.cave?.shake||0;
       const shake=.88*sin(shakeTime*37)*sin(PI*shakeTime/.84)+sin(dry*39)*sin(PI*dry/.82)+hop*sin(reaction.impact*25)*.68;
-      const nearby=game.nearest();
+      const nearby=(game.intent===undefined?game.nearest():game.intent)||game.almanac?.look;
       const target=nearby&&!state.tucked&&!g.minnow&&!(m?.weight>.08&&m.level>=3)&&T.dist(g,nearby)>.38&&g.honk<=0&&g.peck<=0&&!l.flap&&!g.holding;
       const direction=target?T.angle(g,nearby)-g.yaw:0;
       look=smooth(look,T.clamp(Math.atan2(sin(direction),cos(direction)),-1.04,1.04)*(1-.67*walk),7);
@@ -195,7 +195,8 @@
       const rhythm=[5.2,6.2,4.44,5.67][plumage];
       const airState=l.trip.air,glide=flying?Math.max(airState.low,.72*airState.bank,unit(airState.lift*.38)):0;
       phase=spread>.025?phase+dt*(flying?rhythm+(rhythm-.64)*sin((plumage===3?1.37:.96)*t):defend>.4?6.5+run*2:13):0;
-      const push=defend*(.89+.14*call),stretch=Math.max(.95*low,.76*tug,extend-.72*high,liftOff*.87,quiet*.6,.06*walk+.46*run,peck,tuck,drag*.81,push);
+      ready=smooth(ready,state.prepare||0,12);
+      const push=defend*(.89+.14*call),stretch=Math.max(.27*ready,.95*low,.76*tug,extend-.72*high,liftOff*.87,quiet*.6,.06*walk+.46*run,peck,tuck,drag*.81,push);
       // The pelvis shifts over the supporting foot. A small counter-roll
       // at the base of the neck keeps the bill steady, including carried items.
       const sway=sin(stride)*walk*(1-water)*(1-.37*run);
@@ -212,7 +213,7 @@
       hero.position.set(g.x,floorY+hop*hop*(reaction.heat?.27:.106)+(roof?flying?.073*sin(t*2.7):0:liftOff*(4.32+.119*sin(t*2.7)))+(l.journeys?.voyage?.27+T.boatBob(t):l.ride?.385+T.boatBob(t):water*(-.466+.032*sin(t*4.6))-.37*dip),g.z);
       hero.rotation.set(1.09*dip,g.yaw+drag*PI,0,'YXZ');
       if(react.leap)hero.position.y+=react.leap;
-      body.position.set(-.034*sway,.614-.113*pull+.133*release+.014*sin(t*2.2)+stepRise+.061*call-.106*quiet-.215*sleep-.093*tuck+.045*stop+.065*strut+.149*startle-.052*push+.019*spread*sin(phase-.71),.063*stop-.086*startle);
+      body.position.set(-.034*sway,.614-.052*ready-.113*pull+.133*release+.014*sin(t*2.2)+stepRise+.061*call-.106*quiet-.215*sleep-.093*tuck+.045*stop+.065*strut+.149*startle-.052*push+.019*spread*sin(phase-.71),.063*stop-.086*startle);
       body.rotation.set(.092*glide+.206*pull-.21*release+.177*liftOff+.022*walk+.08*run+.114*push+.034*spread*sin(phase-.47)-.195*stop-.163*strut-.14*startle+.081*peck-.137*drag,.075*shake,-.27*airState.bank+.056*sway-.133*lean+.074*shake);
       body.position.y-=impact*.119+.034*brace;
       body.position.x+=lean*.059*walk*(1-water);
