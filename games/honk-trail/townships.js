@@ -74,6 +74,9 @@
       const frame=task==='run'||task==='call'?'gate':task==='wing'&&i!==7&&i!==1?'mill':
         task==='use'||i===1?'stall':'bower';
       Object.assign(o,{task,cue,i,frame,stop:true,h:1.4,range:2.54,slot:b.stops.length});
+      if(o.slot===[0,2,1,0,0,0,0,1][i]){
+        b.market=o;o.yard='Yard'+styles[i];
+      }
       b.stops.push(o);nearby.push(o);
     }
     function link(a,c){
@@ -165,10 +168,22 @@
       prop({x:q.x+(q.w+.19)*sin(angle),z:q.z+(q.h+.19)*cos(angle)},j%4?'Rush':'rock',.77+rand()*.37,angle);
     }
     b.buildings=[b.lodge,...b.houses];
+    // Keep the default camera's view down the approach clear. Preserve the
+    // seeded layout and low planting elsewhere, including the opposite verge.
+    const approach=q=>abs(q.x-b.market.x)<4&&q.z>b.market.z&&q.z<b.market.z+9;
+    b.trees=b.trees.filter(q=>!approach(q));
+    for(const q of b.props)if(approach(q)&&q.model.startsWith('Tree')){
+      q.model=i===6?'rock':'Hedge';q.size*=.68;
+    }
     b.flat=[...b.buildings,...b.stops,...nearby.filter(q=>!q.haven&&!q.stop&&q.kind!=='pond'&&abs(q.x-p.x)<w/2+7&&abs(q.z-p.z)<h/2+7)];
     return b;
   }
   for(const p of W.havens)build(p);
+  const marsh=towns[2],reedBridge={...marsh.ponds[2],span:8.6};
+  const archHeight=z=>.188+.72*(1-(z/reedBridge.span)**2);
+  const onArch=(x,z)=>abs(x-reedBridge.x)<1.49&&abs(z-reedBridge.z)<=reedBridge.span;
+  marsh.props=marsh.props.filter(q=>abs(q.x-reedBridge.x)>2||abs(q.z-reedBridge.z)>10);
+  Object.assign(W,{reedBridge,archHeight,onArch});
   function height(x,z,base){
     const b=lookup(x,z);
     if(!b)return base;
@@ -201,6 +216,10 @@
   function footing(x,z){
     const y=T.floor(x,z),b=lookup(x,z);
     if(!b)return y;
+    if(b.i===2){
+      const u=abs(x-b.market.x),v=abs(z-b.market.z+.504);
+      if(u<3.32&&v<3.07)return y+.13*smooth(3.32,3,u)*smooth(3.07,2.75,v);
+    }
     for(const q of b.buildings){
       const dx=x-q.x,dz=z-q.z;
       if(abs(dx)>5||abs(dz)>5)continue;
@@ -218,6 +237,7 @@
   function blocked(x,z,m){
     const b=inTown(x,z,4);
     if(!b)return false;
+    if(b===marsh&&abs(abs(x-reedBridge.x)-1.353)<m+.122&&abs(z-reedBridge.z)<reedBridge.span+.12+m)return true;
     for(const q of b.buildings){
       if(abs(x-q.x)>5||abs(z-q.z)>5)continue;
       if(T.inside(q,x,z,m))return true;
@@ -229,6 +249,11 @@
     for(const q of b.stops){
       const u=abs(x-q.x),v=z-q.z;
       if(u>4||abs(v)>6)continue;
+      if(q.yard){
+        if(q.i===2&&abs(u-3)<.127+m&&v> -3.21-m&&v<2.07+m)return true;
+        if(abs(u-2.48)<([3,5,6].includes(q.i)?1.02:.723)+m&&abs(v+1.8)<1.05+m)return true;
+        continue;
+      }
       if(q.frame==='mill'&&(u<1.34+m&&abs(v+3.08)<1.32+m||u<.76+m&&abs(v+2.21)<.83+m))return true;
       if(q.frame==='stall'&&u<1.41+m&&abs(v+2.32)<.72+m)return true;
       if(q.frame==='gate'){

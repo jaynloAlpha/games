@@ -48,6 +48,12 @@ def critter(name,fur,patch,kind):
         bird=kind=='bird'
         orb(b,fur,0,0,.341,.246,.342,.218)
         torso=b
+        if not bird:
+            for j in range(5):
+                a=j*1.257
+                b.ellipsoid(patch,.072,.067,.144,(.137*math.cos(a),-.241,.367+.12*math.sin(a)),
+                            (0,.31*math.cos(a),0),10,5)
+
         b=B()
         orb(b,fur,0,-.255,.545,.219,.203,.218)
         orb(b,patch,0,-.452,.488,.131,.114,.054 if bird else .091)
@@ -79,6 +85,9 @@ def critter(name,fur,patch,kind):
         for i in range(2 if bird else 4):
             foot=B()
             orb(foot,patch if bird else fur,0,-.026,-.106,.074,.102,.111)
+            if not bird:
+                orb(foot,fur,0,.015,-.042,.069,.065,.107)
+                for j in (-1,1):orb(foot,patch,j*.032,-.096,-.149,.037,.054,.041)
             foot.build(name+'Foot'+str(i),root,((i%2-.5)*.268,0 if bird else (-.169 if i<2 else .169),.219))
         c=B()
         orb(c,fur,0,.062,.085,.139 if name=='Squirrel' else .079,.143,.275 if name=='Squirrel' else .144)

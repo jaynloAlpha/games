@@ -138,7 +138,7 @@
           const x=u+sin(j*2.4)*rand(),z=v+cos(j*2.4)*rand(),h=T.land(x,z);
           if(W.passAt(x,z)&&W.reserve(x,z,0))continue;
           const b=W.inTown(x,z);
-          if(h<-.13||W.refuge(x,z,-4.28)||b&&(W.road(b,x,z)<1.62||b.stops.some(o=>T.dist(o,{x,z})<4)))continue;
+          if(h<-.13||W.onArch(x,z)||W.refuge(x,z,-4.28)||b&&(W.road(b,x,z)<1.62||b.stops.some(o=>T.dist(o,{x,z})<4)))continue;
           tmp.position.set(x,h-.03,z);tmp.rotation.y=rand()*6.28;tmp.scale.setScalar(.74+rand()*1.41);tmp.updateMatrix();
           lists[n%5===1&&j<2?1:0].push(tmp.matrix.clone());
         }
@@ -413,6 +413,26 @@
         prop(o,'Crest'+key,-.98,3.174,3.239,.883);
         o.userData.trim=o.children.slice(trim);
       }else prop(o,kind,0,0,0,1);
+      const life=node(o);
+      // Roof run-off drains into a kitchen pot. A lit room behind the
+      // crossbars gets a row of silhouettes on the deep window ledge.
+      const side=i%2?1:-1;
+      pole(life,0x6a6961,side*2.746,1.79,2.19,.071,3.01);
+      cord(life,[side*2.746,.44,2.19],[side*2.746,.28,2.46],.072,0x6a6961);
+      mesh(life,taper,0xa45638,side*2.746,.17,2.48,.31,.36,.31);
+      for(const s of [-1,1]){
+        const nook=node(life,3.097*s,1.129,.903);
+        nook.rotation.y=s*PI/2;
+        box(nook,0x9e623f,0,0,0,1.32,.082,.31);
+        for(let j=0;j<3;j++){
+          const x=.191*j-.423,h=.23+.068*((j+i)%3);
+          box(nook,[0x9e5243,0x40787a,0xe2b86f][j],x,h/2+.047,0,.162,h,.157);
+          box(nook,cream,x,.127,.081,.157,.029,.018);
+        }
+        ball(nook,0xd58049,.325,.178,.01,.133,.154,.139);
+        for(const k of [-1,0,1])ball(nook,green,.324+.057*k,.39,.02,.048,.18,.06).rotation.z=-k*.59;
+      }
+      T.bakeScenery(life);(o.userData.trim??=[]).push(life);
       return o;
     }
     function resident(o,id,y,z=0){
@@ -543,13 +563,19 @@
     const season=T.seasonView(scene,game,kit,mobile);
     const haven=T.havenView(scene,game,kit,part,mobile);
     const district=T.districtView(scene,game,kit,mobile);
+    function variety(model,x,z,zone){
+      const seed=abs(sin(x*72.187+z*13.18));
+      if(model==='rock')return 'Stratum'+(zone===6?2:seed>.63?1:0);
+      if(model==='Lantern')return 'Beacon'+W.styles[zone];
+      return model.startsWith('Tree')?model+(seed<.39?'Young':seed>.913?'Elder':''):model;
+    }
     const e=game.trip,g=game.goose,pools=new Map(),a=new G.Vector3(),b=new G.Vector3();
     let veil,u,v,p;
     function take(kind,x,z,y=0,size=1,yaw=0,region=-1){
       const key=kind+region;
       if(!pools.has(key))pools.set(key,{used:0,list:[]});
       const pool=pools.get(key),n=pool.used++;
-      const tall=/^(Tree|summit|fan|lamp|launch|chime|Watch|Porch|Workshop|Lantern)/.test(kind);
+      const tall=/^(Tree|summit|fan|lamp|launch|chime|Watch|Porch|Workshop|Lantern|Beacon)/.test(kind);
       if(!pool.list[n]){
         const obj=/^(Watch|Porch|Workshop)/.test(kind)?kit.building(kind,region):build(kind,region);
         if(tall)obj.traverse(m=>m.layers.set(2));
@@ -623,7 +649,7 @@
           const tree=list===trees,far=tree?min(range+14,52):22*Math.sqrt(game.quality.density);
           if(d>far)continue;
           const scale=size*(1-T.smooth(far-6,far,d)),hit=1-T.smooth(.32,1.62,d);
-          const o=take(model,x,z,tree?-.157:-.035,scale,yaw);
+          const o=take(variety(model,x,z,q.zone??W.sector(x,z)),x,z,tree?-.157:-.035,scale,yaw);
           if(tree){
             const zone=q.zone??W.sector(x,z);
             const bare=game.nature.bare&&T.dist(q,game.nature.bare)<.05;
@@ -654,7 +680,7 @@
         for(const q of districtPlan.props){
           const d=T.dist(q,p),tree=q.model.startsWith('Tree'),far=tree?41:mobile?19:26;
           if(d>=far)continue;
-          const o=take(q.model,q.x,q.z,tree?-.14:0,q.size*(1-T.smooth(far-4,far,d)),q.yaw);
+          const o=take(variety(q.model,q.x,q.z,districtPlan.i),q.x,q.z,tree?-.14:0,q.size*(1-T.smooth(far-4,far,d)),q.yaw);
           if(tree&&o.userData.season!==districtPlan.i){
             canopy(o,districtPlan.i);o.userData.season=districtPlan.i;
           }

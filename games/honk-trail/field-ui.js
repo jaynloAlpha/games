@@ -42,7 +42,7 @@
     const extra=hit&&hit.type!=='site'&&(hit.type!=='item'||hit.p.loud)?hit.word:null;
     if(near){
       // With an item in the bill, actions() exposes only its destinations and the gate.
-      const delivery=g.holding&&near.id!=='gate';
+      const delivery=g.holding&&!near.neighbour&&near.id!=='gate';
       const word=delivery?'交付':near.field&&e.post(near)&&e.lit.has(near.id)?'地图':describe(near);
       return {word,object:near,extra:word===extra?null:extra};
     }

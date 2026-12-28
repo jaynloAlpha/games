@@ -21,7 +21,7 @@
     return Math.min(throat,pond);
   }
   function wet(x,z){
-    if(Math.abs(z)>32||Math.abs(x)>48)return land(x,z)<-.27;
+    if(Math.abs(z)>32||Math.abs(x)>48)return !root.Trail.wild.onArch?.(x,z)&&land(x,z)<-.27;
     if(x>5||x< -13)return false;
     if(Math.abs(z)>24&&Math.abs(x-stream(z))<6.2)return land(x,z)<-.27;
     return !dock(x,z)&&!bridge(x,z)&&(Math.abs(x-stream(z))<1.91||lake(x,z)<1);

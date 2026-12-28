@@ -152,6 +152,11 @@ def resident(name,coat,pants,hair,hat):
         orb(b,'skin',side*.075,-.058,-.471,.106,.107,.173)
         orb(b,'skin',side*.066,-.11,-.617,.128,.142,.134)
         dot(b,'skin',side*.008,-.216,-.583,.061)
+        # Palm, folded fingers and a bound cuff share the existing grasp point.
+        for k in (-1,0,1):
+            orb(b,'skin',side*(.059+k*.051),-.203,-.646+.013*abs(k),.039,.064,.078,.132*side)
+        b.cyl('oak',.15,.026,(side*.071,0,-.346),segs=14)
+        dot(b,'brass',side*.074,-.146,-.318,.024)
         b.build(name+'Arm'+tag,body,(side*.341,0,.337))
 
     b=B()
@@ -169,6 +174,8 @@ def resident(name,coat,pants,hair,hat):
         orb(eyes,'eye',side*.148,-.379,0,.049,.04,.064)
         orb(eyes,'canvas',side*.148-.009,-.413,.023,.015,.012,.016)
         orb(b,'blush',side*.237,-.335,-.046,.071,.026,.041)
+        orb(eyes,'canvas',side*.151+.012,-.412,-.019,.007,.009,.008)
+        orb(b,'peach',side*.197,-.358,-.061,.011,.012,.009)
         if name=='Farmer':
             orb(b,hair,side*.088,-.408,-.094,.124,.067,.067,.294*side)
     orb(b,'peach',0,-.412,-.026,.066,.057,.056)
@@ -484,6 +491,7 @@ runpy.run_path(str(folder/'bakery.py'),init_globals=dict(globals(),fit=fronts['f
 runpy.run_path(str(folder/'lakeside.py'),init_globals=dict(globals(),
     circle=market['circle'],tube=market['tube'],turn=market['turn']))
 runpy.run_path(str(folder/'regional.py'),init_globals=dict(globals(),tube=market['tube']))
+runpy.run_path(str(folder/'quarter.py'),init_globals=globals())
 runpy.run_path(str(folder/'textures.py'),init_globals=globals())
 
 # Lay the editable source out as a contact sheet. Runtime places the root of each prefab.

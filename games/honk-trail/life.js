@@ -450,7 +450,7 @@
         l.fold-=dt;
         if(l.fold<=0){l.fold=0;effect('returning',10);send('say',npcs[5],'小白，带羊回家！');}
       }
-      if(map.fold.open&&!l.fold&&!active('returning')&&dist(g,sites.fold)>1.5&&animals.filter(a=>a.key==='Sheep').every(a=>a.z< -16.53))map.fold.open=false;
+      if(map.fold.open&&!l.neighbours?.stray.phase&&!l.fold&&!active('returning')&&dist(g,sites.fold)>1.5&&animals.filter(a=>a.key==='Sheep').every(a=>a.z< -16.53))map.fold.open=false;
       const flour=dist(g,sites.flourBag);
       if(flour<.67)dustFeet();
       else if(flour>1.04)l.dusted=false;

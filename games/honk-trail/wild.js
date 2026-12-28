@@ -248,7 +248,9 @@
     if(marsh!==undefined)return marsh;
     if(T.wild.reserve?.(x,z,0))return 0;
     const town=T.wild.inTown(x,z,1);
-    if(town&&(town.i!==2||y>.32||hypot(x-town.p.x,z-town.p.z+4.65)<4.3))return 0;
+    if(town?.i===2&&Math.abs(x-T.wild.reedBridge.x)<2.08&&Math.abs(z-T.wild.reedBridge.z)<12)return 0;
+    if(town&&(town.i!==2||T.wild.road(town,x,z)<1.73||
+      town.stops.some(q=>Math.abs(q.x-x)<3.47&&Math.abs(q.z-z-.07)<3.89)||y>.32||hypot(x-town.p.x,z-town.p.z+4.65)<4.3))return 0;
     const wave=sin(.327*x+.228*z+1.17*cos(.164*z))+.79*sin(.483*z-.374*x)+.44*cos(.93*x+.72*z);
     const group=terraces.get(zoneKey(x,z));
     if(group)for(const {p} of group){

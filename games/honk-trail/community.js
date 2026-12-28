@@ -40,6 +40,7 @@
       m.events.push({at,reason,item:item??null});if(m.events.length>5)m.events.shift();
       if(delta>0){m.good+=delta;m.bad=max(0,m.bad-1);n.grudge=n.broom=0;n.thanks=at+3;}
       if(delta<0)m.bad-=delta;
+      l.neighbours?.record(n,reason,delta,item);
       return true;
     }
     function help(key,reason,bed){
@@ -137,6 +138,7 @@
       if(n.soaked>t&&key!=='Kid')return run('towel',0,'拧干衣角','warm',3);
       if(n===kid&&n.helpUntil>t&&items.apple.state!=='home')
         return run('lookApple',n.hint,'循着脚印找苹果','look',3);
+      const shared=l.neighbours?.decide(n,run);if(shared)return shared;
       if(n===kid&&n.visit>t&&dist(g,n)<16&&!forgetful(n)&&!e.flight&&map.sight(n,g))
         return run('meetGoose',g,'跑来陪鹅玩','call',3);
       if(key==='Fisher'&&n.memory.offer&&items.fish.state==='home')
@@ -169,6 +171,7 @@
     }
     function applied(n,j){
       const t=clock();
+      l.neighbours?.applied(n,j);
       if(j.period!=null)n.period=j.period;
       switch(j.id){
         case 'millBag':if(kitchen.stage==='request')kitchen.bag=true;break;

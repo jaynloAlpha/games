@@ -339,6 +339,7 @@
       if(action==='wing')l.flap=1.16;
       send('sound',['wings','knock','splash','baa','clatter','chirp','rustle','petal2'][p.i]);
       send('burst',p,p.i===2?'blue':p.i===7?'pink':'gold',13);
+      l.neighbours?.assist(p);
       reward(p);
     }
     function act(p){

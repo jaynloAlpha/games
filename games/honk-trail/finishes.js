@@ -285,7 +285,7 @@
       geo.setAttribute('finish',new G.BufferAttribute(new Float32Array(p.count).fill(surface),1));
       // Broad leaves reserve U=3..5 for the vein shader. A fir's generated
       // planar coordinates also cross that interval, but are not leaf UVs.
-      if(surface===6&&uv&&m.parent?.name==='TreeFir')uv.array.fill(0);
+      if(surface===6&&uv&&m.parent?.name.startsWith('TreeFir'))uv.array.fill(0);
       if(!uv){
         const arr=new Float32Array(2*p.count);
         for(let i=0;i<p.count;i++){arr[i*2]=p.getX(i)+p.getZ(i)*.34;arr[i*2+1]=p.getY(i)+p.getZ(i)*.66;}

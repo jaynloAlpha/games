@@ -22,7 +22,7 @@
         }
     }
   }
-  const matches=name=>/^(Barn|Cafe|Cottage|Clock|Mill|Stall|Bower|Hall|Crown|Shop|Watch|Porch)/.test(name);
+  const matches=name=>/^(Yard|Barn|Cafe|Cottage|Clock|Mill|Stall|Bower|Hall|Crown|Shop|Watch|Porch)/.test(name);
   function load(library){
     shapes.clear();
     for(const obj of library.children){
@@ -63,6 +63,7 @@
     add(b.lodge,b.i,b.p,.96);
     for(const q of b.houses)add(q,b.i);
     for(const p of b.stops){
+      if(p.yard){add({...simple(p.x,p.z-1.82,p.yard),origin:-1.82},-1,p);continue;}
       if(p.frame==='mill')add(simple(p.x,p.z-3.08,'WatchMill',.757),b.i,p);
       if(p.frame==='stall')add(simple(p.x,p.z-2.32,'Stall',1.44),b.i,p);
       if(p.frame==='gate')add(simple(p.x,p.z,'Bower'),b.i,p);
@@ -95,7 +96,7 @@
       if(abs(dx)>6||abs(dz)>6)continue;
       const u=(dx*b.c-dz*b.s)/b.size,v=(dz*b.c+dx*b.s)/b.size;
       for(const [id,sign] of b.parts){
-        const h=sample(id,sign*u,sign*v);
+        const h=sample(id,sign*u,sign*v+(b.origin||0));
         if(h>1.54)y=max(y,level(b)+b.sy*h);
       }
     }

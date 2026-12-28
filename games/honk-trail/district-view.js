@@ -148,10 +148,12 @@
       const badge=node(chest,.18,.149,.303);
       ball(badge,n.shift?color:cream,0,0,0,.096,.091,.041);
       ball(badge,n.shift?cream:color,0,.005,.036,.05);
-      const item=n.cargo||[['Honey','Posy'],['PropLetter','Camera'],['Rod','Basket'],['Bell','Nut'],
+      const item=(n.cargo==='Lantern'?'Nut':n.cargo)||[['Honey','Posy'],['PropLetter','Camera'],['Rod','Basket'],['Bell','Nut'],
         ['Lantern','Hoe'],['Mushroom','Basket'],['Cup','RollingPin'],['Posy','Bell']][s.i][n.shift];
       const tool=prop(arms[0],item,0,-.485,.046,item==='Rod'?.63:.73);
       tool.rotation.x=1;
+      const route=game.neighbours.routes[s.i],role=route.pair.indexOf(n);
+      const cargo=role<0?null:prop(chest,route.trade[role+2],0,.029,.629,route.trade[role+2]==='Lantern'?.31:route.trade[role+2]==='Crate'?.55:.81);
       const smile=bone('Smile');
       return t=>{
         const step=sin(n.stride)*(n.walkMix||0);
@@ -161,11 +163,23 @@
         chest.rotation.z=.049*step;
         face.rotation.x=.08+.076*sin(t*2.16);face.rotation.y=.167*sin(t*1.41+n.shift);
         eyes.scale.y=min(1,.11+abs((t+n.shift)%4.1-.2)*13);
+        const loaded=!!n.bundle;
+        tool.visible=!n.delivery;
+        if(cargo){
+          cargo.visible=loaded;
+          const pass=route.stage==='meet'&&route.wait>0?sin(PI*route.wait/2.1):0;
+          cargo.position.z=.62+pass*.32;cargo.position.y=.047+pass*.15;
+          if(pass)face.rotation.x+=pass*.26;
+        }
         smile.visible=n.react<.87;bone('Gasp').visible=!smile.visible;
         for(let j=0;j<2;j++){
           legs[j].rotation.x=(j?1:-1)*step*.55;
           arms[j].rotation.x=j?-.22-.59*step+(n.waveMix||0)*(-2.37+.24*sin(t*10)+.59*step):-.98+.17*sin(t*2.7);
           arms[j].rotation.z=j?.143+(n.waveMix||0)*(.497+.26*sin(t*10)):-.26;
+          if(loaded||n.delivery&&n.work){
+            arms[j].rotation.x=-1.29-(n.work?.16:0);
+            arms[j].rotation.y=j?-.39:.39;
+          }else arms[j].rotation.y=0;
         }
       };
     }
@@ -527,7 +541,134 @@
         animate(t);
       }};
     }
+    function workplace(p){
+      const i=p.i,root=node(scene,p.x,T.floor(p.x,p.z),p.z);
+      const sockets=[[0,4.56,-.43],[0,2.23,-.99],[0,2.31,-.84],[0,2.83,-.88],
+        [.94,6.32,-.47],[1.25,3.16,-.74],[0,6.55,-1.81],[0,4.41,-1.16]];
+      prop(root,p.yard,0,0,0,1);
+      const gear=prop(root,'Gear'+W.styles[i],...sockets[i],1);
+      const sides=node(root),stock=node(root,2.17,0,.65),blooms=node(root);
+      for(const d of [-1,1]){
+        const x=d*3.44;
+        if(i===0){
+          prop(sides,'Basket',x,.008,-1.04,1.14);
+          for(let j=0;j<3;j++)prop(blooms,'Apple',x+.14*sin(j*2.09),.48,-1+.16*cos(j*2.09),.75);
+        }
+        if(i===1){
+          prop(sides,'Hedge',x,.02,-1.74,.832);
+          for(let k=0;k<7;k++)ball(sides,k%2?red:clay,x+.39*cos(k*2.3),.029,-.63+.48*sin(k*2.3),.113,.023,.061).rotation.y=k;
+        }
+        if(i===2){
+          for(let j=0;j<3;j++)prop(sides,'Rush',x+.41*sin(j*2),-.014,-1.12-j*.57,1.43);
+          pole(sides,wood,2.35*d,.35,-.18,.106,.89);
+          for(let j=0;j<3;j++)pole(sides,cream,2.35*d,.68+.044*j,-.18,.129,.036);
+        }
+        if(i===3)prop(sides,'Hay',x,0,-.07,.84);
+        if(i===4){
+          for(let j=0;j<3;j++)gem(sides,honey,x-.24*d,.14,.23*j,.14,.28+.135*j,.11);
+          prop(sides,'Verge',x,.01,-.49,.81);
+          // A collapsed spur ends at the shaft, with one buckled rail.
+          for(let k=0;k<5;k++)box(sides,wood,x,.037,-2.42+.46*k,1.24,.095,.18).rotation.y=.08*sin(k);
+          for(const a of [-1,1])box(sides,0x54505c,x+.384*a,.116,-1.58,.105,.106,a===d?1.62:2.27).rotation.x=a===d?-.087:0;
+        }
+        if(i===5)for(let j=0;j<4;j++)prop(sides,'Mushroom',x+.45*cos(j*2),.02,-.2-j*.41,1.29-.17*j);
+        if(i===6)prop(sides,'Stratum2',x,0,-.31,.74);
+        if(i===7)for(let j=0;j<9;j++){
+          const u=d*(1.9+.83*(1+sin(2.41*j))),v=-.76-1.04*cos(2.41*j);
+          bloom(sides,u,.132,v,j%3?iris:blue,.83);
+          if(j%2===0)glow(ball(blooms,cream,u,.237,v,.042),.82);
+        }
+      }
+      const flag=node(root,-2.33,0,.61);
+      pole(flag,wood,0,1.08,0,.048,2.24);
+      box(flag,dyes[i],.381,1.86,0,.783,.47,.058);
+      ball(flag,cream,.39,1.86,.031,.104,.104,.038);
+      const produce=['Honey','PropLetter','Basket','Bell','Crate','Mushroom','Cup','Posy'][i];
+      // Unpacked goods sit inside the crate. Keep the centre line clear.
+      prop(stock,'Crate',0,0,0,.89);
+      if(i===4){
+        for(let j=-1;j<=1;j++)gem(stock,honey,.19*j,.64,.03,.13,j?.26:.39,.153);
+      }else if(i===2){
+        prop(stock,'Trout',0,.74,0,.68).rotation.y=1.44;
+      }else for(let j=-1;j<=1;j++)prop(stock,produce,j*.234,.69,.036,j?.49:.58);
+      // Short boardwalk planks interrupt the reeds. The matching contact
+      // surface is shared by the goose, customers and returning porters.
+      if(i===2){
+        for(let j=0;j<15;j++){
+          const z=-3.22+.388*j,w=6.32+.12*cos(j*4.7);
+          box(sides,[0xab6e43,0xbc8658,0xb4774c][j%3],0,.048,z,w,.164,.371);
+          for(const d of [-1,1])pole(sides,bark,2.86*d,.133,z,.032,.013);
+        }
+        for(const o of [flag,stock])o.position.y+=.13;
+        for(const d of [-1,1]){
+          for(const z of [-3.21,-.28,2.07]){
+            pole(sides,bark,3*d,.328,z,.132,.93);
+            pole(sides,wood,3*d,.81,z,.147,.085);
+            pole(sides,cream,3*d,.628,z,.14,.071);
+          }
+          for(const z of [-3.21,-.28]){
+            const span=z< -1?2.93:2.35;
+            for(let j=0;j<4;j++){
+              const pt=k=>[3*d,.64-.21*sin(PI*k/4),z+k*span/4];
+              cord(sides,pt(j),pt(j+1),.035,0xe3b87d);
+            }
+          }
+        }
+      }
+      // Lit windows and moving reflections are reserved for dusk or a working yard.
+      const night=node(root),stars=[];
+      if(i===1||i===2||i===5){
+        for(const d of [-1,1]){
+          const lantern=node(sides,d*1.83,2.59,-.62);
+          cord(lantern,[0,0,0],[0,.51,0],.023,bark);
+          pole(lantern,bark,0,.124,0,.143,.084);
+          pole(lantern,bark,0,-.183,0,.108,.067);
+          pole(lantern,0xf6bf6a,0,-.024,0,.108,.238);
+          glow(ball(night,honey,d*1.83,2.56,-.62,.119,.133,.119),1.04);
+        }
+      }
+      if(i===7){
+        for(let j=0;j<12;j++){
+          const x=(j%2?1:-1)*(2.78+.87*cos(j*4.71)),z=.76+1.12*sin(j*2.346);
+          stars.push(glow(ball(night,j%3?ice:cream,x,.29,z,.043),1.6));
+        }
+      }
+      if(i===6){
+        for(const d of [-1,1]){
+          const post=node(sides,2.28*d,0,-.61);
+          box(post,bark,0,.63,0,.48,1.21,.45);
+          box(post,wood,0,1.18,0,.66,.095,.62);
+          pole(post,wood,0,1.51,0,.18,.47);
+          pole(post,white,0,1.82,0,.28,.16);
+          glow(ball(night,honey,2.28*d,1.49,-.61,.209,.224,.209),1.18);
+        }
+      }
+      bake(sides);bake(flag);root.traverse(m=>m.layers.set(2));
+      let phase=0,last=null;
+      return {root,draw(t){
+        const done=e.lit.has(p.id),job=game.life.neighbours?.routes[i];
+        stock.visible=!!job?.delivered;flag.visible=done;
+        const evening=game.life.clock>323||game.life.clock<39;
+        night.visible=evening||i===7&&done;
+        blooms.visible=i===7&&evening||done||!!job?.rounds;
+        if(night.visible)for(const [j,m] of stars.entries()){
+          m.position.y=.71+.46*sin(t*.83+j);
+          m.scale.setScalar(.021+.018*(1+cos(t*2.05+j*1.51)));
+        }
+        const dt=last===null?0:T.clamp(t-last,0,.12);last=t;
+        phase+=dt*(done||job?.delivered?1.33:.33);
+        const gust=T.dist(p,g)<5?game.life.flap*.33+g.honk*.17:0;
+        if(i===0)gear.rotation.z=phase;
+        if(i===1){gear.position.x=1.48*sin(phase);gear.rotation.z=.086*cos(phase);}
+        if(i===2){gear.rotation.z=.091*sin(t*2)+gust*sin(t*9);gear.rotation.y=.25*sin(phase);}
+        if(i===3||i===5)gear.rotation.z=(.14+gust)*sin(phase*3.3);
+        if(i===4)gear.rotation.z=.23*sin(t*1.62);
+        if(i===6)gear.rotation.y=.46*sin(2.54*t)+.18*cos(1.63*t);
+        if(i===7){gear.rotation.z=phase*.41;gear.rotation.y=.61*sin(phase*.51);}
+      }};
+    }
     function outpost(p){
+      if(p.yard)return workplace(p);
       const root=node(scene,p.x,T.floor(p.x,p.z),p.z);
       const o=node(root),motion=node(root),i=p.i,c=dyes[i],k=p.slot;
       const good=['Honey','PropLetter','Basket','Bell','Crate','Mushroom','Cup','Posy'][i];
@@ -610,16 +751,82 @@
       }};
     }
     const citizens=new Map(),booths=new Map();
+    const gifts=new Map();
+    // Plank tops, rail joints and walking height follow one shallow arch.
+    function buildFootbridge(){
+      const q=W.reedBridge,o=node(scene,q.x,0,q.z),fixed=node(o),lanterns=[];
+      const top=z=>W.archHeight(z),postSpan=q.span/4;
+      for(let j=-20;j<20;j++){
+        const gap=q.span/20,z=(j+.5)*gap;
+        const board=box(fixed,[0xae7447,0xc58a56,0xb37a4b][(j+21)%3],0,top(z)-.085,z,2.98,.17,gap-.012);
+        board.rotation.x=Math.atan2(top(z-gap/2)-top(z+gap/2),gap);
+        for(const d of [-1,1])pole(fixed,bark,d*1.064,top(z),z,.031,.012);
+      }
+      for(const d of [-1,1]){
+        const x=d*1.353;
+        for(let j=-4;j<=4;j++){
+          const z=j*postSpan,h=top(z),rim=abs(j)===4;
+          pole(fixed,bark,x,(h-.89)/2,z,.112,h+2.05);
+          pole(fixed,pine,x,h+.47,z,.146,.139);
+          pole(fixed,wood,x,h+.617,z,.156,.093);
+          if(j%2===0&&!rim){
+            box(fixed,wood,0,h-.245,z,3.29,.23,.32);
+            for(const k of [-1,1])cord(fixed,[x,-.22,z],[x,h-.21,z+1.27*k],.089,bark);
+          }
+          if(j<4){
+            const end=z+postSpan,h2=top(end);
+            for(const lift of [-.282,.48]){
+              box(fixed,lift>0?0xb15230:bark,x,lift+(h+h2)/2,z+postSpan/2,.146,.15,Math.hypot(postSpan,h-h2)+.04)
+                .rotation.x=Math.atan2(h-h2,postSpan);
+            }
+            for(let k=0;k<4;k++){
+              const pt=v=>[x,h+.347+(h2-h)*v/4-.156*sin(v*PI/4),z+postSpan*v/4];
+              cord(fixed,pt(k),pt(k+1),.024,0xe5c28d);
+            }
+          }
+          if(rim||j===0){
+            const lantern=node(fixed,x,h+.94,z);
+            pole(lantern,bark,0,-.199,0,.16,.24);
+            pole(lantern,bark,0,.234,0,.208,.093);
+            ball(lantern,pine,0,.321,0,.286,.111,.286);
+            ball(lantern,honey,0,.439,0,.061);
+            lanterns.push(glow(ball(o,0xffce75,x,h+.989,z,.163,.198,.163)));
+          }
+        }
+      }
+      bake(fixed);
+      return {o,draw(t){
+        for(const lamp of lanterns)lamp.material.emissiveIntensity=game.life.clock>326||game.life.clock<39?1.32+.08*cos(2*t):.08;
+      }};
+    }
+    let footbridge;
     function drawStreets(p,t){
       let veil=0;
       for(const n of citizens.values())n.o.visible=false;
       for(const m of booths.values())m.root.visible=false;
+      for(const m of gifts.values())m.visible=false;
       const hub=d.street;
+      if(footbridge)footbridge.o.visible=false;
+      if(hub?.b.i===2&&T.dist(W.reedBridge,p)<53){
+        footbridge??=buildFootbridge();
+        footbridge.o.visible=true;footbridge.draw(t);
+      }
       if(!hub)return 0;
       const {b}=hub;
+      const r=game.neighbours.routes[b.i];
+      if(game.neighbours.present(r)&&T.dist(r.door,p)<26){
+        if(!gifts.has(r)){
+          const {x,z}=r.door,parcel=node(scene,x,game.map.footing(x,z),z);
+          prop(parcel,'Basket',0,0,0,1.02);
+          prop(parcel,['Honey','PropLetter','Trout','Cheese','Nut','Mushroom','PropBread','Posy'][b.i],0,.34,.05,.81);
+          prop(parcel,'Ribbon',.19,.32,.21,.71);
+          gifts.set(r,parcel);
+        }
+        gifts.get(r).visible=true;
+      }
       for(const stop of b.stops){
         const r=T.dist(p,stop);
-        if(r>38)continue;
+        if(r>(stop.yard?55:38))continue;
         if(!booths.has(stop))booths.set(stop,outpost(stop));
         const m=booths.get(stop);
         m.root.visible=true;m.draw(t);

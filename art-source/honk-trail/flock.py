@@ -60,6 +60,8 @@ def bluebird():
         orb(b,'bird_blue',s*.041,.045,0,.076,.127,.054)
         for j in range(3):
             b.ellipsoid('bird_dark',.037,.123-j*.017,.025,(s*(.03+j*.04),.128,-.008),(.06,0,-s*.26))
+        for j in range(4):
+            b.ellipsoid('bird_blue',.028,.076-j*.009,.024,(s*(.029+j*.032),.077,.014),(.104,0,-s*.21),10,6)
         b.build('BirdWing'+tag,root,(s*.069,-.031,.231))
 lamb()
 bluebird()

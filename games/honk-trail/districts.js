@@ -158,9 +158,10 @@
       const b=W.inTown(g.x,g.z,37);
       const hub=d.street=b?streets[b.i]:null;
       if(!hub)return;
+      l.neighbours?.district(hub,dt);
       for(const n of hub.neighbours){
         const r=dist(g,n);
-        if(r>43)continue;
+        if(r>43&&!n.delivery)continue;
         if(g.honk>.34&&r<6&&!e.flight)n.react=1.37;
         n.react=max(0,n.react-dt);n.wait=max(0,n.wait-dt);
         const patrol=n.key==='Ranger'||n.key==='Shepherd',rain=l.rain>.48;
@@ -178,6 +179,7 @@
         const pet=n.pet,lost=pet?.lostUntil>e.age&&!(pet.calm>e.age);
         if(lost&&!shelter&&!rest){
           n.activity='找回走散的动物';n.wait=0;
+          n.lane=null;n.bundle=null;
           n.work=false;n.wave=false;
           if(steer(n,n.path[1],1.76,dt)<.15){
             n.k=1;n.wave=true;n.speed=0;n.yaw=T.turn(n.yaw,T.angle(n,pet),min(1,dt*5));
@@ -188,6 +190,7 @@
           }
           continue;
         }
+        if(l.neighbours?.worker(n,dt,steer))continue;
         n.wave=n.react>.3||!shelter&&r<(n.memory?.good>n.memory?.bad?4.5:2.8)&&!e.flight&&!wary;
         n.activity=rest?'回家':shelter?(wary?'避开大鹅':'避雨'):n.until>e.age?'安抚':lunch?(n.key==='Baker'?'送午饭':'歇脚'):patrol?'巡逻':n.key==='Post'?'投递':'赶集';
         n.work=!n.wave&&n.wait>.1;

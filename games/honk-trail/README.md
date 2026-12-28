@@ -1,8 +1,17 @@
-# 嘎嘎山道 · 风过山径
+# 嘎嘎山道 · 灯下人家
 
 从石泉广场出发，沿溪去苹果农庄，也可以绕到面包街、邮局小巷、风车牧场、森林营地和湖畔码头。七个区域共用一张地图，途中不用切换场景。旧版仍可从 [classic.html](classic.html) 进入。
 
 制作过程与提示词记录见 [docs/honk-trail-prompt-process.md](../../docs/honk-trail-prompt-process.md)。
+
+## 第二十九版 · 灯下人家
+
+- 八区各有一座会动的工坊或地标。沿路能认出榨汁风车、飞信木廊、鱼灯栈道、风蚀石拱、断轨吊架、菌菇树屋、雪顶瞭望台和观星环。屋顶保留落脚与起飞。白鹭泽栈道两边的绳栏有碰撞。沿鱼灯码头向西走，能从新修的拱桥上看见鱼群，入夜桥灯会亮起。
+- 在地标附近停一会儿，看两位居民从家里出发、相互交货、再把货送回家。大叫会打断交接。下雨时多数工坊暂停，鱼灯码头和雪顶瞭望台照常送货。按当地原有的方式帮忙启动地标，再跟着收货人回家。门廊的篮子可以按 E 或点「做客」，每户回赠一份鹅窝材料。错过邀请也可以回来取。
+- 早些去面包街，留意面包师提水、去果园和牧人送奶的顺序。厨房缺料时，叼着牛奶、苹果、梨或浆果到案板旁，按 E 或点「送食材」。烤好果派后，面包师午后会给婆婆送餐。帮过忙的鹅可以到花园长椅旁「赴约」。帮婆婆几次，她也会单独招待你。
+- 如果牧人发现东西被偷，留意羊圈。羊可能趁机溜出去啃菜。赶在牧犬之前，从羊身后轻步靠近或嘎叫，能把它送回去。帮村里的蛋孵出雏鸟后，也可以跟着孩子去看它。居民会在碰面时提醒彼此提防捣乱的鹅。
+
+存档沿用原有格式，保留做客、送餐、走失和送货进度。交接中途离开后，双方到齐才会重新开始交接动作。做客发生在门廊和院子里。
 
 ## 第二十八版 · 风过山径
 
@@ -410,6 +419,7 @@ node art-source/honk-trail/test-feedback.cjs
 node art-source/honk-trail/test-roofs.cjs
 node art-source/honk-trail/test-ecology.cjs
 node art-source/honk-trail/test-living.cjs
+node art-source/honk-trail/test-neighbours.cjs
 node art-source/honk-trail/test-home.cjs
 node art-source/honk-trail/test-legacy.cjs
 node art-source/honk-trail/test-passages.cjs
@@ -421,5 +431,5 @@ node art-source/honk-trail/test-ui.cjs
 python art-source/honk-trail/release.py
 python art-source/honk-trail/release.py --check
 node art-source/honk-trail/test-cache.cjs
-python art-source/honk-trail/bundle.py honk-valley-28.html
+python art-source/honk-trail/bundle.py honk-valley-29.html
 ```

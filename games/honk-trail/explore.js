@@ -167,6 +167,7 @@
   }
   // Deck is above the ravine. Match its sag and the two uphill approaches.
   function crossing(x,z){
+    if(W.onArch(x,z))return W.archHeight(z-W.reedBridge.z);
     const p=ways[4],u=abs(x-p.x);
     if(u>9.8||abs(z-p.z+5)>1.27)return null;
     return p.base+3.72+1.35*(u/9.8)**2;

@@ -108,7 +108,7 @@
       }
       if(key==='Fisher'&&hungry&&dist(hungry,n)<13)return job('bait',0,'撒饵补窝','cast',4,true);
       if(key==='Ranger'&&hurt&&dist(hurt,n)<10)return job('repair',hurt,'扶正倒伏的枝条','bend',3,true);
-      if(key==='Gardener'||key==='Farmer'){
+      if(key==='Gardener'||key==='Farmer'&&l.neighbours?.stray.phase!=='garden'){
         const bed=closest(n,beds,7,b=>b.damage>.3||b.fruit>.94||b.water<.34&&!rain);
         if(bed)return job(bed.damage>.3?'repair':bed.fruit>.94?'pick':'water',bed,
           bed.damage>.3?'扶苗':bed.fruit>.94?'收种':'给旱苗浇水','bend',3.2,bed.damage>.6);
@@ -184,6 +184,9 @@
         return {target,speed,roam};
       }
       a.resting=false;
+      if(key==='Sheep'||key==='Dog'){
+        const herdJob=l.neighbours?.animal(a,go);if(herdJob)return herdJob;
+      }
       if(l.body?.dead&&r<4&&!hide&&['Dog','Cat','Rabbit','Hen'].includes(key)){
         if(a.intent!=='sniff'&&a.intent!=='ignore')a.sniff=t+1.87;
         return a.sniff>t?go('sniff',g,1.7,0):go('ignore',a.base,1.6,0);

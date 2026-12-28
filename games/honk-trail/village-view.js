@@ -143,7 +143,7 @@
     sun.shadow.radius=2.8;sun.shadow.bias=-.00031;sun.shadow.normalBias=.018;
     const sky=new G.HemisphereLight(0xcde3ff,0xffd2b4,.75);scene.add(sun,sun.target,sky);
     const loader=new G.GLTFLoader();
-    const [glb,ruins]=await Promise.all([loader.loadAsync('art/village.glb?v=edd19fd82b0965b7',progress),
+    const [glb,ruins]=await Promise.all([loader.loadAsync('art/village.glb?v=ef017ee90f1199a7',progress),
       loader.loadAsync('art/grotto.glb?v=77fa3c08b8ce9f9f')]);
     const library=glb.scene;
     // The palette pass bakes all six trout materials into one vertex stream.
@@ -243,6 +243,19 @@
     });
     const cameraProp=spawn('Camera'),mail=spawn('PropLetter'),hoe=spawn('Hoe');
     const tools=[cameraProp,mail,hoe,...['RollingPin','Posy','Bell','Nut','Trout','Cup','Kite'].map(spawn)];
+    const carried=new Map(),{seat,meal}=game.neighbours;
+    const mealTray=['Basket','Pie','Cup','Croissant'].map(spawn);
+    function drawSupper(){
+      const invited=meal.invite===meal.day&&meal.shared!==meal.day;
+      const mealHere=(meal.delivered||invited)&&T.dist(g,seat)<20&&meal.shared!==meal.day;
+      const y=game.map.floor(seat.x,seat.z);
+      mealTray.forEach((o,j)=>{
+        o.visible=mealHere&&(j===0||j===1||j===2&&invited||j===3&&meal.feast);
+        if(!o.visible)return;
+        o.position.set(seat.x+[0,0,.42,-.31][j],y+[.01,.38,.07,.41][j],seat.z+[0,-.04,.18,.12][j]);
+        o.scale.setScalar([1.13,.68,.89,.63][j]);o.rotation.y=.44;
+      });
+    }
     const bell=spawn('Bell');bell.scale.setScalar(1.43);
     // The farmhouse pump and stone trough.
     function box(x,y,z,w,h,d,c){
@@ -373,13 +386,16 @@
         m.visible=age<1&&age>=0;m.scale.setScalar(.29+age*.71);m.material.opacity=.75*(1-age);
       }
       if(l.dive&&Math.random()<dt*9)burst({...g,h:.05},'blue',2);
+      drawSupper();
+      for(const obj of carried.values())obj.visible=false;
       npcs.forEach((n,i)=>{
         const {obj,get,hands,left,right}=actors[i],stride=sin(n.stride)*Math.min(1,n.speed||0),shocked=n.flinch>0||n.mode==='surprise'||n.mode==='soaked';
         const tool=tools[i];
         obj.visible=T.dist(n,g)<(low?14:23);tool.visible=false;
         if(!obj.visible)return;
         const work=n.mode==='work',doing=work&&n.task?.pose,bend=doing==='bend'?.57+.18*sin(t*3):n.mode==='bend'?sin(n.timer/.58*Math.PI):0;
-        const carry=!!n.carrying||!!n.basket||i===3&&['carry','tray'].includes(game.social.kitchen.stage), watering=work&&i===2&&(!doing||n.task.id==='water');
+        const pack=game.neighbours.parcel(n);
+        const carry=!!n.carrying||!!pack||i===3&&['carry','tray'].includes(game.social.kitchen.stage), watering=work&&i===2&&(!doing||n.task.id==='water');
         const actor=actors[i],searching=n.mode==='search'||n.mode==='listen';
         // A single recoil when something registers. Don't bounce throughout a long alert.
         const enter=shocked&&!actor.wasShocked;
@@ -434,7 +450,7 @@
           const reach=shocked?-1.74-.82*jump+.21*side:doing==='call'?-2.09+.34*sin(t*6):doing==='cast'&&side>0?-1.46+.79*sin(t*4):doing==='rest'?-.17:doing==='warm'?-.92+.16*side*sin(t*4):doing==='look'?-2.08:carry||bend?-1.24:work?
             (i===0?-1.79+.12*sin(1.9*t):-1.15+.17*sin(3*t+i)):
             searching&&!inspecting&&side===1?-2.27+sin(t*2.5+i)*.12:chase?-.84-side*stride*.71:-.12-side*stride*.53;
-          const greet=side===1?(n.posed&&i!==0||n.thanks>t?.92:cheer):0;
+          const greet=side===1&&!pack?(n.posed&&i!==0||n.thanks>t?.92:cheer):0;
           arm.rotation.x+=(reach*(1-greet)+(-2.21+.34*sin(t*10+i))*greet-arm.rotation.x)*mix;
           arm.rotation.y+=(side*(work||carry?-.345:0)-arm.rotation.y)*mix;
           arm.rotation.z+=(side*(shocked?.47+.35*jump:searching&&side===1?.39:work||carry?-.106:chase?.28:.12)-arm.rotation.z)*mix;
@@ -444,6 +460,13 @@
         // The prop follows the midpoint between the two animated palms.
         hands.set(-.066,-.617,.11).applyMatrix4(left.matrixWorld);
         hands.lerp(v.set(.066,-.617,.11).applyMatrix4(right.matrixWorld),.5);
+        if(pack&&!n.posed&&!shocked){
+          if(!carried.has(pack))carried.set(pack,spawn(pack));
+          const packet=carried.get(pack);
+          packet.visible=true;packet.position.copy(hands);
+          packet.position.y-=.112;packet.scale.setScalar(pack==='Apple'?.97:.72);
+          packet.rotation.set(0,n.yaw,0);
+        }
         tool.visible=!n.posed&&!carry&&!(n.broom>t)&&work&&!shocked&&!['rest','call','cast'].includes(doing)&&(i!==3||n.index===0)&&(i!==1||items.letter.state==='home');
         if(tool.visible){
           tool.scale.setScalar(i>=3?.72:1);tool.position.copy(hands);
@@ -576,6 +599,12 @@
         x+=(village.x-x)*(narrow?.61:.41)*plaza;
         z+=(village.z-4.42-z)*.49*plaza;
       }
+      const shop=game.trip.towns.street?.b.market;
+      const market=shop&&!cover?(1-T.smooth(4,15,T.dist(shop,g)))*(1-altitude)*guide:0;
+      if(market){
+        x+=(shop.x-x)*.38*market;
+        z+=(shop.z-1.65-z)*.38*market;
+      }
       const pass=T.wild.passAt(g.x,g.z);
       const vistaWeight=pass?(1-T.smooth(4,24,T.dist(pass,g)))*(1-altitude):0;
       z-=vistaWeight*2.6;
@@ -616,6 +645,7 @@
       }
       let target=base+extra+(Math.min(base,Math.max(2.78,2.06/aspect))-base)*reveal+overlook*6.41;
       target+=(crest*(narrow?2.74:2.12)-forest*base*.101)*(1-survey)*(1-overlook)*(1-reveal);
+      target+=market*(1-reveal)*(narrow?1.51:1.23);
       const festival=game.legacy.festival;
       if(festival.active&&!intro){
         const k=autoFrame*T.smooth(0,1.9,festival.age)*(1-T.smooth(7,15,T.dist(g,game.legacy.plaza)));
@@ -637,7 +667,7 @@
       half+=(target-half)*k;
       const elev=intro?.339:(narrow?.69:.567)+.14*(zoom-1)+.044*forest-.123*crest+.087*altitude+.111*plaza+(relic?.047:.298)*survey-.167*reveal-(narrow?.33:.253)*overlook;
       const yaw=intro?-.409:T.bearing+overlook*(3.2-panorama)*.364;
-      lookY+=((intro?game.map.floor(g.x,g.z)+1.04:(roof.y??game.map.floor(g.x,g.z))+.75+vistaWeight*1.57-altitude*.45+(relic?2.21*survey*(1-reveal):0)+vista*(summit.i===6?3.71:2.92))-lookY)*k;
+      lookY+=((intro?game.map.floor(g.x,g.z)+1.04:(roof.y??game.map.floor(g.x,g.z))+.75+market*.82+vistaWeight*1.57-altitude*.45+(relic?2.21*survey*(1-reveal):0)+vista*(summit.i===6?3.71:2.92))-lookY)*k;
       const y=lookY;
       const distance=half/Math.tan(cam.fov*Math.PI/360);
       const r=distance*cos(elev);

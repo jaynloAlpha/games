@@ -1,4 +1,4 @@
-if(typeof module==='object'&&module.exports){require('./trails.js');require('./plumage.js');require('./community.js');require('./stories.js');require('./seasons.js');require('./homestead.js');require('./legacy.js');}
+if(typeof module==='object'&&module.exports){require('./neighbours.js');require('./trails.js');require('./plumage.js');require('./community.js');require('./stories.js');require('./seasons.js');require('./homestead.js');require('./legacy.js');}
 (function(T){
   'use strict';
   const {dist,pos,wet,clamp}=T;
@@ -320,6 +320,7 @@ if(typeof module==='object'&&module.exports){require('./trails.js');require('./p
       if(cave.active)return cave.actions();
       if(home.held||life.ride||goose.minnow||trip.roof.on)return [];
       const list=[];
+      neighbours.actions(list);
       if(goose.holding){
         if(!map.gate.open)list.push(sites.gate);
         for(const id of destinations[goose.holding.id])list.push(sites[id]);
@@ -339,6 +340,7 @@ if(typeof module==='object'&&module.exports){require('./trails.js');require('./p
       if(!p||dist(goose,p)>reach(p)+.18)return false;
       if(goose.minnow)return snap();
       if(p.cave){pending=null;goose.route=[];cave.act(p);}
+      else if(p.neighbour)neighbours.use(p);
       else if(p.gesture)body.use(p);
       else if(p.story)stories.use(p);
       else if(p.homeAct)home.use(p);
@@ -698,7 +700,7 @@ if(typeof module==='object'&&module.exports){require('./trails.js');require('./p
           think(n,n.elapsed);yieldSpace(n,n.elapsed);n.elapsed=0;
         }
       }
-      stories.tick(dt);home.tick(dt);legacy.tick(dt);trails.tick(dt);
+      stories.tick(dt);home.tick(dt);legacy.tick(dt);trails.tick(dt);neighbours.tick(dt);
       for(const it of allItems){
         if(['placed','ground'].includes(it.state)&&it.returnAt<time){
           if(it.owner.focus===it&&!it.owner.carrying)resume(it.owner);
@@ -736,6 +738,7 @@ if(typeof module==='object'&&module.exports){require('./trails.js');require('./p
     const home=life.home=T.homestead({...context,complete});
     const legacy=life.legacy=T.legacy({...context,done});
     const trails=life.trails=T.trails(context);
+    const neighbours=life.neighbours=T.neighbours({...context,setHome});
     Object.assign(map,{wet:nature.wet,floor:nature.floor,footing:nature.footing,blocks:(x,z,m)=>trails.blocks(x,z,m)||stories.blocks(x,z,m)||legacy.blocks(x,z,m)});
     const allItems=Object.values(items), verbs=Object.values(sites).filter(p=>p.verb);
     for(const n of npcs)n.owned=allItems.filter(o=>o.owner===n);
@@ -752,7 +755,7 @@ if(typeof module==='object'&&module.exports){require('./trails.js');require('./p
     function save(){
       const l=life;
       const location=cave.active||(!trip.roof.on&&trip.flight&&map.blocked(goose.x,goose.z)?map.near(goose,false)||goose:goose);
-      return {version:2,trails:trails.save(),legacy:legacy.save(),home:home.save(),stories:stories.save(),nature:nature.save(),plumage:body.save(),community:social.save(),records:feedback.records(),ecology:eco.save(),expedition:trip.save(),time,tracked,x:location.x,z:location.z,done:[...done],held:goose.holding?.id,
+      return {version:2,neighbours:neighbours.save(),trails:trails.save(),legacy:legacy.save(),home:home.save(),stories:stories.save(),nature:nature.save(),plumage:body.save(),community:social.save(),records:feedback.records(),ecology:eco.save(),expedition:trip.save(),time,tracked,x:location.x,z:location.z,done:[...done],held:goose.holding?.id,
         incidents:npcs.map(n=>n.incidents),opened:map.lock.open,slots:l.slots.slice(),
         ...Object.fromEntries(['memories','stamps','food','friends','bridges','seen'].map(k=>[k,[...l[k]]]))};
     }
@@ -783,9 +786,9 @@ if(typeof module==='object'&&module.exports){require('./trails.js');require('./p
       // Repair the pre-22 gap where a cave chest could be the tenth keepsake.
       if(life.memories.size>=10)life.stamps.add('loot');
       if(Array.isArray(data.slots))life.slots.forEach((_,i)=>{if(life.memories.has(data.slots[i]))life.slots[i]=data.slots[i];});
-      home.restore(data.home);legacy.restore(data.legacy);life.foundWatch=done.has('watch');life.setSky();return true;
+      home.restore(data.home);legacy.restore(data.legacy);life.foundWatch=done.has('watch');life.setSky();neighbours.restore(data.neighbours);return true;
     }
-    return {quality,trails,legacy,home,stories,nature,body,social,trip,cave,eco,beak,feedback,snap,nip,map,goose,npcs,items,sites,done,life,save,restore,rest,releaseItem(){pending=null;goose.route=[];drop();},nearest,actions,go,walk,honk,use,tick,guide,see,reach,
+    return {quality,neighbours,trails,legacy,home,stories,nature,body,social,trip,cave,eco,beak,feedback,snap,nip,map,goose,npcs,items,sites,done,life,save,restore,rest,releaseItem(){pending=null;goose.route=[];drop();},nearest,actions,go,walk,honk,use,tick,guide,see,reach,
       track(id){tracked=id;},get tracked(){return tracked;},get time(){return time;},
       get bell(){return bell;},get scatter(){return scatter;},get spray(){return spray;}};
   }

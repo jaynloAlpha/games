@@ -44,7 +44,7 @@
         for(let i=x-r;i<=x+r&&field.length<4;i++)for(let j=z-r;j<=z+r&&field.length<4;j++){
           if(Math.max(Math.abs(i-x),Math.abs(j-z))!==r)continue;
           const rand=W.random(i,j,821),a=i*6+1+rand()*4,b=j*6+1+rand()*4;
-          if(W.edge(a,b)<3||!W.inside(a,b)||T.land(a,b)>-.52||field.some(q=>q.i===i&&q.j===j))continue;
+          if(W.edge(a,b)<3||!W.inside(a,b)||W.onArch(a,b)||T.land(a,b)>-.52||field.some(q=>q.i===i&&q.j===j))continue;
           const pass=W.passAt(a,b);
           if(pass?.i===6&&pass.j===0&&Math.hypot(a-pass.x-1,b-pass.z+8)<7)continue;
           const q={i,j,x:a,z:b,base:pos(a,b),phase:rand()*6.28,yaw:rand()*6.28,stride:0,key:'Minnow'};
