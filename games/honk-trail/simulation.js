@@ -831,7 +831,7 @@ if(typeof module==='object'&&module.exports){require('./sagas.js');require('./no
     function save(){
       const l=life;
       const location=rooms.active?rooms.returnAt:rooms.ride?rooms.rideStart:cave.active||(!trip.roof.on&&trip.flight&&map.blocked(goose.x,goose.z)?map.near(goose,false)||goose:goose);
-      return {version:2,sagas:sagas.save(),notebook:notebook.save(),rooms:rooms.save(),commons:commons.save(),frolic:frolic.save(),almanac:almanac.save(),museum:museum.save(),journeys:journeys.save(),neighbours:neighbours.save(),trails:trails.save(),legacy:legacy.save(),home:home.save(),stories:stories.save(),nature:nature.save(),plumage:body.save(),community:social.save(),records:feedback.records(),ecology:eco.save(),expedition:trip.save(),time,tracked,x:location.x,z:location.z,done:[...done],held:goose.holding?.id??frolic.loose.find(q=>q.item&&!q.gone)?.item.id,
+      return {version:2,catchFish:beak.save(),sagas:sagas.save(),notebook:notebook.save(),rooms:rooms.save(),commons:commons.save(),frolic:frolic.save(),almanac:almanac.save(),museum:museum.save(),journeys:journeys.save(),neighbours:neighbours.save(),trails:trails.save(),legacy:legacy.save(),home:home.save(),stories:stories.save(),nature:nature.save(),plumage:body.save(),community:social.save(),records:feedback.records(),ecology:eco.save(),expedition:trip.save(),time,tracked,x:location.x,z:location.z,done:[...done],held:goose.holding?.id??frolic.loose.find(q=>q.item&&!q.gone)?.item.id,
         incidents:npcs.map(n=>n.incidents),opened:map.lock.open,slots:l.slots.slice(),
         ...Object.fromEntries(['memories','stamps','food','friends','bridges','seen'].map(k=>[k,[...l[k]]]))};
     }
@@ -862,7 +862,9 @@ if(typeof module==='object'&&module.exports){require('./sagas.js');require('./no
       // Repair the pre-22 gap where a cave chest could be the tenth keepsake.
       if(life.memories.size>=10)life.stamps.add('loot');
       if(Array.isArray(data.slots))life.slots.forEach((_,i)=>{if(life.memories.has(data.slots[i]))life.slots[i]=data.slots[i];});
-      home.restore(data.home);legacy.restore(data.legacy);life.foundWatch=done.has('watch');life.setSky();neighbours.restore(data.neighbours);journeys.restore(data.journeys);museum.restore(data.museum);almanac.restore(data.almanac);frolic.restore(data.frolic);commons.restore(data.commons);notebook.restore(data.notebook);sagas.restore(data.sagas);rooms.restore(data.rooms);if(rooms.active?.key!=='coach')sagas.coach=null;return true;
+      home.restore(data.home);legacy.restore(data.legacy);life.foundWatch=done.has('watch');life.setSky();neighbours.restore(data.neighbours);journeys.restore(data.journeys);museum.restore(data.museum);almanac.restore(data.almanac);frolic.restore(data.frolic);commons.restore(data.commons);notebook.restore(data.notebook);sagas.restore(data.sagas);rooms.restore(data.rooms);if(rooms.active?.key!=='coach')sagas.coach=null;
+      beak.restore(data.catchFish);trip.resumeFlight(data.expedition);
+      return true;
     }
     return {quality,notebook,sagas,commons,rooms,frolic,almanac,museum,journeys,neighbours,trails,legacy,home,stories,nature,body,social,trip,cave,eco,beak,feedback,snap,nip,map,goose,npcs,items,sites,done,life,save,restore,rest,releaseItem(){pending=null;goose.route=[];drop();},nearest,actions,go,walk,honk,use,tick,guide,see,reach,
       track(id){tracked=id;},get tracked(){return tracked;},get time(){return time;},

@@ -94,13 +94,21 @@
     if(kind==='signature')sound.signature(p);
     if(kind==='say'&&p&&T.dist(g,p)<7)sound.signature(p.key,sound.hearing(game,p,8));
     if(kind==='sound')sound[p]?.(p==='honk'?g.streak:undefined);
-    if(kind==='move')view.move(p);
+    if(kind==='move')view?.move(p);
     // Limit unsolicited text to instructions that have no visible equivalent yet.
     if(kind==='tip'&&/再靠近|先把水壶|放高|高处|先游到|收集一件|过不去/.test(p))tip(p);
     if(kind==='tip'&&p.startsWith('收藏了'))mark();
   }
-  function albumBoard(){
-    game.legacy.cards=[...photos.values()].filter(p=>!p.title.startsWith('山谷归家节')).slice(-2).map(p=>p.src);
+  let boardRevision=0;
+  async function albumBoard(){
+    const revision=++boardRevision,wall=[];
+    for(const entry of [...photos.values()].reverse()){
+      const p=await shelf.read(entry);
+      if(revision!==boardRevision)return;
+      if(p&&!p.title.startsWith('山谷归家节'))wall.unshift(p.src);
+      if(wall.length===2)break;
+    }
+    game.legacy.cards=wall;
   }
   function showPhoto(title){
     const festival=title.startsWith('山谷归家节');
@@ -130,14 +138,13 @@
     pressedInPanel=false;
   },true);
   const openers={map:atlas,book:()=>book(),album:()=>fieldbook(lastShelf),settings:()=>settings()};
-  let warmTimer;
+  function canWarm(){
+    return !game.cave.active&&!game.rooms.active&&(!playing||paused||(!trip.flight&&!(g.speed>.1)&&!game.feedback.active));
+  }
   function panel(title,html,section='map',back=null){
     if(!paused)opener=document.activeElement;
     pressedInPanel=false;paused=true;release();$('uses').hidden=true;
-    clearTimeout(warmTimer);
-    warmTimer=setTimeout(()=>{
-      if(paused&&pane==='map')view.warm(()=>paused&&pane==='map');
-    },1800);
+    view.warm(canWarm);
     $('play').setAttribute('inert','');pane=section;
     for(const b of overlay.querySelectorAll('[data-pane]'))b.setAttribute('aria-pressed',b.dataset.pane===pane);
     $('panel-title').textContent=title;
@@ -150,7 +157,6 @@
     overlay.querySelector('.panel').focus({preventScroll:true});
   }
   function close(){
-    clearTimeout(warmTimer);
     overlay.hidden=true;paused=false;pane='';$('play').removeAttribute('inert');
     if(opener?.isConnected&&!opener.hidden)opener.focus({preventScroll:true});
     opener=null;input();
@@ -271,7 +277,20 @@
     if(cls)o.className=cls;
     parent.append(o);return o;
   }
-  function travelAlbum(group=-2){
+  const pageSize=12;
+  function albumPage(parent,rows,page,open){
+    if(rows.length>pageSize){
+      const nav=element(parent,'div',null,'routeLinks');
+      for(const [label,i] of [['上一页',page-1],['下一页',page+1]]){
+        const button=element(nav,'button',label);
+        button.disabled=i<0||i*pageSize>=rows.length;
+        button.onclick=()=>open(i);
+        if(i<page)element(nav,'span',(page+1)+' / '+Math.ceil(rows.length/pageSize));
+      }
+    }
+    return rows.slice(page*pageSize,(page+1)*pageSize);
+  }
+  function travelAlbum(group=-2,page=0){
     const b=game.notebook;
     panel('我的足迹','<div class="tabs" id="byKind"></div><div id="scraps"></div>','album',game.rooms.active?households:()=>fieldbook());
     ['全部','旅途',...b.titles].forEach((title,i)=>{
@@ -285,14 +304,16 @@
       if(match)cards.splice(cards.indexOf(biggest),1);
     }
     if(!cards.length)element($('scraps'),'p','从一次偶遇开始吧。捉到鱼、找到旧物、第一次飞过雪线，都会在这里留下记录。');
-    for(const q of cards){
-      const article=element($('scraps'),'article'),photo=shelf.moments.get(q.key);
-      if(photo&&photo.shot===q.shot){
+    for(const q of albumPage($('content'),cards,page,i=>travelAlbum(group,i))){
+      const article=element($('scraps'),'article');
+      const text=element(article,'div');
+      shelf.read(shelf.moments.get(q.key)).then(photo=>{
+        if(!article.isConnected||!photo||photo.shot!==q.shot)return;
         const im=element(article,'img');im.alt=q.title;im.loading='lazy';im.decoding='async';im.src=photo.src;
+        article.prepend(im);
         const btn=element(article,'button','另存照片');
         btn.onclick=()=>download('honk-'+q.key+'.jpg',photo.src);
-      }
-      const text=element(article,'div');
+      });
       element(text,'small','第 '+q.day+' 天　'+q.season+' · '+q.phase+' · '+q.weather);
       element(text,'strong',q.group===0&&biggest?.amount===q.amount?'个人纪录 · '+q.title:q.title);
       element(text,'p',q.how);
@@ -341,15 +362,22 @@
       ?[['山野珍藏',()=>fieldbook(lastShelf)],['芦苇收藏 '+L.memories.size+'/'+(L.treasures.length+T.caveRelics.length),()=>collection(false)]]
       :[['任务 '+game.done.size+'/'+T.jobs.length,()=>journal(page)],['秘密 '+L.stamps.size+'/'+T.secrets.length,secrets]];
     panel(title,'<div class="tabs"></div><div id="pages"></div>',album?'album':'book');
-    if(photos.size)buttons.push(['明信片',()=>{
+    function postcards(page=0){
       section('旅途相册',album);
-      for(const {title,src} of [...photos.values()].reverse()){
-        const img=document.createElement('img');img.loading='lazy';img.decoding='async';img.src=src;img.alt=title;
-        const p=document.createElement('p'),b=document.createElement('button');
-        b.textContent='另存照片';b.onclick=()=>download(title+'-'+Date.now()+'.jpg',src);
-        p.append(title,'　',b,img);$('pages').append(p);
+      const list=$('pages');
+      for(const entry of albumPage(list,[...photos.values()].reverse(),page,postcards)){
+        const p=element(list,'p');
+        shelf.read(entry).then(photo=>{
+          if(!p.isConnected)return;
+          if(!photo){p.textContent='这张明信片暂时无法读取';return;}
+          const {title,src}=photo;
+          p.textContent=title+'　';
+          element(p,'button','另存照片').onclick=()=>download(title+'-'+Date.now()+'.jpg',src);
+          const img=element(p,'img');img.loading='lazy';img.decoding='async';img.src=src;img.alt=title;
+        });
       }
-    }]);
+    }
+    if(photos.size)buttons.push(['明信片',()=>postcards()]);
     buttons.push(['我的足迹',()=>travelAlbum()]);
     buttons.forEach(([label,click],i)=>{
       const b=document.createElement('button');b.textContent=label;b.onclick=click;
@@ -1396,12 +1424,15 @@
     view.render(0,true,cover);
     keepLocal();
     start.disabled=false;start.textContent=restored?'继续冒险 · '+(trip.lit.size?T.zone(g):game.done.size+'/'+T.jobs.length):'进山捣蛋';
-    let last=performance.now();
+    let last=performance.now(),nextWarm=last+1100;
     const mist=$('river-mist');let ferryMist=0;
     function frame(now){
       requestAnimationFrame(frame);
       let dt=Math.min(.12,(now-last)*.001);last=now;
       if(document.hidden)return;
+      if(now>nextWarm){
+        nextWarm=view.warm(canWarm)?Infinity:now+1800;
+      }
       if(paused){view.redraw();return;}
       if(playing){
         // Use equal substeps so a tiny remainder cannot decide the pose
@@ -1424,9 +1455,9 @@
         const beat=Math.floor(game.time*3.6),area=T.area(game.rooms.active?game.rooms.returnAt:g),region=trip.region;
         const chase=!game.rooms.active&&game.npcs.some(n=>n.mode==='chase'&&T.dist(g,n)<11);
         const night=L.period==='夜晚',local=trip.towns.active;
-        sound.score({area,region,chase,night,flight:trip.flight,cave:!!game.cave.active,
+        sound.score({area,region,chase,night,room:!!game.rooms.active,flight:trip.flight,cave:!!game.cave.active,
           dive:L.dive>0,listen:!!game.journeys.listening||trip.road.current?.k===10||local?.i===7&&!local.stage});
-        if(!game.rooms.active)sound.landscape(game,T.bearing);
+        sound.landscape(game,T.bearing);
         sound.advance(game.feedback.active);
         if(game.cave.active)sound.grotto(game.cave);
         if(!game.rooms.active&&!game.cave.active&&beat!==lastBeat){

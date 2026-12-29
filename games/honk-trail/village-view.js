@@ -184,6 +184,7 @@
     game.frolic.head=head;
     game.weave=T.fabricView(game,scene);
     const land=T.landscape(scene,game,spawn,part);
+    const street=T.streetWeather(scene,game,low);
     // The scarf wraps over the neck as well as the two moving ends.
     // Repaint just those vertices, retaining the folds and the original red.
     const cloth=[],dyes=[null,0x24aa83,0x2684d4,0xf6a324,0xa462c6].map(c=>c&&new G.Color(c).convertSRGBToLinear());
@@ -614,13 +615,33 @@
     let veil=0;
     const follow=T.cameraFollow();
     const grove=game.map.decor.filter(p=>p.model.startsWith('Tree'));
+    // Resolve the entrance angle once. Only steer the portrait title view.
+    let welcomeAngle;
+    function portraitAngle(){
+      if(welcomeAngle!==undefined)return welcomeAngle;
+      let best=Infinity;
+      const candidates=grove.concat(T.roofs.buildings).filter(p=>T.dist(g,p)<13);
+      for(const yaw of [.19,-.24,.74,-.91,1.39,-1.61,2.37,3.03]){
+        let cost=.012*Math.abs(yaw-.19);
+        for(const p of candidates){
+          const dx=p.x-g.x,dz=p.z-g.z,u=dx*sin(yaw)+dz*cos(yaw);
+          if(u<-.42||u>10.5)continue;
+          const v=Math.abs(dx*cos(yaw)-dz*sin(yaw));
+          const r=p.size*(p.model.startsWith('Tree')?2.36:3.21);
+          cost+=(1-T.smooth(.74*r,r+1.23,v))*(1-T.smooth(6,10.5,u));
+        }
+        if(cost<best){best=cost;welcomeAngle=yaw;}
+      }
+      return welcomeAngle;
+    }
     let peekX=0,peekZ=0,altitude=0,forest=0,crest=0,manualFor=0,previousYaw=T.bearing,previousZoom=zoom;
     let autoFrame=1,pursuit=0,leadX=0,leadZ=0,kilnFrame=0,hallFrame=0,gorge=0,summitView=0;
     function camera(dt,intro,cover){
       const aspect=width/height,narrow=aspect<.92;
       const aim=follow(g,intro?0:dt,narrow,l.ride);
-      x=cover?7.86:intro?g.x-(narrow?.34:1.31):aim.x;
-      z=cover?3.66:intro?g.z-(narrow?.96:1.04):aim.z;
+      const entrance=intro&&narrow&&!cover?portraitAngle():.19;
+      x=cover?7.86:intro?g.x-(narrow?.76*sin(entrance):1.31):aim.x;
+      z=cover?3.66:intro?g.z-(narrow?.76*cos(entrance):1.04):aim.z;
       const open=T.smooth(-6,18,T.wild.edge(g.x,g.z));
       const manual=previousYaw!==T.bearing||previousZoom!==zoom;
       previousYaw=T.bearing;previousZoom=zoom;
@@ -747,8 +768,8 @@
       // A rising bank and the bell gate can both obscure a swimmer after draining.
       const basin=game.stories.basin;
       const deepStreet=(1-T.smooth(6.8,13,T.dist(g,basin.jam)))*basin.drain*(1-altitude);
-      const elev=intro?(narrow?.61:.475):(narrow?.69:.567)+deepStreet*(narrow?.22:.34)+.14*(zoom-1)+.044*forest-.123*crest-.133*gorge-.162*hallFrame-.126*summitView+.087*altitude+.111*plaza+(relic?.047:.298)*survey-.167*reveal-(narrow?.33:.253)*overlook;
-      const yaw=intro?.19:T.bearing+overlook*(3.2-panorama)*.364;
+      const elev=intro?(narrow?.692:.475):(narrow?.69:.567)+deepStreet*(narrow?.22:.34)+.14*(zoom-1)+.044*forest-.123*crest-.133*gorge-.162*hallFrame-.126*summitView+.087*altitude+.111*plaza+(relic?.047:.298)*survey-.167*reveal-(narrow?.33:.253)*overlook;
+      const yaw=intro?entrance:T.bearing+overlook*(3.2-panorama)*.364;
       lookY+=((intro?game.map.floor(g.x,g.z)+1.04:(roof.y??game.map.floor(g.x,g.z))+.75+market*.82+5.06*hallFrame+.56*kilnFrame+.91*summitView+vistaWeight*(1.57-1.46*deepStreet)-altitude*.45+(relic?2.21*survey*(1-reveal):0)+vista*(summit.i===6?3.71:2.92))-lookY)*k;
       const y=lookY;
       const distance=half/Math.tan(cam.fov*Math.PI/360);
@@ -757,11 +778,12 @@
       cam.position.set(x+r*sin(yaw),y+distance*sin(elev),z+r*cos(yaw));
       cam.lookAt(x,y,z);cam.updateMatrixWorld();
       const dawn=1-T.smooth(11,84,l.clock);
-      scene.fog.near=distance+5.2+open*6-2.9*dawn;
-      scene.fog.far=distance+36-18*game.nature.mist+open*(low?14:32)+crest*15-dawn*7;
+      const haze=(game.street.rain*.51+game.nature.mist*.74)*T.smooth(2,18,lookY);
+      scene.fog.near=distance+5.2+open*6-2.9*dawn-2.4*haze;
+      scene.fog.far=distance+36-18*game.nature.mist+open*(low?14:32)+crest*15-dawn*7-haze*6;
       // Snap the light in its own texel grid. Moving one metre at a time
       // made high-contrast leaf shadows crawl each time the camera followed.
-      const span=half*aspect>20?72:half*aspect>11?46:28;
+      const span=half*aspect>20?72:half*aspect>11?46:low&&half<8?21:28;
       const shadow=sun.shadow.camera;
       if(shadow.right!==span*.5){
         Object.assign(shadow,{left:-span*.5,right:span*.5,top:span*.5,bottom:-span*.5});
@@ -812,12 +834,32 @@
     }
     const daylight=T.daylight(renderer,scene,cam,sun,low,hero,sky);
     const frustum=new G.Frustum(),projection=new G.Matrix4(),clipped=[];
+    // A caster out of shot can still shade the road. Bound the entire sweep
+    // from its crown to the ground along the sunlight, including terrain relief.
+    const groveBox=new G.Box3();
+    function projectShade(box){
+      const drop=box.max.y-box.min.y+1.35;
+      box.max.x+=drop*15/21;box.max.z+=drop*10/21;
+      box.min.y-=1.35;
+      return box;
+    }
+    function outside(obj){
+      const data=obj.userData;
+      if(data.streetProp&&!data.patchBox){
+        data.patchBox=projectShade(new G.Box3().setFromObject(obj).expandByScalar(.38));
+      }
+      if(data.patchBox)return !frustum.intersectsBox(data.patchBox);
+      if(!data.grove)return false;
+      const {x,y,z}=obj.position,h=data.grove*obj.scale.y,r=.48*h+.34;
+      groveBox.min.set(x-r,y-.41,z-r);groveBox.max.set(x+r,y+h,z+r);
+      return !frustum.intersectsBox(projectShade(groveBox));
+    }
     scene.matrixWorldAutoUpdate=false;
     function draw(output=null,focus=half/Math.tan(cam.fov*Math.PI/360)){
       // Character rigs have already been updated before attaching hand props.
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
       for(const obj of scene.children){
-        if(obj.visible&&obj.userData.patchBox&&!frustum.intersectsBox(obj.userData.patchBox)){
+        if(obj.visible&&outside(obj)){
           clipped.push(obj);obj.visible=false;continue;
         }
         if(obj.visible&&!obj.userData.fixedWorld&&obj!==hero&&!obj.userData.posed)obj.updateMatrixWorld();
@@ -846,6 +888,7 @@
       const perch=waking?T.smooth(1.45,2.36,wake):0;
       play.perch=perch||Math.max(0,play.perch-dt*1.96);
       HonkStyle.uniforms.uTime.value=game.time+idle;
+      street(wake,dt);
       animate(dt);game.weave.tick(wake,dt);T.artTime(game.time+idle,sun.intensity,game);camera(dt,intro,cover);draw();
     }
     function postcard(group=false,past=false,festival=false){

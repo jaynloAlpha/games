@@ -213,6 +213,12 @@
         float wornLane=smoothstep(.56,.97,mask.r)*worn;
         float mud=weather.x*smoothstep(-.28,.12,field.r+tufts.g+.18*dirt.b);
         earth*=1.-wornLane*(.076+.13*rut)-mud*vec3(.41,.39,.27);
+        // Depressions on flat paths retain a broken reflection after rain.
+        float basin=field.r+tufts.g*.36+dirt.b*.11;
+        float puddle=smoothstep(.11,.18,basin)*smoothstep(.98,.999,hillside.y)*wornLane*smoothstep(.17,.88,weather.x);
+        float glimmer=.5+.5*sin(p.y*38.+6.*tufts.r+weather.y*1.65);
+        vec3 reflection=mix(vec3(.216,.305,.345),vec3(.573,.702,.721),glimmer*.34+field.g*.32);
+        earth=mix(earth,reflection,puddle*.83);
         earth+=vec3(.077,.112,.16)*mud*smoothstep(.09,.19,dirt.g+.21*field.b);
         earth+=vec3(.17,.112,.048)*smoothstep(.21,.37,dirt.b);
         vec3 ground=mix(grass,earth,trail)*(1.-fringe*.086*worn);
@@ -260,6 +266,9 @@
         ground*=1.-mask.g*vec3(.52,.55,.37);
         ground*=1.-glade*vec3(1.18,.75,.26);
         ground+=vec3(.16,.119,.011)*dapple*(1.-weather.x*.8)*(.12+nearTree)*(1.-mask.g);
+        float cloud=texture2D(fibers,p*.015-weather.y*vec2(.0054,.0027)).r;
+        ground*=1.-vec3(.119,.097,.054)*smoothstep(.416,.632,cloud)*(1.-.68*weather.x);
+        ground+=vec3(.31,.29,.21)*puddle*trail*smoothstep(.87,.98,glimmer)*(1.-lampTime);
         if(lampTime>.01){
           float warm=0.;
           for(int i=0;i<${lamps.length};i++){
@@ -460,7 +469,7 @@
       seed:(...args)=>{
         const paint=verges(scene,game,mobile,rand,...args);
         return (p,t)=>{
-          weather.value.set(Math.max(game.life.rain,game.life.damp||0),t,game.almanac.yearPhase);
+          weather.value.set(Math.max(game.street?.rain??game.life.rain,game.life.damp||0),t,game.almanac.yearPhase);
           const site=game.trip.near.find(q=>(q.kind==='riddle'||q.pass)&&T.dist(q,p)<64);
           if(site)plot.value.set(site.x,site.z,site.pass?20+site.i*3+site.j:site.riddle);
           else plot.value.set(1e4,1e4,-1);

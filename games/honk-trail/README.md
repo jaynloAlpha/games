@@ -1,8 +1,15 @@
-# 嘎嘎山道 · 山谷纪行
+# 嘎嘎山道 · 风过屋檐
 
 从石泉广场出发，沿溪去苹果农庄，也可以绕到面包街、邮局小巷、风车牧场、森林营地和湖畔码头。七个区域共用一张地图，途中不用切换场景。旧版仍可从 [classic.html](classic.html) 进入。
 
 制作过程与提示词记录见 [docs/honk-trail-prompt-process.md](../../docs/honk-trail-prompt-process.md)。
+
+## 第三十六版 · 风过屋檐
+
+- 去面包街避雨，看看檐沟和接水桶，听听从树下走到屋檐下、再进屋时雨声的变化。湖面会泛起大小不同的雨圈，大鹅游过时会推开水纹。天暗后，窗灯、炊烟和室内光线也会变化。
+- 村里的钟声会随距离和方向变化。琥珀矿车发不动时，留意链条空响、车斗卡住和缆绳绷紧的区别。
+- 叼着的生鱼、烤鱼和未完成的自动飞行现在会随进度保存。手动取消过的飞行不会重启。旧存档仍可读取，无法补回旧版没有记录的状态。
+- 「我的足迹」和明信片每页最多读 12 张照片。手机会减少镜头外的投影，进洞前会利用空闲时间分批准备渲染。
 
 ## 第三十五版 · 山谷纪行
 
@@ -494,8 +501,18 @@ node art-source/honk-trail/test-frolic.cjs
 node art-source/honk-trail/test-fabric.cjs
 node art-source/honk-trail/test-rooms.cjs
 node art-source/honk-trail/test-sagas.cjs
+node art-source/honk-trail/test-continuity.cjs
 python art-source/honk-trail/release.py
 python art-source/honk-trail/release.py --check
 node art-source/honk-trail/test-cache.cjs
-python art-source/honk-trail/bundle.py honk-valley-35.html
+python art-source/honk-trail/bundle.py honk-valley-36.html
 ```
+
+可选的场景测试需要 Playwright 和 Chromium。设置 `CHROME_PATH` 可改用本机 Chrome，设置 `BENCH_OUT` 可保存 JSON 报告。
+
+```sh
+node art-source/honk-trail/bench-scenes.cjs --quick --mobile
+node art-source/honk-trail/bench-scenes.cjs
+```
+
+路线依次经过村庄、归家节、最大聚落、雨林、飞行、室内、博物馆和水宫，再往返各场景检查资源占用。默认每站记录 60 帧，往返 10 次。`--quick` 用于检查流程。`--mobile` 模拟手机视口和触控。`--cold` 跳过进洞前的准备工作，便于对比首次进入水宫时新增的着色程序数量。CPU 提交时间和三角形数用于比较相同环境的版本变化，真机帧率需要单独测量。

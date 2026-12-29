@@ -214,7 +214,7 @@
         case 'load':
           if(state.weight===3&&state.heavy===1){advance(4,p);return;}
           v.tilt=state.weight-3;v.jam=1.67;
-          sound(state.weight>3?'rustle':state.weight===3?'knock':'clatter');
+          sound(state.weight>3?'strain':state.weight===3?'jam':'slack');
           state.weight=state.heavy=0;save();return;
         case 'hoist':
           if(!state.hook){

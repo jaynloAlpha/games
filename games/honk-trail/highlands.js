@@ -578,6 +578,7 @@
       if(!pool.list[n]){
         const obj=/^(Watch|Porch|Workshop)/.test(kind)?kit.building(kind,region):build(kind,region);
         if(tall)obj.traverse(m=>m.layers.set(2));
+        if(mobile&&/^(Tree|Hedge)/.test(kind))obj.userData.grove=kind.startsWith('Tree')?6.8:1.9;
         scene.add(obj);pool.list.push({obj,base:obj.scale.clone()});
       }
       const {obj,base}=pool.list[n];

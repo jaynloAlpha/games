@@ -233,6 +233,40 @@
       }
       return true;
     }
-    return {eat,snap,target,tick,field,release};
+    // A catch is a live swimmer. Preserve its identity, not a second item
+    // in the inventory. Relative timers also survive a day change.
+    function save(){
+      const a=g.minnow;if(!a)return null;
+      const index=shoal.indexOf(a);
+      const fish={index,cm:a.cm,species:a.species,variant:a.variant,cooked:!!a.cooked,
+        left:Math.max(.05,a.until-clock()),warm:a.warm||0,cool:Math.max(0,ready-clock())};
+      if(index<0)Object.assign(fish,{i:a.i,j:a.j,x:a.base.x,z:a.base.z,phase:a.phase});
+      return fish;
+    }
+    function restore(q){
+      if(!q||g.holding||trip.cave.active||life.rooms.active||life.ride||trip.flight||
+        !Number.isInteger(q.species)||q.species<0||q.species>3||!Number.isInteger(q.cm)||q.cm<1||q.cm>99||
+        !Number.isFinite(q.left)||q.left<=0||q.left>25.01||!Number.isInteger(q.index))return;
+      let a=shoal[q.index];
+      if(q.index===-1){
+        const rescued=/^moon-?1$/.test(q.i),ferry=/^ferry-?1$/.test(q.i);
+        if(!Number.isFinite(q.x+q.z+q.phase)||!W.inside(q.x,q.z)||
+           !(rescued||ferry||Number.isInteger(q.i)&&Number.isInteger(q.j)))return;
+        pools(clock());
+        a=field.find(b=>b.i===q.i&&b.j===q.j);
+        // The goose may already be several cells away from this pool.
+        if(!a){
+          a={key:'Minnow',i:q.i,j:q.j,base:pos(q.x,q.z),x:q.x,z:q.z,yaw:0,stride:0,phase:q.phase,
+            rescued,ferry,cm:q.cm,species:q.species,scaleFish:.65+q.cm*.012};
+          if(field.length<4&&dist(g,a)<21)field.push(a);
+        }
+      }
+      if(!a||a.species!==q.species||a.cm!==q.cm)return;
+      if(q.variant===5||q.variant===6)a.variant=q.variant;
+      a.until=clock()+q.left;a.warm=Number.isFinite(q.warm)?T.clamp(q.warm,0,1.45):0;
+      a.cooked=q.cooked===true;a.caught=true;g.minnow=a;
+      ready=clock()+(Number.isFinite(q.cool)?T.clamp(q.cool,0,.84):0);
+    }
+    return {eat,snap,target,tick,field,release,save,restore};
   };
 })(globalThis.Trail);

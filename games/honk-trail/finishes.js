@@ -105,7 +105,7 @@
   T.artTime=(t,intensity,game)=>{
     wind.value=t;day.value=intensity;
     breeze.value=.31+.77*(game?.nature.gale||0)+.33*(game?.frolic.fabric.wind||0);
-    water.value=game?.life.rain||0;scarfWet.value=game?.frolic.fabric.scarf||0;
+    water.value=game?.rooms.active?0:(game?.street?.rain??game?.life.rain??0);scarfWet.value=game?.frolic.fabric.scarf||0;
   };
   function family(mat,node){
     const name=mat.name.replace(/^(Mat|Village)/,'');
@@ -166,9 +166,10 @@
         }
         if(finish==6.0&&uv.x>=3.&&uv.x<=5.&&uv.y>=0.&&uv.y<=1.){
           vec3 pivot=modelMatrix[3].xyz;
-          float sway=sin(1.57*artClock+pivot.x+position.z*1.4)+.4*sin(3.6*artClock+position.x*2.);
+          float gust=sin(artClock*1.54-dot(pivot.xz,vec2(.43,.21)));
+          float sway=gust+.31*sin(3.6*artClock+position.x*2.+position.z);
           float tip=(1.-uv.y)*smoothstep(.1,2.4,position.y);
-          transformed.x+=sway*.034*tip;
+          transformed.xz+=sway*(.021+.039*clothWind)*tip*vec2(1.,.38);
           transformed.y+=.023*tip*sin(artClock*2.4+position.x*3.+position.z);
         }
       `);
@@ -191,11 +192,14 @@
           float streak=(fibres.g-.5)*.39+(fibres.r-.5)*.42+.051*ring+grain*.13;
           diffuseColor.rgb*=1.+streak*vec3(.86,1.,1.13);
           normal=normalize(normal+.066*vec3(fibres.gb-.5,0.));
-          gloss=.049;
+          float soak=clothRain*clamp(.51+.45*streak+.21*grain,.15,.93);
+          diffuseColor.rgb*=1.-vec3(.27,.32,.33)*soak;
+          gloss=.049+.146*soak;
         }else if(vSurface<2.5){
           float stain=.32*(fleck.r-.5)+.22*(fleck.g-.5)+.31*grain;
-          diffuseColor.rgb*=1.+stain;
-          normal=normalize(normal+.15*vec3(fleck.gb-.5,0.));gloss=.03;
+          float seep=clothRain*smoothstep(-.24,.27,stain+.1*sin(13.*paper.x+fleck.g*3.)-.09*vObject.y+.24);
+          diffuseColor.rgb*=(1.+stain)*(1.-.28*seep);
+          normal=normalize(normal+.15*vec3(fleck.gb-.5,0.));gloss=.03+.18*seep;
         }else if(vSurface<3.5){
           float weave=texture2D(fibers,st*vec2(1.1,2.8)).a-.5;
           float damp=vSurface>3.32?clothDamp:(vSurface>3.01?clothRain*.54:0.);
@@ -261,7 +265,8 @@
             // Keep the sill dimmer than the upper panes. They stay cool
             // in the day and turn to an amber gradient after sunset.
             float windowLevel=clamp(diffuseColor.g*2.5,.18,1.);
-            float glow=.32+.61*windowLevel;
+            float flicker=.021*sin(artClock*3.11+paper.x)+.016*sin(artClock*6.43);
+            float glow=(.32+.61*windowLevel+flicker)*(.69+.31*smoothstep(-.2,1.86,vObject.y));
             outgoingLight+=lampTime*vec3(1.,.49,.115)*glow;
           }else if(vSurface>9.5){
             outgoingLight+=artSun*diffuseColor.rgb*vec3(.28,.235,.19)*(1.-lit*.72);

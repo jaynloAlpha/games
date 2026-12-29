@@ -33,7 +33,7 @@
   // One graph for the life of the tab. No free-running oscillators or noise.
   const levels={music:.62,world:.56,action:.84},bus={},voices=new Set();
   const MIX_KEY='clayplay.honktrail.mix';
-  let bank,noise,lastStep=-1,calling=0,under=null,score;
+  let bank,noise,lastStep=-1,calling=0,air,under=null,score;
   try{
     const saved=JSON.parse(localStorage.getItem(MIX_KEY));
     for(const key of Object.keys(levels))if(Number.isFinite(saved?.[key]))levels[key]=Math.min(1,Math.max(0,saved[key]));
@@ -65,9 +65,12 @@
       master.connect(limiter).connect(ctx.destination);
       bed=ctx.createGain();bed.connect(master);
       under=ctx.createGain();under.connect(bed);
+      // Only distant sounds go through the walls. Keep the beak and UI close.
+      air=ctx.createBiquadFilter();air.type='lowpass';air.frequency.value=18000;
+      air.Q.value=-3;air.connect(under);
       for(const k of Object.keys(levels)){
         bus[k]=ctx.createGain();bus[k].gain.value=levels[k];
-        bus[k].connect(k==='action'?master:under);
+        bus[k].connect(k==='action'?master:k==='world'?air:under);
       }
       score=root.HonkMusic?.create(ctx,bus.music);
       noise=noiseBuffer(.92);
@@ -290,6 +293,37 @@
   const airs=[[0],[0,4,7,4],[7,3,0,5,3],[0,-5,0,7,12]];
   const echoes=[[[.145,.82,.23],[.34,.75,.11]],[[.24,.97,.22],[.45,.9,.158],[.71,.87,.082]],[[.118,1.027,.17]]];
   let nextSound=0,nextTheme=0,region=-1,partner=-1;
+  const tower={x:9.3,z:-8.25};
+  let cutoff=18000,nextDrip=0,clockStrike=-1;
+  function listen(game,bearing){
+    const {life,street,rooms,cave}=game;
+    const inside=!!rooms.active,roof=inside||street?.shelter;
+    const leaves=!roof&&!game.trip.flight&&street?.canopy>.48;
+    const hz=life.dive?680:inside?1170:cave.active?4600:roof?2880:leaves?9200:18000;
+    const now=ctx.currentTime;
+    if(hz!==cutoff){
+      air.frequency.setTargetAtTime(hz,now,.16);cutoff=hz;
+    }
+    if(!levels.world||cave.active||life.dive||game.journeys.listening||line)return;
+    const strike=Math.floor(life.clock/80);
+    if(!inside&&strike!==clockStrike){
+      clockStrike=strike;
+      if(strike>0&&strike<5&&life.clock%80<1&&root.Trail.dist(game.goose,tower)<32){
+        const {pan,level}=api.hearing(game,tower,32);
+        if(level)for(const h of [1,2.06,3.76])
+          tone({bus:'world',pan,f0:461*h,f1:458*h,dur:2.2/h,vol:.057*level/h});
+      }
+    }
+    const rain=street?.rain??life.rain;
+    if(now<nextDrip||rain<.16)return;
+    nextDrip=now+(.44+Math.random()*.81)/(rain+.38);
+    const pan=inside?.53:(Math.random()-.5)*1.64;
+    const vol=rain*(game.trip.flight?.024:inside?.047:.059);
+    noiseBurst({bus:'world',pan,dur:roof?.12:.39,f0:roof?1030:leaves?3550:2320,
+      f1:roof?360:1220,vol,attack:roof?.006:.094});
+    if(roof||leaves)tone({bus:'world',pan,delay:.046+.193*Math.random(),
+      f0:leaves?1160:476,f1:leaves?1910:207,dur:.084,vol:vol*.63,type:'triangle'});
+  }
   const themes={
     Traveler:[7,14,11],Farmer:[-5,2,0],Gran:[0,7,9,4],Fisher:[4,2,9],birthday:[4,11,9,16],
     pal:[12,7,14],land:[[4,7,14],[2,9,16],[9,4,11],[0,5,9],[-5,0,7],[7,2,11],[14,11,7],[0,9,16,11]]
@@ -329,7 +363,9 @@
       tone({type:'triangle',f0:surface==='stone'?289:165,f1:68,dur:.114,vol:soft?.046:.098});
     },
     landscape(game,bearing){
-      if(!ctx||muted||!levels.world||ctx.currentTime<nextSound||game.cave.active)return;
+      if(!ctx||muted||document.hidden)return;
+      listen(game,bearing);
+      if(!levels.world||ctx.currentTime<nextSound||game.cave.active||game.rooms.active||game.journeys.listening||line)return;
       const {goose:g,home}=game,T=root.Trail;
       nextSound=ctx.currentTime+.47;
       if(game.trip.region!==region){
@@ -390,6 +426,17 @@
     hiss: function(){noiseBurst({dur:.56,f0:4200,f1:1800,vol:.115,attack:.055});},
     wings: function(){noiseBurst({dur:.32,f0:860,f1:190,vol:.14});},
     clatter: function(){[990,586,1340].forEach((f,i)=>tone({f0:f,vol:.09,dur:.22,delay:.085*i}));},
+    slack(){
+      for(let i=0;i<3;i++)noiseBurst({f0:2120-i*340,f1:860,dur:.077,delay:i*.105,vol:.117});
+    },
+    jam(){
+      noiseBurst({f0:540,f1:136,dur:.13,vol:.23});
+      tone({type:'triangle',f0:146,f1:62,delay:.12,dur:.26,vol:.13});
+    },
+    strain(){
+      tone({type:'triangle',f0:213,f1:674,attack:.21,dur:.39,vol:.073});
+      noiseBurst({f0:440,f1:85,delay:.29,dur:.29,vol:.19});
+    },
     petal0: function(){tone({f0:392,vol:.19,dur:.58});},
     petal1: function(){tone({f0:493.88,vol:.19,dur:.58});},
     petal2: function(){tone({f0:587.33,vol:.19,dur:.58});},
@@ -485,7 +532,6 @@
           }
         }
       }
-      if(rain&&beat%3===0)noiseBurst({bus:'world',dur:.18,f0:2400,f1:1360,vol:.055});
       if(shore>.05&&beat%5===2)tone({bus:'world',f0:405+step*7,f1:725+step*9,dur:.15,vol:.033*shore});
     },
     step: function (alt,surface) {

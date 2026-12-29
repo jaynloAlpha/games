@@ -164,6 +164,7 @@
       if(!orchard&&o.model!=='Hedge'&&o.model!=='Mill'){
         m.updateMatrixWorld(true);m.userData.fixedWorld=true;
       }
+      if(mobile&&/^(Tree|Hedge|Garden|Stall|Fence|Bench|Bloom|Rail)/.test(o.model))m.userData.streetProp=true;
       fixed.push({o,m,orchard,tall,base:m.scale.y,bend:0,speed:0});
     }
     const loose=litter(scene,mobile),hills=T.highlands(scene,game,spawn,mobile,surface,part);

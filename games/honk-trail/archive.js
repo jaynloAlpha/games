@@ -88,14 +88,33 @@
   // Keep each JPEG independent. Read the old title-keyed album in place.
   T.photoShelf=function(storage,name){
     const moments=new Map(),photos=new Map(),prefix=name+'.photo.',legacy=name+'.postcards';
-    function add(id,title,src,shot){
-      const captured=id.startsWith(prefix+'memory-');
-      if(typeof title==='string'&&typeof src==='string'&&src.startsWith('data:image/jpeg;base64,'))
-        (captured?moments:photos).set(captured?id.slice((prefix+'memory-').length):id,{title,src,shot});
+    const memory=prefix+'memory-',pending=new Map();
+    function index(id,local=false){
+      const captured=id.startsWith(memory),key=captured?id.slice(memory.length):id;
+      const list=captured?moments:photos;
+      if(!list.has(key)||!local)list.set(key,{id,local});
+    }
+    function valid(row){
+      return row&&typeof row.title==='string'&&typeof row.src==='string'&&row.src.startsWith('data:image/jpeg;base64,');
+    }
+    // Read bytes only for the wall or the current album page. An entry
+    // remains readable while its write transaction is in flight.
+    async function read(entry){
+      if(!entry)return;
+      if(entry.src)return entry;
+      const {id,local}=entry;
+      if(pending.has(id))return pending.get(id);
+      try{
+        const row=local?JSON.parse(storage.getItem(id)):await new Promise((resolve,reject)=>{
+          const req=db.transaction('album').objectStore('album').get(id);
+          req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+        });
+        if(valid(row))return row;
+      }catch{/* Leave the written memory usable even if the photo is unavailable. */}
     }
     try{
       const old=JSON.parse(storage.getItem(legacy));
-      if(Array.isArray(old))for(const [title,src] of old)add('legacy-'+photos.size,title,src);
+      if(Array.isArray(old))for(const [title,src] of old)if(valid({title,src}))photos.set('legacy-'+photos.size,{title,src});
     }catch{}
     let db;
     const ready=new Promise(resolve=>{
@@ -104,7 +123,7 @@
         try{
           for(let i=0;i<storage.length;i++){
             const k=storage.key(i);if(!k?.startsWith(prefix))continue;
-            const a=JSON.parse(storage.getItem(k));add(k,a.title,a.src,a.shot);
+            index(k,true);
           }
         }catch{}
       }
@@ -114,31 +133,36 @@
         req.onerror=req.onblocked=()=>resolve();
         req.onsuccess=()=>{
           db=req.result;db.onversionchange=()=>{db.close();db=null;};
-          const r=db.transaction('album').objectStore('album').openCursor(IDBKeyRange.bound(prefix,prefix+'~'));
+          const r=db.transaction('album').objectStore('album').getAllKeys(IDBKeyRange.bound(prefix,prefix+'~'));
           r.onerror=()=>resolve();
-          r.onsuccess=()=>{
-            const row=r.result;
-            if(!row){resolve();return;}
-            add(row.key,row.value.title,row.value.src,row.value.shot);row.continue();
-          };
+          r.onsuccess=()=>{for(const id of r.result)index(id);resolve();};
         };
       }catch{resolve();}
     });
     async function put(title,src,card,shot){
       const id=card?prefix+'memory-'+card:prefix+Date.now()+'-'+Math.random().toString(36).slice(2);
-      add(id,title,src,shot);await ready;
-      // A cursor opened at startup can finish after the first new record.
-      if(card)add(id,title,src,shot);
-      if(db)try{
-        await new Promise((resolve,reject)=>{
-          const tx=db.transaction('album','readwrite');
-          tx.oncomplete=resolve;tx.onerror=tx.onabort=reject;
-          tx.objectStore('album').put({title,src,shot},id);
-        });return;
-      }catch{}
-      // Reserve room for game saves when IndexedDB is unavailable.
-      if(!card||moments.size<=12)storage.setItem(id,JSON.stringify({title,src,shot}));
+      const data={title,src,shot};if(!valid(data))throw Error('照片格式不支持');
+      pending.set(id,data);index(id);await ready;
+      try{
+        if(db)try{
+          await new Promise((resolve,reject)=>{
+            const tx=db.transaction('album','readwrite');
+            tx.oncomplete=resolve;tx.onerror=tx.onabort=reject;
+            tx.objectStore('album').put(data,id);
+          });return;
+        }catch{}
+        // Reserve local storage for checkpoints. Missing photos never block play.
+        if(card&&moments.size>12){moments.delete(card);return;}
+        storage.setItem(id,JSON.stringify(data));
+        (card?moments:photos).get(card||id).local=true;
+      }catch(err){
+        if(card)moments.delete(card);
+        else photos.set(id,data);
+        throw err;
+      }finally{
+        if(pending.get(id)===data)pending.delete(id);
+      }
     }
-    return {photos,moments,ready,put};
+    return {photos,moments,ready,put,read};
   };
 })(globalThis.Trail);

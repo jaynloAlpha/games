@@ -512,7 +512,29 @@
       }
       function floorSpeed(){return Math.floor((g.speed||0)*2.4);}
     }
-    function save(){return {road:road.snapshot(),cave:cave.save(),rooftop:roof.on,fauna:[...fauna.seen],finds:explore.save(),towns:towns.save(),chains:e.chains,pin:e.pin?.id||null,resume:e.returnTo?.id||null,lit:[...lit],plumes:[...plumes],visited:[...visited]};}
+    function flightPlan(){
+      const dest=g.route.at(-1);
+      if(!e.flight||!dest||!W.inside(dest.x,dest.z)||cave.active||l.rooms.active)return null;
+      return {x:dest.x,z:dest.z,yaw:g.yaw,visit:l.journeys.visit,approach:l.sagas.approach?.saga};
+    }
+    function resumeFlight(data){
+      const plan=data?.flightPlan;
+      if(!plan||cave.active||l.rooms.active||l.ride||g.minnow||roof.on||l.journeys.voyage||
+        !Number.isFinite(plan.x+plan.z+plan.yaw)||!W.inside(plan.x,plan.z))return;
+      // Only a known destination can trigger an arrival action. A free
+      // map tap is restored as a position. A pin alone is never a command.
+      const p=W.index.get(data.pin)||cave.sites.find(q=>q.id===data.pin);
+      e.flight=true;e.still=0;g.yaw=plan.yaw;
+      if(p&&!p.scenery&&dist(plan,p)<.1){
+        const back=e.returnTo;
+        aim(p);e.returnTo=back;
+        const q=l.sagas.points[plan.approach];
+        if(q?.base===p)l.sagas.approach=q;
+        if(Number.isInteger(plan.visit)&&l.journeys.chapters[plan.visit]&&l.journeys.where(plan.visit)===p)
+          l.journeys.visit=plan.visit;
+      }else go(pos(plan.x,plan.z),false);
+    }
+    function save(){return {flightPlan:flightPlan(),road:road.snapshot(),cave:cave.save(),rooftop:roof.on,fauna:[...fauna.seen],finds:explore.save(),towns:towns.save(),chains:e.chains,pin:e.pin?.id||null,resume:e.returnTo?.id||null,lit:[...lit],plumes:[...plumes],visited:[...visited]};}
     function restore(data){
       if(!data)return;
       e.pin=W.index.get(data.pin)||null;e.returnTo=W.index.get(data.resume)||null;
@@ -527,6 +549,6 @@
       for(const i of Array.isArray(data.visited)?data.visited:[])if(Number.isInteger(i)&&W.regions[i])visited.add(i);
       refresh();cave.restore(data.cave);
     }
-    return Object.assign(e,{post,actions,act,prepare,aim,divert,jump,skill,speed,update,save,restore,has,next});
+    return Object.assign(e,{resumeFlight,post,actions,act,prepare,aim,divert,jump,skill,speed,update,save,restore,has,next});
   };
 })(globalThis.Trail);

@@ -186,6 +186,44 @@
         root.add(batch);
       }
     }
+    // Give paving and cliff faces a fine mineral grain independent of scale.
+    function mineral(batch){
+      const m=batch.children.find(x=>x.isMesh&&x.material!==pigment&&x.material.vertexColors);
+      if(!m)return;
+      m.material.onBeforeCompile=sh=>{
+        sh.vertexShader='varying vec3 vRock;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\n vRock=position;');
+        sh.fragmentShader='varying vec3 vRock;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
+          #include <color_fragment>
+          vec2 q=vRock.xz+vec2(.59,.37)*vRock.y;
+          float mottled=sin(q.x*4.3+q.y*1.3)*sin(q.y*7.35)+sin(q.y*12.6+q.x*8.4)*.54;
+          vec2 a=fract(floor(q*58.)*vec2(.1031,.11379));
+          a+=dot(a,a.yx+19.19);
+          float fleck=fract((a.x+a.y)*a.x);
+          diffuseColor.rgb*=.83+.084*mottled+.18*fleck;
+        `);
+      };
+    }
+    function channel(clock,deep,gem){
+      return new G.ShaderMaterial({transparent:true,depthWrite:false,
+        uniforms:{flow:clock,deep:{value:new G.Color(deep).convertSRGBToLinear()},
+          lit:{value:new G.Color(gem).convertSRGBToLinear()}},
+        vertexShader:`varying vec2 space;
+        void main(){space=(modelMatrix*vec4(position,1.)).xz;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+        fragmentShader:`uniform float flow;uniform vec3 deep,lit;varying vec2 space;
+        void main(){
+          vec2 p=space*vec2(2.5,6.7);
+          p.x+=flow*.54+sin(p.y*.74+p.x*.3)*.52;
+          float wave=sin(p.y+sin(p.x*.63)+.5*sin(p.y+flow*.34))*.5+.5;
+          float foam=pow(wave,12.)*smoothstep(.61,.98,sin(p.x*.73+cos(p.y*.57)+flow*.57));
+          float v=sin(p.x*.61+sin(p.y*1.42))*sin(p.y*.67-p.x*.4);
+          vec3 color=deep*(.53+.28*wave+.16*v)+lit*(.028*wave+.21*foam);
+          gl_FragColor=vec4(color,.77);
+          #include <encodings_fragment>
+        }`
+      });
+    }
     function build(i){
       const [rock,wall,paving,deep,gem,leaf]=colors[i],rand=T.wild.random(67,33,i+8);
       const o=group(vault),solid=group(o),animate=[];
@@ -203,30 +241,9 @@
         if(j%4===0)strata(x*.91,-14,z*.91-1,2,12+rand()*6,2);
       }
       if(!i){
-      const water=bar(o,deep,0,-1.32,-11,130,.21,122);
-      const clock={value:0};
-      // One moving surface, in world coordinates. The current reverses with
-      // the sluice, without teleporting the phase along the channel.
-      water.material=new G.ShaderMaterial({
-        uniforms:{flow:clock,deep:{value:new G.Color(deep).convertSRGBToLinear()},
-          lit:{value:new G.Color(gem).convertSRGBToLinear()}},
-        vertexShader:`varying vec2 space;
-        void main(){space=(modelMatrix*vec4(position,1.)).xz;
-          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-        fragmentShader:`uniform float flow;uniform vec3 deep,lit;varying vec2 space;
-        void main(){
-          vec2 p=space*vec2(2.5,6.7);
-          p.x+=flow*.54+sin(p.y*.74+p.x*.3)*.52;
-          float wave=sin(p.y+sin(p.x*.63)+.5*sin(p.y+flow*.34))*.5+.5;
-          float foam=pow(wave,12.)*smoothstep(.61,.98,sin(p.x*.73+cos(p.y*.57)+flow*.57));
-          float v=sin(p.x*.61+sin(p.y*1.42))*sin(p.y*.67-p.x*.4);
-          vec3 color=deep*(.53+.28*wave+.16*v)+lit*(.028*wave+.21*foam);
-          gl_FragColor=vec4(color,1.);
-          #include <encodings_fragment>
-        }`
-      });
-        water.material.transparent=true;water.material.depthWrite=false;
-        water.material.fragmentShader=water.material.fragmentShader.replace('vec4(color,1.)','vec4(color,.77)');
+        const water=bar(o,deep,0,-1.32,-11,130,.21,122);
+        const clock={value:0};
+        water.material=channel(clock,deep,gem);
         animate.push(t=>{water.position.y=c.water+.022*sin(t*1.6);clock.value=t*1.12;});
       }
       function fern(parent,x,y,z,k){
@@ -759,24 +776,6 @@
           });
         }
       }
-      // Give paving and cliff faces a fine mineral grain independent of scale.
-      function mineral(batch){
-        const m=batch.children.find(x=>x.isMesh&&x.material!==pigment&&x.material.vertexColors);
-        if(!m)return;
-        m.material.onBeforeCompile=sh=>{
-          sh.vertexShader='varying vec3 vRock;\n'+sh.vertexShader.replace('#include <begin_vertex>',
-            '#include <begin_vertex>\n vRock=position;');
-          sh.fragmentShader='varying vec3 vRock;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
-            #include <color_fragment>
-            vec2 q=vRock.xz+vec2(.59,.37)*vRock.y;
-            float mottled=sin(q.x*4.3+q.y*1.3)*sin(q.y*7.35)+sin(q.y*12.6+q.x*8.4)*.54;
-            vec2 a=fract(floor(q*58.)*vec2(.1031,.11379));
-            a+=dot(a,a.yx+19.19);
-            float fleck=fract((a.x+a.y)*a.x);
-            diffuseColor.rgb*=.83+.084*mottled+.18*fleck;
-          `);
-        };
-      }
       // Three small guilds per habitat. Use local clocks so leaving the cave
       // freezes the roost and the whole school together.
       for(let j=0;j<(low?9:15);j++){
@@ -889,42 +888,58 @@
       try{renderer.render(vault,cam);}finally{vault.children.pop();}
       if(temporary.length){
         for(const paint of temporary)paint.dispose();
-        temporary.length=0;
+        temporary.length=0;queue=null;
       }
     }
-    // Compile one shared program at a time while a menu is idle. No dungeon
-    // geometry, render targets, game state or GPU readback on this path.
+    // Warm just the program variants, without building an unvisited temple.
+    // Use the real scene lights and let the first draw take over the references.
     const temporary=[];
     let waiting=false,queue;
+    function previews(){
+      const list=[],used=new Set();
+      cutaway(pigment);
+      // glTF stores RGBA vertex colours. A plain box would warm the RGB
+      // shader twice and leave both real variants cold.
+      const sample=relics[0].geometry;
+      list.push(new G.Mesh(sample,pigment),new G.InstancedMesh(sample,pigment,1));
+      const stone=new G.Mesh(box,new G.MeshLambertMaterial({vertexColors:true}));
+      mineral({children:[stone]});
+      for(const shell of [stone,new G.Mesh(box,new G.MeshLambertMaterial()),
+          new G.Mesh(box,new G.MeshLambertMaterial({vertexColors:true})),
+          new G.Mesh(box,new G.MeshBasicMaterial()),
+          new G.Mesh(box,new G.MeshBasicMaterial({transparent:true})),
+          new G.Points(box,new G.PointsMaterial({transparent:true})),
+          new G.Mesh(box,channel({value:0},colors[0][3],colors[0][4]))]){
+        if(shell.material.isMeshLambertMaterial)cutaway(shell.material);
+        temporary.push(shell.material);list.push(shell);
+      }
+      hero.traverse(m=>{
+        if(!m.isMesh||!m.material||Array.isArray(m.material))return;
+        const p=m.material;
+        const key=[p.type,p.side,p.vertexColors,!!p.map,p.transparent,p.customProgramCacheKey()].join('|');
+        if(!used.has(key)){used.add(key);list.push(m);}
+      });
+      return list;
+    }
     function warm(allowed){
-      if(waiting||prev||!window.requestIdleCallback||queue?.length===0)return;
+      if(prev||queue?.length===0)return true;
+      if(waiting||!allowed()||document.hidden)return false;
       waiting=true;
-      window.requestIdleCallback(budget=>{
+      const work=budget=>{
         waiting=false;
-        if(prev||!allowed()||document.hidden)return;
-        if(renderer.getContext().isContextLost())return;
-        if(budget.timeRemaining()>14){
-          if(!queue){
-            queue=[];
-            const used=new Set();
-            hero.traverse(m=>{
-              if(!m.isMesh||used.has(m.material))return;
-              used.add(m.material);queue.push(m);
-            });
-            cutaway(pigment);
-            queue.push(new G.Mesh(box,pigment),new G.InstancedMesh(box,pigment,1));
-            for(const vertexColors of [true,false]){
-              const paint=new G.MeshLambertMaterial({vertexColors});
-              temporary.push(paint);cutaway(paint);queue.push(new G.Mesh(box,paint));
-            }
-          }
+        if(prev||!allowed()||document.hidden||renderer.getContext().isContextLost())return;
+        if((!budget||budget.timeRemaining()>9)&&!navigator.scheduling?.isInputPending?.()){
+          queue??=previews();
           const preview=new G.Scene();
           preview.fog=new G.Fog(0x484051,15,39);
-          preview.children.push(ambient,sun,lamp,queue.pop());
+          preview.children.push(ambient,sun,lamp,queue.shift());
           renderer.compile(preview,cam);
         }
         warm(allowed);
-      });
+      };
+      if(window.requestIdleCallback)window.requestIdleCallback(work);
+      else setTimeout(work,210);
+      return false;
     }
     return {draw,outside,warm};
   };

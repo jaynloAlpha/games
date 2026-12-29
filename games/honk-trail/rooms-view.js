@@ -373,6 +373,7 @@
       const tex=new G.CanvasTexture(bg);tex.encoding=G.sRGBEncoding;return tex;
     }
     const hemi=new G.HemisphereLight(0xfff4dc,0xffac93,.83),sun=new G.DirectionalLight(0xffedcb,1.08);
+    const honeyLight=new G.Color(0xffbf7b),cloudLight=new G.Color(0xc6d8f5);
     sun.position.set(-3.7,7.9,3.54);sun.castShadow=true;
     Object.assign(sun.shadow.camera,{left:-7,right:7,bottom:-7,top:7,near:.5,far:21});
     sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(512,512);
@@ -402,7 +403,12 @@
       }
       for(const fn of item.updates)fn(t);
       const dim=r.key==='gallery'&&h.memo.gallery.step;
-      hemi.intensity=dim?.341:.664;sun.intensity=dim?.462:.814;
+      const late=T.smooth(298,392,l.clock)*(1-T.smooth(461,480,l.clock));
+      const wet=(game.street?.rain??l.rain)*(1-late);
+      sun.color.setHex(0xffedcb).lerp(cloudLight,wet*.53).lerp(honeyLight,late*.8);
+      hemi.color.setHex(0xfff4dc).lerp(cloudLight,late*.45+wet*.36);
+      hemi.intensity=dim?.341:.664-.055*late+.052*wet;
+      sun.intensity=dim?.462:.814-.21*wet-.13*late+.012*late*sin(t*4.7);
       hand.visible=!!h.cargo;
       if(hand.visible){
         for(const id in goods)goods[id].visible=id===h.cargo;

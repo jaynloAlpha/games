@@ -104,7 +104,7 @@
       glints.value.set(.013*.49*t%1,-.046*.49*t%1,.018*.49*t%1,-.008*.49*t%1);
     }};
   }
-  function water(scene,tile,clock,shore,daylight,boat,cruise,sunset,school,flow){
+  function water(scene,tile,clock,shore,daylight,boat,cruise,sunset,school,flow,disturb){
     // The surface is level. Keep triangles only along the channel and lake,
     // with a lip under the terrain to cover its finer tessellation at the bend.
     const geo=new G.PlaneGeometry(26,68,52,136);
@@ -206,8 +206,24 @@
         base=mix(base,waterBlue,lake);
         foam+=lake*(bow*.72+wake*.83);
       }
+      vec2 wakePoint=q-disturb.xy;
+      float span=length(wakePoint);
+      if(span<2.25&&disturb.z>0.){
+        float ridge=sin(15.*span-t*6.4+1.67*wobble.y);
+        foam+=disturb.z*.39*smoothstep(.76,.99,ridge)*(1.-smoothstep(.27,2.25,span));
+        base*=1.-.31*disturb.z*(1.-smoothstep(.11,.74,length(wakePoint-vec2(.07,.29))));
+      }
+      if(disturb.w>.12){
+        vec2 grid=q*1.19;
+        vec3 hash=fract(floor(grid).xyx*vec3(.1031,.103,.0973));
+        hash+=dot(hash,hash.yzx+33.33);
+        vec3 seed=fract((hash.xxy+hash.yzz)*hash.zyx);
+        float f=fract(t*(.84+.47*seed.x)+seed.z)*1.94;
+        float circle=length(fract(grid)-.5+.37*(seed.xy-.5));
+        foam+=.285*disturb.w*max(0.,1.-f)*(1.-smoothstep(.008,.043,abs(circle-(.181+.103*seed.y)*f)));
+      }
       diffuseColor.rgb=mix(max(base,vec3(.004)),vec3(.78,.959,.924)*(.44+.56*sky),min(1.,foam));
-    `,{creekTime:clock,creekDay:daylight,boatXZ:boat,cruise,sunset,school,creekShore:{value:shore.texture},
+    `,{disturb,creekTime:clock,creekDay:daylight,boatXZ:boat,cruise,sunset,school,creekShore:{value:shore.texture},
        waves:flow.waves,ripples:flow.ripples,glints:flow.glints});
     const mesh=new G.Mesh(geo,mat);mesh.name='Creek surface';mesh.receiveShadow=true;scene.add(mesh);
   }
@@ -499,11 +515,15 @@
     const fish=game.life.animals.filter(a=>a.key==='Minnow');
     const school={value:fish.map(()=>new G.Vector4())};
     const flow=currents();
-    water(scene,tile,clock,shore,daylight,boat,cruise,sunset,school,flow);
+    const disturb={value:new G.Vector4()};
+    water(scene,tile,clock,shore,daylight,boat,cruise,sunset,school,flow,disturb);
     return function update(p,time,range){
       clock.value=time;flow.advance(time);
       if(game.life){
         const {clock:t,rain}=game.life;
+        const g=game.goose;
+        const afloat=!game.trip.flight&&game.trip.roof.y===null&&!game.life.ride&&game.map.wet(g.x,g.z);
+        disturb.value.set(g.x,g.z,afloat?Math.min(1,.27+g.speed*.18+(g.honk||0)):0,game.street?.rain??rain);
         for(let i=0;i<fish.length;i++){
           const a=fish[i];
           school.value[i].set(a.caught||a.hiddenUntil>game.time?999:a.x,a.z,sin(a.yaw),cos(a.yaw));

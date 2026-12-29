@@ -50,6 +50,12 @@ const s=window.HonkSound;
   const hit=starts.length;
   s.setMuted(true);s.honk();s.nip();s.music(1,8,true,true);assert.equal(starts.length,hit);
   s.toggle();s.step(0,'wood');s.step(1,'wood');assert.equal(starts.length,hit+1);
+  const game={life:{clock:5},trip:{},street:{rain:1},rooms:{active:{}},cave:{},journeys:{}};
+  s.landscape(game,0);assert.equal(starts.length,hit+1);
+  s.volume('world',.6);s.landscape(game,0);s.landscape(game,0);
+  assert.equal(starts.length,hit+3);
+  context.currentTime+=3;game.life.dive=1;s.landscape(game,0);assert.equal(starts.length,hit+3);
+  s.slack();s.jam();s.strain();assert.equal(starts.length,hit+10);
   document.hidden=true;listeners.visibilitychange();assert.equal(context.state,'suspended');
   document.hidden=false;listeners.visibilitychange();assert.equal(context.state,'running');
   for(let i=0;i<3;i++){

@@ -303,7 +303,7 @@
 
     return (t,night,snow,width,height,ratio)=>{
       const aspect=width/height,area=T.clamp(width*height/830000,.67,3.6);
-      const frost=Number(snow),wet=Math.min(1,l.rain+game.nature.storm*.27)*(1-.89*frost);
+      const frost=Number(snow),wet=Math.min(1,(game.street?.rain??l.rain)+game.nature.storm*.27)*(1-.89*frost);
       const amount=flight(),drift=.004*g.x/aspect;
       drops.visible=wet>.01;
       if(drops.visible){
@@ -503,8 +503,12 @@
     return (t,dt,width,height,ratio)=>{
       const night=T.smooth(328,395,l.clock)*(1-T.smooth(465,480,l.clock));
       const amber=(1-T.smooth(35,107,l.clock))+T.smooth(245,331,l.clock);
-      sun.intensity=(1.20-.95*night)*(1-.59*l.rain-.19*game.nature.storm);sky.intensity=.52-.104*night+.17*l.rain;
-      sky.color.setHex(0xc0d6fe).lerp(nightColor,night*.55);
+      const squall=game.street?.rain??l.rain;
+      const shade=.5+.5*sin(g.x*.139+g.z*.089-t*.17);
+      sun.intensity=(1.18-.93*night)*(1-.56*squall-.165*game.nature.storm)*(1-.084*shade);
+      sky.intensity=.546-.126*night+.184*squall+.038*shade;
+      sky.groundColor.setHex(0xffdbb3).lerp(nightColor,.75*night).lerp(cloud,.31*squall);
+      sky.color.setHex(0xc7deff).lerp(nightColor,night*.61);
       sun.color.setHex(0xffe2ae).lerp(dusk,amber).lerp(moon,night).lerp(overcast,l.rain*.72);
       scene.fog.color.copy(dayColor).lerp(nightColor,night).lerp(cloud,l.rain*.66);scene.background.copy(scene.fog.color);
       if(game.frolic.drowsy){
