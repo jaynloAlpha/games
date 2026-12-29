@@ -170,14 +170,20 @@
     }
     function spawn(name){
       const src=models.get(name);
-      if(!src){const m=T.accessory(name);if(!m)throw new Error('Missing model '+name);scene.add(m);return m;}
+      if(!src){
+        const m=T.accessory(name);if(!m)throw new Error('Missing model '+name);
+        if(name==='Kite')game.weave.kite(m);
+        scene.add(m);return m;
+      }
       const o=src.clone();o.position.set(0,0,0);scene.add(o);return o;
     }
     const {goose:g,npcs,items,sites}=game;
     const l=game.life,hero=spawn('GooseRoot');
     const part=name=>hero.getObjectByName('Goose'+name);
-    const land=T.landscape(scene,game,spawn,part);
     const head=part('Head');
+    game.frolic.head=head;
+    game.weave=T.fabricView(game,scene);
+    const land=T.landscape(scene,game,spawn,part);
     // The scarf wraps over the neck as well as the two moving ends.
     // Repaint just those vertices, retaining the folds and the original red.
     const cloth=[],dyes=[null,0x24aa83,0x2684d4,0xf6a324,0xa462c6].map(c=>c&&new G.Color(c).convertSRGBToLinear());
@@ -210,6 +216,7 @@
     });
     const props=Object.fromEntries(Object.values(items).map(it=>[it.id,spawn(it.model)]));
     props.letter.scale.multiplyScalar(1.4);props.hat.scale.setScalar(1.38);props.apple.scale.setScalar(1.25);
+    game.weave.bind(props,part);
     const catchModel=spawn('Trout');catchModel.scale.multiplyScalar(.86);
     const troutSize=catchModel.scale.clone();
     const fishColors=[0xd5eeff,0xffaa78,0x6ac6ad,0xffc84b,0xd37830,0xfff5de,0xd582ff].map(c=>new G.Color(c).convertSRGBToLinear());
@@ -363,6 +370,8 @@
     const celebrate=T.rewardView(scene,game,false);
     const grotto=T.caveView(scene,game,renderer,cam,hero,head,low,ruins.scene);
     let idle=0;
+    const play=game.frolic;
+    play.crown=new G.Vector3();play.bill=new G.Vector3();
     function animate(dt){
       const t=game.time+idle,w=roof.y===null&&game.map.wet(g.x,g.z);
       if(worn!==game.museum.scarf){
@@ -370,7 +379,10 @@
         for(const repaint of cloth)repaint(dyes[worn]);
       }
       grotto.outside(t);
-      pose(t,dt,w);fauna(t);fishMarks(t);
+      pose(t,dt,w);
+      play.crown.set(0,.302,0).applyMatrix4(head.matrixWorld);
+      play.bill.set(0,-.084,.551).applyMatrix4(head.matrixWorld);
+      fauna(t);fishMarks(t);
       const bite=g.minnow?1:T.smooth(.49,.79,(g.swallow||0)-game.time);
       catchModel.visible=bite>.01;
       if(catchModel.visible){
@@ -425,7 +437,7 @@
         obj.visible=T.dist(n,g)<(low?14:23);tool.visible=false;
         if(!obj.visible)return;
         const work=n.mode==='work',doing=work&&n.task?.pose,bend=doing==='bend'?.57+.18*sin(t*3):n.mode==='bend'?sin(n.timer/.58*Math.PI):0;
-        const pack=game.neighbours.parcel(n);
+        const pack=game.neighbours.parcel(n)||game.commons.parcel(n);
         const carry=!!n.carrying||!!pack||i===3&&['carry','tray'].includes(game.social.kitchen.stage), watering=work&&i===2&&(!doing||n.task.id==='water');
         const actor=actors[i],searching=n.mode==='search'||n.mode==='listen';
         // A single recoil when something registers. Don't bounce throughout a long alert.
@@ -439,8 +451,8 @@
         const cheer=!shocked&&!carry&&!searching&&n.mode!=='chase'&&beat?.level>=3&&T.dist(n,g)<7?
           T.smooth(.16,.52,beat.age)*(1-T.smooth(.62,1,beat.age/beat.duration)):0;
         const watching=!!cheer||game.see(n,g)&&(n.alert>0||shocked||T.dist(n,g)<3.75);
-        const delta=T.angle(n,g)-n.yaw;
-        const tilt=watching?T.clamp(Math.atan2(sin(delta),cos(delta)),-.91,.91):
+        const delta=T.angle(n,n.chat>t&&n.talkTo||g)-n.yaw;
+        const tilt=watching||n.chat>t?T.clamp(Math.atan2(sin(delta),cos(delta)),-.91,.91):
           (n.mode==='search'?.68:n.mode==='listen'?.41:.16)*sin(t*2.5+i);
         const mix=dt?1-Math.exp(-dt*12):1,face=get('Head');
         const inspecting=n.examining;
@@ -467,7 +479,9 @@
         chest.position.y=.83+.032*Math.abs(stride)+.011*sin(2*t+i);
         face.rotation.y+=(tilt-face.rotation.y)*mix;
         face.rotation.x+=((chase?-.185:inspecting?.47:searching?-.086:watching?.126:work?.012:-.105)-(shocked?.23:0)-face.rotation.x)*mix;
-        face.rotation.z+=((n.mode==='listen'?.17:0)-face.rotation.z)*mix;
+        const puzzled=n.key==='Traveler'&&n.mode==='surprise'&&n.incidents===1&&n.focus===items.hat?
+          T.smooth(.15,.65,n.timer)*(1-T.smooth(2.82,3.4,n.timer)):0;
+        face.rotation.z+=((n.mode==='listen'?.17:.22*puzzled*sin(t*5))-face.rotation.z)*mix;
 
         for(const [side,tag] of [[-1,'L'],[1,'R']]){
           const brow=get('Brow'+tag);
@@ -478,7 +492,7 @@
           get('Leg'+tag).rotation.x=side*stride*.55;
           get('Leg'+tag).position.y=.71+.071*Math.max(0,-side*cos(n.stride))*Math.abs(stride);
           const arm=get('Arm'+tag);
-          const reach=shocked?-1.74-.82*jump+.21*side:doing==='call'?-2.09+.34*sin(t*6):doing==='cast'&&side>0?-1.46+.79*sin(t*4):doing==='rest'?-.17:doing==='warm'?-.92+.16*side*sin(t*4):doing==='look'?-2.08:carry||bend?-1.24:work?
+          const reach=n.untilMood>t&&n.mood==='photo'&&!shocked?-1.92:puzzled&&side===1?-1.74-1.12*puzzled:shocked?-1.74-.82*jump+.21*side:doing==='call'?-2.09+.34*sin(t*6):doing==='cast'&&side>0?-1.46+.79*sin(t*4):doing==='rest'?-.17:doing==='warm'?-.92+.16*side*sin(t*4):doing==='look'?-2.08:carry||bend?-1.24:work?
             (i===0?-1.79+.12*sin(1.9*t):-1.15+.17*sin(3*t+i)):
             searching&&!inspecting&&side===1?-2.27+sin(t*2.5+i)*.12:chase?-.84-side*stride*.71:-.12-side*stride*.53;
           const greet=side===1&&!pack?(n.posed&&i!==0||n.thanks>t?.92:cheer):0;
@@ -490,6 +504,7 @@
 
         // The prop follows the midpoint between the two animated palms.
         hands.set(-.066,-.617,.11).applyMatrix4(left.matrixWorld);
+        const shooting=n.mood==='photo'&&n.untilMood>t&&!shocked;
         hands.lerp(v.set(.066,-.617,.11).applyMatrix4(right.matrixWorld),.5);
         if(pack&&!n.posed&&!shocked){
           if(!carried.has(pack))carried.set(pack,spawn(pack));
@@ -498,10 +513,10 @@
           packet.position.y-=.112;packet.scale.setScalar(pack==='Apple'?.97:.72);
           packet.rotation.set(0,n.yaw,0);
         }
-        tool.visible=!n.posed&&!carry&&!(n.broom>t)&&work&&!shocked&&!['rest','call','cast'].includes(doing)&&(i!==3||n.index===0)&&(i!==1||items.letter.state==='home');
+        tool.visible=shooting||!n.posed&&!carry&&!(n.broom>t)&&work&&!shocked&&!['rest','call','cast'].includes(doing)&&(i!==3||n.index===0)&&(i!==1||items.letter.state==='home');
         if(tool.visible){
           tool.scale.setScalar(i>=3?.72:1);tool.position.copy(hands);
-          tool.position.y+=i===0?.088:i>=4?-.117:0;
+          tool.position.y+=shooting?.23:i===0?.088:i>=4?-.117:0;
           tool.rotation.set(i===2?-.81+.33*sin(t*3):-.1,n.yaw,0,'YXZ');
         }
       });
@@ -534,6 +549,7 @@
           const onGround=(it.state==='home'||it.state==='ground')&&it.h<.1&&it.h>0&&!game.map.wet(it.x,it.z);
           obj.position.set(it.x,game.map.floor(it.x,it.z)+(onGround?.012:it.h)+bob,it.z);
           if(it.id==='letter'&&it.state!=='home')obj.rotation.x=-1;
+          if(it.state==='airborne')obj.rotation.z=it.spin;
           if(it.state==='home'){
             if(it.id==='sheet'||it.id==='ribbon')obj.rotation.set(1.57+.08*sin(t*2),0,0);
             if(it.id==='key'||it.id==='glasses')obj.rotation.set(-1.57,0,1.41);
@@ -598,8 +614,8 @@
     function camera(dt,intro,cover){
       const aspect=width/height,narrow=aspect<.92;
       const aim=follow(g,intro?0:dt,narrow,l.ride);
-      x=cover?7.86:intro?g.x-(narrow?-.35:1.98):aim.x;
-      z=cover?3.66:intro?g.z-(narrow?1.47:1.99):aim.z;
+      x=cover?7.86:intro?g.x-(narrow?.34:1.31):aim.x;
+      z=cover?3.66:intro?g.z-(narrow?.96:1.04):aim.z;
       const open=T.smooth(-6,18,T.wild.edge(g.x,g.z));
       const manual=previousYaw!==T.bearing||previousZoom!==zoom;
       previousYaw=T.bearing;previousZoom=zoom;
@@ -648,8 +664,10 @@
       const entry=game.cave.sites.find(q=>T.dist(g,q)<7.4);
       const passage=entry?guide*(1-T.smooth(2.45,7.4,T.dist(g,entry)))*(1-altitude):0;
       const ahead=chase?Math.min(1.46,g.speed*.26):0;
-      leadX+=((entry?(entry.x-g.x)*.26*passage:0)+ahead*sin(g.yaw)-leadX)*ease;
-      leadZ+=((entry?(entry.z-g.z)*.26*passage:0)+ahead*cos(g.yaw)-leadZ)*ease;
+      const nearby=game.journeys.focus;
+      const glance=nearby&&free&&!chase&&!entry?guide*.24*T.smooth(2,5,T.dist(g,nearby))*(1-T.smooth(8,12,T.dist(g,nearby))):0;
+      leadX+=((glance?(nearby.x-g.x)*glance:0)+(entry?(entry.x-g.x)*.26*passage:0)+ahead*sin(g.yaw)-leadX)*ease;
+      leadZ+=((glance?(nearby.z-g.z)*glance:0)+(entry?(entry.z-g.z)*.26*passage:0)+ahead*cos(g.yaw)-leadZ)*ease;
       x+=leadX;z+=leadZ;
       const church=T.wild.ways[17],distToHall=T.dist(g,church);
       const seeing=free&&g.z>church.z-4&&distToHall<34&&cos(T.bearing)>.54;
@@ -670,7 +688,7 @@
       peekX+=((peek?(sight.x-g.x)*peek:0)-peekX)*drift;
       peekZ+=((peek?(sight.z-g.z)*peek:0)-peekZ)*drift;
       x+=peekX;z+=peekZ;
-      const normal=cover?3.06:intro?(narrow?3.67/aspect:4.29):Math.min(21,Math.max(3.94,(3.74+.22*aim.run)/aspect)*zoom+open*1.78+plaza*(narrow?3.75:.62)+vistaWeight*(narrow?3.83:2.21)+altitude*6.21+vista*(summit.i===6?4.36:3.12));
+      const normal=cover?3.06:intro?(narrow?2.82/aspect:4.38):Math.min(21,Math.max(3.94,(3.74+.22*aim.run)/aspect)*zoom+open*1.78+plaza*(narrow?3.75:.62)+vistaWeight*(narrow?3.83:2.21)+altitude*6.21+vista*(summit.i===6?4.36:3.12));
       const sceneWidth=relic?6.36:4.94;
       const panorama=game.trip.explore.panorama;
       const overlook=smoothView(panorama);
@@ -724,8 +742,8 @@
       // A rising bank and the bell gate can both obscure a swimmer after draining.
       const basin=game.stories.basin;
       const deepStreet=(1-T.smooth(6.8,13,T.dist(g,basin.jam)))*basin.drain*(1-altitude);
-      const elev=intro?.339:(narrow?.69:.567)+deepStreet*(narrow?.22:.34)+.14*(zoom-1)+.044*forest-.123*crest-.133*gorge-.162*hallFrame-.126*summitView+.087*altitude+.111*plaza+(relic?.047:.298)*survey-.167*reveal-(narrow?.33:.253)*overlook;
-      const yaw=intro?-.409:T.bearing+overlook*(3.2-panorama)*.364;
+      const elev=intro?(narrow?.61:.475):(narrow?.69:.567)+deepStreet*(narrow?.22:.34)+.14*(zoom-1)+.044*forest-.123*crest-.133*gorge-.162*hallFrame-.126*summitView+.087*altitude+.111*plaza+(relic?.047:.298)*survey-.167*reveal-(narrow?.33:.253)*overlook;
+      const yaw=intro?.19:T.bearing+overlook*(3.2-panorama)*.364;
       lookY+=((intro?game.map.floor(g.x,g.z)+1.04:(roof.y??game.map.floor(g.x,g.z))+.75+market*.82+5.06*hallFrame+.56*kilnFrame+.91*summitView+vistaWeight*(1.57-1.46*deepStreet)-altitude*.45+(relic?2.21*survey*(1-reveal):0)+vista*(summit.i===6?3.71:2.92))-lookY)*k;
       const y=lookY;
       const distance=half/Math.tan(cam.fov*Math.PI/360);
@@ -759,13 +777,14 @@
         const dx=p.x-g.x,dz=p.z-g.z,c=cos(T.bearing),s=sin(T.bearing);
         return {x:width/2+(dx*c-dz*s)*width,y:height/2+(dx*s+dz*c)*width*.72,behind:false};
       }
-      v.set(p.x,(cave.active?cave.floor(p.x,p.z):game.map.floor(p.x,p.z))+h,p.z).applyMatrix4(cam.matrixWorldInverse);
+      v.set(p.x,(game.rooms.active?0:cave.active?cave.floor(p.x,p.z):game.map.floor(p.x,p.z))+h,p.z).applyMatrix4(cam.matrixWorldInverse);
       const behind=v.z>=0;v.applyMatrix4(cam.projectionMatrix);
       return {x:(v.x+1)*width/2,y:(1-v.y)*height/2,behind};
     }
     function ground(u,w){
       mouse.set(2*u/width-1,1-2*w/height);ray.setFromCamera(mouse,cam);
       const {origin:a,direction:b}=ray.ray;
+      if(game.rooms.active)return T.pos(a.x-b.x*a.y/b.y,a.z-b.z*a.y/b.y);
       if(cave.active){
         // Hit the first visible walkable surface, including raised bridges.
         for(let t=.1;t<90;t+=.12){
@@ -805,13 +824,24 @@
     function render(dt,intro,cover){
       needsDraw=false;
       if(!intro&&quality.step(dt))resize();
+      if(game.rooms.active){
+        const t=game.time+game.rooms.elapsed;
+        pose(t,dt,false);game.weave.tick(t,dt,true);T.artTime(t,.84,game);
+        game.halls.draw(renderer,cam,hero,t,width/height,zoom);return;
+      }
       if(cave.active){
         const t=game.time+cave.clock;
-        pose(t,dt,!!l.dive||cave.wet());grotto.draw(t,dt,width/height,zoom);return;
+        pose(t,dt,!!l.dive||cave.wet());game.frolic.drawHeld(t);game.weave.tick(t,dt,true);grotto.draw(t,dt,width/height,zoom);return;
       }
       if(intro)idle+=dt;
+      const wake=idle+game.time;
+      const waking=!cover&&!play.awake&&game.time<5&&!g.speed&&!g.honk;
+      play.stretch=waking?Math.sin(Math.PI*T.smooth(.24,1.65,wake)):0;
+      play.drowsy=waking?1-T.smooth(.04,.81,wake):0;
+      const perch=waking?T.smooth(1.45,2.36,wake):0;
+      play.perch=perch||Math.max(0,play.perch-dt*1.96);
       HonkStyle.uniforms.uTime.value=game.time+idle;
-      animate(dt);T.artTime(game.time+idle,sun.intensity);camera(dt,intro,cover);draw();
+      animate(dt);game.weave.tick(wake,dt);T.artTime(game.time+idle,sun.intensity,game);camera(dt,intro,cover);draw();
     }
     function postcard(group=false,past=false,festival=false){
       const historic=past&&scene.getObjectByName('OldLanding');

@@ -881,6 +881,9 @@
       soot.set(g.x,y+.8,g.z).applyMatrix4(cam.matrixWorldInverse);
       sun.position.set(g.x-6,h+13,g.z+5);sun.target.position.set(g.x,h,g.z);
       lamp.position.set(g.x,y+3.54,g.z+1);
+      const torch=game.frolic.carry?.lit;
+      lamp.intensity=torch?1.58+.083*sin(t*14):.65;
+      lamp.distance=torch?12:8;
       vault.fog.near=r+3;vault.fog.far=r+22;
       vault.children.push(hero);
       try{renderer.render(vault,cam);}finally{vault.children.pop();}

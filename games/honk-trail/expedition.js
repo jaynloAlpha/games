@@ -141,9 +141,9 @@
   }
   T.expedition=function(g,l,map,send,go,oven){
     const lit=new Set(),plumes=new Set(),visited=new Set();
-    const e={lit,plumes,visited,flight:false,wind:0,pin:null,region:-1,
+    const e={age:0,lit,plumes,visited,flight:false,wind:0,pin:null,region:-1,
       detour:null,returnTo:null,near:[],floats:[],tracks:[],inside:false,rings:[],streak:0,surge:0,chains:0};
-    const air=e.air={hold:false,orbit:false,bank:0,low:0,lift:0,height:4.32,skim:false,back:false};
+    const air=e.air={reserve:0,draft:0,boost:0,hold:false,orbit:false,bank:0,low:0,lift:0,height:4.32,skim:false,back:false};
     let missed=null,expires=0,linger=0,heading=0;
     // Hold quiet to circle without dropping the route. Steering breaks the
     // circle immediately and gives fine control just above the surface.
@@ -160,13 +160,21 @@
     };
     function altitude(dt){
       air.skim=false;
-      if(!e.flight){air.lift=0;air.height=4.32;return;}
+      if(!e.flight){air.reserve=air.draft=air.boost=air.lift=0;air.height=4.32;return;}
       const {x,z,yaw}=g;
       const rise=map.floor(x+sin(yaw)*4,z+cos(yaw)*4)-map.floor(x,z);
       const thermal=road.hearths.some(p=>!p.doused&&dist(g,p)<4.5);
-      const up=thermal?3.8:clamp((rise-.45)*1.8,0,4);
+      // Descending stores a short pull-up. Sustained fast, level flight cannot charge it.
+      const diving=g.rush&&!air.orbit&&!air.hold;
+      if(diving)air.reserve=min(1,(air.reserve||0)+dt*air.low*1.46);
+      else if(air.reserve){air.boost=air.reserve;air.reserve=0;}
+      air.boost=max(0,(air.boost||0)-dt*.63);
+      const aligned=fauna.flock.some(b=>b.cruise&&b.visibility>.52&&dist(g,b)<6&&cos(b.yaw-yaw)>.88);
+      air.draft=(air.draft||0)+((aligned?1:0)-(air.draft||0))*(1-Math.exp(-dt*2.6));
+      const mist=(1-T.smooth(5,21,dist(g,W.relics[0])))*(2.8+.6*sin(e.age*2));
+      const up=max(thermal?3.8:0,mist,clamp((rise-.45)*1.8,0,4),air.boost*3.51,air.draft*1.19);
       air.lift+=(up-air.lift)*(1-Math.exp(-dt*(up>air.lift?7:1.65)));
-      air.height=.2+(4.12+air.lift)*(1-air.low);
+      air.height=.2+(4.12+air.lift-.53*l.rain)*(1-air.low);
     }
     function offer(dt){
       air.back=false;
@@ -331,7 +339,7 @@
     function visitStop(p,action){
       if(lit.has(p.id))return;
       const ok=p.task===action||p.task==='quiet'&&g.quiet||p.task==='still'&&e.still>.97||
-        p.task==='run'&&g.speed>=5.91;
+        p.task==='run'&&g.rush&&g.speed>=4.86;
       if(!ok){
         if(localStop!==p||action==='use')notify(p.label+' · '+p.cue);
         localStop=p;return;
@@ -417,7 +425,7 @@
       if(e.flight){
         const cruise=(e.surge>0?42:e.wind>0||W.summits.every(q=>lit.has(q.id))?27:18)+(has(6)?5:0);
         const target=g.quiet||air.hold?7.4:g.rush?max(29,cruise):cruise;
-        return cruise+(target-cruise)*air.low;
+        return cruise+(target-cruise)*air.low+(g.quiet||air.hold?0:(air.boost||0)*6.8+(air.draft||0)*3.4);
       }
       if(!e.inside)return base;
       if(map.wet(g.x,g.z)&&(has(2)||l.trails.current))return base*(l.trails.current?1.94:1.67);

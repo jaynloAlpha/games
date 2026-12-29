@@ -130,7 +130,7 @@
     }
     function target(){
       if(trip.roof.y!==null||trip.cave.active)return;
-      if(g.holding||life.ride||life.journeys?.voyage||trip.flight||trip.explore.busy())return;
+      if(life.frolic?.busy()||g.holding||life.ride||life.journeys?.voyage||trip.flight||trip.explore.busy())return;
       if(g.minnow)return {p:feeding()||g,type:'release',word:feeding()?'喂猫':g.minnow.cooked?'吃烤鱼':wet(g.x,g.z)?'放生':'送回'};
       const dx=Math.sin(g.yaw),dz=Math.cos(g.yaw),t=clock(),water=wet(g.x,g.z);
       let best=Infinity,hit;

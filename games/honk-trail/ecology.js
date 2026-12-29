@@ -186,6 +186,7 @@
       a.resting=false;
       if(key==='Sheep'||key==='Dog'){
         const herdJob=l.neighbours?.animal(a,go);if(herdJob)return herdJob;
+        if(key==='Dog'&&l.commons?.dog>t&&!hide)return go('drive',g,2.75,.6);
       }
       if(l.body?.dead&&r<4&&!hide&&['Dog','Cat','Rabbit','Hen'].includes(key)){
         if(a.intent!=='sniff'&&a.intent!=='ignore')a.sniff=t+1.87;

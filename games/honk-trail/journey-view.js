@@ -142,7 +142,7 @@
     function bell(o){
       for(const d of [-1,1])pole(o,wood,.59*d,.95,0,.083,1.91);
       box(o,oak,0,1.87,0,1.67,.147,.32);
-      for(let j=-1;j<=1;j++)box(o,j?red:gold,j*.376,1.53,-.14,.28,.47,.04);
+      for(let j=-1;j<=1;j++)game.weave.panel(o,j*.376,1.765,-.14,.28,.47,j?red:gold,'stripe');
       return prop(o,'Bell',0,1.32,.27,1.25);
     }
     for(const q of [P.lead,P.flag])zone(q,o=>{
@@ -218,7 +218,7 @@
       for(const x of [-.34,.34])for(const z of [-.34,.34])pole(cart,ink,x,.18,z,.164,.087).rotation.x=PI/2;
       T.bakeScenery(cart);
       return t=>{
-        const lit=step(4)>=2,temp=v.done(4)?.31:v.heat;
+        const lit=step(4)>=2||v.embers>0,temp=v.embers>0?.61:v.done(4)?.31:v.heat;
         heat.visible=lit;handle.rotation.z=v.done(4)?1.03:-.47;
         for(const [i,a] of embers.entries()){
           const c=temp>1?cream:temp>=.5?0xff9b11:red;
@@ -226,7 +226,8 @@
           a.material.color.setHex(c).convertSRGBToLinear();
           a.material.emissive.copy(a.material.color).multiplyScalar(.18+temp*.5);
         }
-        cart.visible=v.cart>0;cart.position.set(-2.76*(3.2-v.cart),.084,1);
+        const h=game.rooms;
+        cart.position.set(h.ride?g.x-P.furnace.x:v.cart>0?-2.76*(3.2-v.cart):h.rail.x-P.furnace.x,.084,1);
       };
     });
     for(const [i,p] of [P.tap,P.trill].entries())zone(p,o=>{
@@ -419,7 +420,7 @@
     },37);
     const year=game.almanac;
     zone(game.sites.spring,o=>{
-      const b=live(o,'robin',1.31),festoons=node(o);
+      const b=live(o,'robin',.78),festoons=node(o);
       const flags=[];
       for(const d of [-1,1]){
         const x=d*4;
@@ -429,8 +430,7 @@
           const u=d*(.5+i);
           cord(festoons,[u-.5,2.48+.038*(u-.5)**2,2.34],[u+.5,2.48+.038*(u+.5)**2,2.34],.021,cream);
           const flag=node(festoons,u,2.48+.038*u*u,2.34);
-          box(flag,[pink,teal,red,ice][i],0,-.25,0,.58,.54,.032);
-          ball(flag,gold,0,-.26,.038,.147,.15,.042);
+          game.weave.panel(flag,0,0,0,.58,.54,[pink,teal,red,ice][i],'stripe',gold);
           flags.push(flag);
         }
       }
@@ -445,8 +445,16 @@
         const u=7-year.startled,fly=T.smooth(0,1.42,u)*(1-T.smooth(5.45,7,u));
         const arc=4*fly*(1-fly),bob=max(0,sin(t*3.2))**9;
         b.position.set(-1.41-3.38*fly,.074+.072*fly+1.54*arc+.112*bob,1.16+2.51*fly);
-        b.rotation.y=fly>.04&&fly<.96?(u<4?-.93:2.21):2.61+.41*sin(2.2*t);
-        T.animalPose(b,t,T.smooth(0,.37,arc),arc>.12?0:max(0,sin(t*1.94)));
+        const f=game.frolic,perch=f.perch;
+        if(perch){
+          // The outbound arc ends at the last perch, even if the player runs away.
+          if(!f.awake||!b.userData.perch)(b.userData.perch??=new G.Vector3()).copy(f.crown).sub(o.position);
+          const start=b.userData.perch;
+          b.position.lerp(start,perch);
+          b.position.y+=4*perch*(1-perch)*1.42;
+        }
+        b.rotation.y=perch>.91?.89+.14*sin(3*t):fly>.04&&fly<.96?(u<4?-.93:2.21):2.61+.41*sin(2.2*t);
+        T.animalPose(b,t,max(T.smooth(0,.37,arc),4*perch*(1-perch)),arc>.12?0:max(0,sin(t*1.94)));
       };
     });
     // A small handcart with cloth rolls, a folding canopy and an attendant.
@@ -461,10 +469,8 @@
         box(cart,oak,0,.687,d*.392,1.68,.207,.062);
       }
       box(cart,wood,0,.53,0,1.67,.162,.846);
+      game.weave.panel(cart,0,2.04,0,1.96,1.45,cream,'awning',teal);
       for(let i=-3;i<=3;i++){
-        const c=i%2?cream:teal;
-        box(cart,c,i*.28,2.04,0,.281,.138,1.17).rotation.x=.121;
-        ball(cart,c,i*.28,1.916,.526,.141,.15,.067);
         pole(goods,[red,green,gold,cream,iris,teal,pink][i+3],.212*i,.82,0,.11,.676).rotation.x=PI/2;
       }
       T.bakeScenery(cart);T.bakeScenery(goods);
@@ -475,6 +481,9 @@
         seller.yaw=T.turn(seller.yaw,seller.waveMix?T.angle(seller,g):2.17,.12);show(t);
       };
     });
-    return t=>{for(const draw of all)draw(t);};
+    const frolic=T.frolicView(scene,game,k);
+    const meadow=T.commonsView(scene,game,k);
+    const halls=game.halls=T.roomsView(scene,game,k);
+    return t=>{for(const draw of all)draw(t);frolic(t);meadow(t);halls.outside(t);};
   };
 })(globalThis.Trail,THREE);

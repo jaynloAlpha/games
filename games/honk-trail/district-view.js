@@ -398,7 +398,8 @@
         const flags=[];
         for(let j=1;j<5;j++){
           const m=at(second,j);flags.push(m);
-          pole(m,wood,0,.788,0,.048,1.71);box(m,j===4?red:cream,.29,1.421,0,.673,.394,.074);
+          pole(m,wood,0,.788,0,.048,1.71);
+          game.weave.panel(m,.33,1.421,0,.66,.394,j===4?red:cream,'flag',honey);
           hoop(m,honey,.063,.942);ball(m,honey,0,1.689,0,.101);
         }
         for(const side of [-1,1])pole(after,wood,.81*side,1.054,-8.88,.074,2.13);
@@ -581,8 +582,7 @@
       }
       const flag=node(root,-2.33,0,.61);
       pole(flag,wood,0,1.08,0,.048,2.24);
-      box(flag,dyes[i],.381,1.86,0,.783,.47,.058);
-      ball(flag,cream,.39,1.86,.031,.104,.104,.038);
+      game.weave.panel(flag,.38,1.86,0,.76,.47,dyes[i]);
       const produce=['Honey','PropLetter','Basket','Bell','Crate','Mushroom','Cup','Posy'][i];
       // Unpacked goods sit inside the crate. Keep the centre line clear.
       prop(stock,'Crate',0,0,0,.89);
@@ -738,8 +738,7 @@
       bake(o);o.traverse(m=>m.layers.set(2));
       const pennant=node(root,-2.18,0,1.24);
       pole(pennant,wood,0,1.04,0,.052,2.13);
-      box(pennant,c,.48,1.8,0,1.01,.553,.062);
-      ball(pennant,cream,.51,1.8,.045,.143,.144,.041);
+      game.weave.panel(pennant,.48,1.8,0,.96,.553,c);
       return {root,draw(t){
         const done=e.lit.has(p.id);
         pennant.visible=done;
@@ -819,7 +818,10 @@
           const {x,z}=r.door,parcel=node(scene,x,game.map.footing(x,z),z);
           prop(parcel,'Basket',0,0,0,1.02);
           prop(parcel,['Honey','PropLetter','Trout','Cheese','Nut','Mushroom','PropBread','Posy'][b.i],0,.34,.05,.81);
-          prop(parcel,'Ribbon',.19,.32,.21,.71);
+          for(const d of [-1,1]){
+            const tip=game.weave.panel(parcel,.19,.56,.32,.108,.36,red,'stripe',honey);
+            tip.rotation.set(-.26,0,.47*d);
+          }
           gifts.set(r,parcel);
         }
         gifts.get(r).visible=true;

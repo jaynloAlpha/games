@@ -173,7 +173,7 @@
         if(on&&!active('oar')){effect('oar',1.3);flap();send('burst',g,'blue',9);}
         return;
       }
-      if(l.trip.cave.active||l.trip.roof.on){
+      if(l.rooms?.active||l.rooms?.ride||l.trip.cave.active||l.trip.roof.on){
         l.braced=false;if(on)ability();return;
       }
       if(!on&&l.windup>.21)l.flap=Math.min(l.flap,.22);
@@ -332,6 +332,8 @@
         if(key==='Minnow'&&active('crumbs'))target=l.crumbs;
         if(key==='Rabbit'&&active('rabbit'))target=pos(14.7,-12.8);
         if(choice){target=choice.target;speed=choice.speed;roam=choice.roam;}
+        const snack=!attract&&l.frolic?.snack(a);
+        if(snack){target=snack;speed=2.12;roam=.17;}
         if(attract){
           target=sites[attract];speed=2.52;roam=.42;
           if(dist(a,target)<1.19){
@@ -491,6 +493,8 @@
       g.x-=1.19*Math.cos(yaw);g.z+=1.19*Math.sin(yaw);
     }
     function ability(){
+      if(l.rooms?.active){l.rooms.fan();return;}
+      if(l.rooms?.ride)return;
       if(l.ride){brace(true);return;}
       if(l.trip.cave.active){l.trip.cave.act(l.trip.cave.nearest(),'wing');return;}
       if(l.trip.roof.on){l.trip.skill(false);return;}
@@ -513,7 +517,7 @@
       }else friend('Cat');
       send('save');
     }
-    return Object.assign(l,{swim,feedCat,setSky,hot,inOven,action,alarm,secret,nextFood,collect,find,decorate,place,call,spread:flap,brace,ability,away,tick,active,interrupt,title});
+    return Object.assign(l,{friend,swim,feedCat,setSky,hot,inOven,action,alarm,secret,nextFood,collect,find,decorate,place,call,spread:flap,brace,ability,away,tick,active,interrupt,title});
   }
   T.life=life;
 })(globalThis.Trail);

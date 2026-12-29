@@ -24,10 +24,9 @@
       for(const d of [-1,0,1]){
         const top=node(laundry,d*width*.29,1.57+.09*abs(d),0);
         const tint=[mint,cream,red][d+1],w=width*.246,drop=d===0?.88:.61;
-        box(top,tint,0,-drop*.5,0,w,drop,.042);
+        game.weave.panel(top,0,0,0,w,drop,tint,'stripe',d===0?red:cream);
         for(const s of [-1,1]){
           box(top,oak,s*w*.36,0,.024,.046,.146,.05);
-          box(top,d===0?red:cream,0,-drop+.107+.044*s,.023,w,.037,.011);
         }
         T.bakeScenery(top);pieces.push(top);
       }
@@ -150,9 +149,7 @@
         for(let i=0;i<5;i++)ball(tea,brass,.083*i-.18,.526,.238+.041*cos(4*i),.066);
         T.bakeScenery(tea);
       }else if(r.key==='mat'){
-        box(o,cream,0,.036,0,1.59,.08,1.23);
-        for(let i=-4;i<=4;i++)box(o,i%2?red:0xe8885c,i*.16,.082,0,.063,.018,1.19);
-        for(let i=-2;i<=2;i++)box(o,0xe7824f,0,.089,i*.22,1.56,.013,.052);
+        game.weave.panel(o,0,.036,0,1.59,1.23,red,'mat');
         ball(o,green,.41,.187,-.33,.39,.136,.267);
         prop(o,'Cup',-.43,.09,.26,.65);
       }else if(r.key==='pool'){

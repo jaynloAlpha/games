@@ -26,11 +26,20 @@
   }
   function action(game,near,hit){
     const {trip:e,life:l,goose:g,cave}=game;
+    if(game.rooms?.active||game.rooms?.ride||near?.roomAct||near?.localLife)return near?{word:near.word,object:near}:{};
     const road=e.road.current,local=e.towns.active;
     // Mirror the order in simulation.use(). Only offer an extra peck when
     // it actually does something different from the main action.
     if(cave.active&&(cave.travel||cave.opening))return {};
     if(cave.active)return {word:near?.word||'线索',object:near};
+    if(e.flight&&game.frolic?.carry)return e.detour?{word:e.air?.back?'折返':'转往',object:e.detour,detour:true}:{};
+    if(game.frolic?.fabric?.carried()&&!e.flight&&!e.roof.on){
+      const q=game.frolic.fabric.carried(),extra=q.fruit?'抖出':'抛出';
+      if(near)return {word:near.frolic?near.word:near.id==='gate'?'开门':'交付',object:near,extra};
+      return {word:'放下',extra};
+    }
+    if(game.frolic?.tug)return {word:'松嘴'};
+    if(game.frolic?.carry&&!e.roof.on)return {word:near?.word||'放下',object:near,extra:'抛出'};
     if(game.home?.held)return {word:Math.hypot(g.x-game.sites.nest.x,g.z-game.sites.nest.z)<1.17?'收回':'放下',extra:'转向'};
     if(e.roof.on)return {word:'起飞'};
     if(game.body?.grip||game.trails?.pull)return {word:'松嘴'};
@@ -39,14 +48,14 @@
     if(g.minnow)return {word:hit?.word||'放生',extra:g.minnow.cooked?hit?.word==='喂猫'?'吃烤鱼':null:'吃鱼',object:hit?.p};
     if(e.detour)return {word:e.air?.back?'折返':'转往',object:e.detour,detour:true};
     if(l.ride)return {word:'下船'};
-    const extra=hit&&hit.type!=='site'&&(hit.type!=='item'||hit.p.loud)?hit.word:null;
+    const extra=g.holding?'抛出':hit&&hit.type!=='site'&&(hit.type!=='item'||hit.p.loud)?hit.word:null;
     if(near){
       // With an item in the bill, actions() exposes its destinations and contextual interactions.
       const delivery=g.holding&&!near.neighbour&&!near.almanac&&near.id!=='gate';
       const word=delivery?'交付':near.field&&e.post(near)&&e.lit.has(near.id)?'地图':describe(near);
       return {word,object:near,extra:word===extra?null:extra};
     }
-    if(g.holding)return {word:'放下'};
+    if(g.holding)return {word:'放下',extra};
     const reach=game.body?.stretchTarget();
     if(reach)return {word:'够取',object:reach,extra};
     if(!road&&!local&&hit)return {word:hit.word,object:hit.p,beak:true,type:hit.type};
@@ -60,14 +69,14 @@
 
   // A committed walking thumb and a camera thumb can coexist. Two contacts
   // before steering lock to zoom. A pinch never generates a stray tap.
-  function gestures(){
+  function gestures(southpaw=()=>false){
     const points=new Map();
     let walk=null,zoom=null;
     function span(){const [a,b]=points.values();return Math.hypot(a.x-b.x,a.y-b.y);}
     function start(e,width){
       if(points.size>=2||points.has(e.pointerId))return false;
       const x=e.clientX,y=e.clientY;
-      const p={x,y,x0:x,y0:y,at:e.timeStamp,edge:e.pointerType!=='mouse'&&(x<14||x>width-14),role:e.button===2?'turn':null,left:x<width*.5};
+      const p={x,y,x0:x,y0:y,at:e.timeStamp,edge:e.pointerType!=='mouse'&&(x<14||x>width-14),role:e.button===2?'turn':null,left:southpaw()?x>=width*.5:x<width*.5};
       points.set(e.pointerId,p);
       if(points.size===2){
         const [first]=points.values();
@@ -111,7 +120,7 @@
       if(!points.size)zoom=null;
       return {stop,tap:!cancel&&!p.paired&&!p.edge&&!p.role&&e.timeStamp-p.at<530&&Math.hypot(e.clientX-p.x0,e.clientY-p.y0)<11};
     }
-    return {start,move,end,reset(){points.clear();walk=zoom=null;},get zooming(){return zoom!==null;}};
+    return {start,move,end,reset(){points.clear();walk=zoom=null;},get active(){return points.size>0;},get zooming(){return zoom!==null;}};
   }
   T.fieldUI={icon,action,gestures};
 })(globalThis.Trail);

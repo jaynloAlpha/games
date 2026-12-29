@@ -18,7 +18,7 @@
     const say=(p,c,n=9)=>send('burst',p,c,n),sound=k=>send('sound',k);
     const free=()=>!e.cave.active&&!e.flight&&e.roof.y===null&&!l.ride&&!e.explore.busy();
     const face=p=>cos(angle(g,p)-g.yaw);
-    const bare=()=>free()&&!g.minnow&&!g.holding&&!e.road.current?.carry;
+    const bare=()=>free()&&!l.frolic?.busy()&&!g.minnow&&!g.holding&&!e.road.current?.carry;
     const clear=p=>map.sight(g,p);
     const coat=()=>body.mud>.05||body.pollen>.05||body.water>.16||road.snow>0||l.flour>0;
     function stretchTarget(){
@@ -134,7 +134,7 @@
       if(!free()||wet(g.x,g.z)||body.wind>0)return;
       body.wind=.6;protect();
       if(body.water>.16)shake();
-      l.trails?.gust();
+      l.trails?.gust();l.frolic?.gust();
       const ahead=q=>dist(q,g)<3.6&&face(q)>.33&&map.sight(g,q);
       const snow=T.wild.climate(g.x,g.z,6)>.5;
       const front={x:g.x+1.32*sin(g.yaw),z:g.z+1.32*cos(g.yaw)};
@@ -280,7 +280,7 @@
           body.mud=1;
         }else body.mud=max(0,body.mud-g.speed*dt*.024);
         if(g.rush&&g.speed>4.6&&!body.low)bump();
-        if(body.speed>4.9&&g.speed<1.3){
+        if(body.speed>4.9&&(g.speed<1.3||!g.rush&&l.frolic?.braking)){
           body.brake=.38;sound('rustle');say(g,'leaf',4);
         }
       }else if(freeNow)wash();

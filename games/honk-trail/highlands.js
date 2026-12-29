@@ -253,7 +253,7 @@
     };
   }
 
-  function workshop(spawn){
+  function workshop(spawn,game){
     const paints=new Map(),boxes=new Map();
     const globe=new G.SphereGeometry(1,16,11),bar=new G.CylinderGeometry(1,1,1,12);
     const ring=new G.TorusGeometry(1,.064,6,28),stone=T.pebble();
@@ -297,8 +297,7 @@
       for(let i=0;i<4;i++){
         const blade=node(spinner);blade.rotation.z=i*PI/2;
         box(blade,wood,0,.76,0,.074,1.54,.085);
-        box(blade,cream,.138,.92,-.04,.299,1.07,.045);
-        box(blade,c,.14,1.34,-.008,.292,.14,.021);
+        game.weave.panel(blade,.138,1.45,-.04,.299,1.07,cream,'stripe',c);
       }
       ball(spinner,gold,0,0,.08,.17,.17,.14);return spinner;
     }
@@ -554,7 +553,7 @@
     return {build,building,tie,mesh,ball,box,node,hoop,pole,prop,cord,taper,ring,stone,bar};
   }
   T.highlands=function(scene,game,spawn,mobile,surface,part){
-    const kit=workshop(spawn),draw=landTiles(scene,mobile,surface,game,kit),{build,tie}=kit;
+    const kit=workshop(spawn,game),draw=landTiles(scene,mobile,surface,game,kit),{build,tie}=kit;
     kit.canopy=canopy;
     const drawRoad=T.roadView(scene,game,kit,part);
     const ruins=T.exploreView(scene,game,kit,mobile,part);

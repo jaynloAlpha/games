@@ -140,11 +140,12 @@
       r.tree=r.bump=q;r.impact=.56;r.lock=1.04;
       const snow=s||W.climate(q.x,q.z,6)>=.375||W.inTown(q.x,q.z)?.i===6;
       if(snow){
-        cool();r.snow=5.7;spark(q,'flour',22,2.39);sound('drop');
+        cool();r.snow=5.7;spark(q,'flour',22,2.39);sound('drop');l.frolic?.snowfall(q);
         if(s&&!s.progress){s.progress=1;flash(s.parts[1],'flour','pick');}
       }else{
         spark(q,'leaf',13,2.14);sound('clatter');
         if(q.model==='Tree1Root'){e.wind=max(e.wind,6);spark(q,'gold',5,1.6);}
+        l.frolic?.branch(q);
       }
     }
     function stir(dt){
@@ -257,7 +258,7 @@
       if(e.flight)return false;
       const s=r.current;
       if(!call&&(r.heat||r.snow)&&(!s||s.done)){
-        if(r.snow)spark(g,'flour',15);
+        if(r.snow){spark(g,'flour',15);l.frolic?.shake();}
         cool();r.snow=0;l.spread();return true;
       }
       if(!s||s.done)return false;

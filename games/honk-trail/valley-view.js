@@ -6,7 +6,7 @@
   const wood=0x955739,cream=0xffe5ac,gold=0xffb932,red=0xeb5840,green=0x408a66,ink=0x354055,blue=0x428cac;
   function model(name){
     if(cache.has(name))return cache.get(name).clone();
-    const vertices=[],normals=[],colors=[];
+    const vertices=[],normals=[],colors=[];let canopy=0;
     function lump(geo,color,x,y,z,w,h,d,rx=0,ry=0,rz=0){
       geo.scale(w,h,d);geo.rotateX(rx);geo.rotateY(ry);geo.rotateZ(rz);geo.translate(x,y,z);
       const {position,normal}=geo.attributes,c=new G.Color(color).convertSRGBToLinear();
@@ -32,7 +32,7 @@
           tube(cream,d*1.41,1.81,0,.08,.05,.08);
         }
         tube(cream,0,1.51,0,.022,2.84,.022,0,0,PI/2);
-        for(const x of [-1.05,-.49,.08,.74])box(wood,x,1.52,.063,.066,.194,.061,0,0,.1);
+        for(const x of [-1.25,-.29,.08,.74])box(wood,x,1.52,.063,.066,.194,.061,0,0,.1);
         break;
       case 'Sock':
         box(cream,0,.307,0,.229,.43,.078);
@@ -53,7 +53,7 @@
       case 'Nut':case 'Pear':orb(name==='Nut'?wood:0xb3cb43,0,.187,0,.2,.221,.2);orb(name==='Nut'?0x6f492d:green,0,.336,0,.212,.097,.199);box(wood,0,.42,0,.045,.159,.055,0,0,.42);break;
       case 'Fleece':for(let i=0;i<6;i++)orb(0xfff5de,sin(i)*.176,.212,cos(i)*.176,.21,.207,.209);break;
       case 'Cheese':box(gold,0,.145,0,.53,.29,.383);for(let i=-1;i<=1;i++)orb(0xbd651c,i*.154,.162+.048*cos(i*3),.191,.041,.044,.01);break;
-      case 'Kite':box(red,0,.42,0,.533,.533,.06,0,0,.785);box(gold,0,.4,.05,.038,.764,.034);box(cream,0,.43,.05,.75,.037,.03);break;
+      case 'Kite':box(gold,0,.4,.05,.038,.764,.034);box(cream,0,.43,.05,.75,.037,.03);break;
       case 'Mushroom':tube(cream,0,.128,0,.103,.23,.103);orb(red,0,.31,0,.264,.161,.264);for(let i=0;i<5;i++)orb(cream,.14*sin(1.26*i),.434,.14*cos(1.26*i),.043,.023,.044);break;
       case 'Boot':tube(wood,0,.231,0,.143,.375,.14);orb(wood,.101,.089,0,.265,.104,.157);tube(gold,0,.396,0,.152,.067,.152);break;
       case 'RollingPin':
@@ -87,7 +87,6 @@
       case 'Pole':case 'Chime':
         tube(wood,0,1,0,.072,2,.072);box(wood,-.32,1.96,0,.767,.082,.08);
         if(name==='Chime'){roof(gold,-.56,1.625,0,.31,.55);orb(ink,-.56,1.37,0,.09,.09,.09);}
-        if(name==='Pole')box(red,.427,1.63,0,.82,.478,.034);
         break;
       case 'Horn':lump(new G.CylinderGeometry(.387,.123,1.22,12),0xdc9454,0,.896,0,1,1,1,1);tube(wood,0,.4,0,.073,.8,.073);break;
       case 'Watch':
@@ -138,6 +137,7 @@
           lump(new G.TubeGeometry(new G.CatmullRomCurve3(edge),7,.014,5,false),cream,0,0,0,1,1,1);
           orb(gold,edge[0].x,edge[0].y,edge[0].z,.028,.033,.028);
         }
+        canopy=vertices.length/3;
         tube(wood,0,-.419,0,.028,1.42,.028);
         tube(ink,0,-1.143,0,.041,.31,.041);
         orb(gold,0,.344,0,.064,.085,.064);
@@ -147,7 +147,13 @@
     }
     const geo=new G.BufferGeometry();
     for(const [key,v] of [['position',vertices],['normal',normals],['color',colors]])geo.setAttribute(key,new G.Float32BufferAttribute(v,3));
-    const obj=new G.Mesh(geo,paint);obj.castShadow=obj.receiveShadow=true;cache.set(name,obj);return obj.clone();
+    if(canopy){
+      const uv=new Float32Array(vertices.length/3*2);
+      for(let i=0;i<canopy;i++){uv[2*i]=vertices[3*i];uv[2*i+1]=vertices[3*i+2];}
+      geo.setAttribute('uv',new G.BufferAttribute(uv,2));
+      geo.setAttribute('finish',new G.BufferAttribute(new Float32Array(vertices.length/3).fill(3.0625,0,canopy),1));
+    }
+    const obj=new G.Mesh(geo,canopy?T.parasolPaint():paint);obj.castShadow=obj.receiveShadow=true;cache.set(name,obj);return obj.clone();
   }
   T.accessory=model;
   let gradient;
@@ -164,7 +170,8 @@
     const dishes=[-1,1].map(s=>put(spawn('Plate'),{x:plates.x+.54*s,z:plates.z},.902));
     const furniture=Object.entries(T.foodStands).map(([id,[mesh]])=>put(spawn(mesh),items[id].home));
     const shelf=put(spawn('TopShelf'),items.roll.home,.836);
-    const roof=put(spawn('Sunshade'),awning);
+    const roof=put(new G.Group(),awning);scene.add(roof);
+    game.weave.panel(roof,0,1.989,0,2.45,1.84,0xbe3827,'awning');
     const fire=put(spawn('HearthFire'),{x:oven.x,z:oven.z+.707},.835);
     const tray=put(spawn('BakingTray'),oven,.824);
     // A small additive halo lights only the mouth of the oven. No per-frame shadow lights.
@@ -190,7 +197,8 @@
         const bounce=T.smooth(.74,.99,age);
         const p=u-returning;
         const roll=2*PI*p+s*.34*sin(PI*bounce);
-        const y=.901*(1-p)+2.36*p*(1-p)+.135*sin(PI*bounce)+.013;
+        const support=(game.frolic.spill||game.frolic.fabric.runner()) ? .895 : .935;
+        const y=support*(1-p)+2.36*p*(1-p)+.135*sin(PI*bounce)+.013;
         const x=plates.x+s*(.54+.68*p),z=plates.z+s*(1.03*p+.13*bounce*(1-returning));
         put(m,{x,z},y);
         m.rotation.set(roll,s*.47*p,s*.49*sin(PI*p));
@@ -212,13 +220,13 @@
       }
       wisps.forEach((w,i)=>{
         const steam=i<3;
-        w.visible=fire.visible&&(steam?hot&&l.served:true);
+        w.visible=steam?fire.visible&&hot&&l.served:near(oven,48)&&!game.trip.road.hearths[0].doused;
         if(!w.visible)return;
         const a=(t*(steam?.84:.46)+i/3)%1;
         const origin=steam?tray.position:fire.position;
         w.position.set(origin.x+(steam?(i-1)*.161:.50)+.073*sin(8*a+i)+.31*a*a,
-          origin.y+(steam?.24:1.28)+a*(steam?.76:1.38),origin.z+(steam?0:-.741));
-        w.scale.setScalar((.133+.45*a)*(steam?.78:1.24));
+          origin.y+(steam?.24:1.48)+a*(steam?.76:hot?5.2:3.64),origin.z+(steam?0:-.741));
+        w.scale.setScalar((.133+.45*a)*(steam?.78:hot?2.28:1.72));
         w.material.opacity=sin(PI*a)*(steam?.48:hot?.39:.19);
       });
     };
@@ -364,7 +372,24 @@
     const {life:l,sites,goose:g}=game;
     function put(obj,p,h=0){obj.position.set(p.x,game.map.floor(p.x,p.z)+h,p.z);return obj;}
     const near=(p,d=20)=>T.dist(g,p)<d;
-    const stations=Object.values(sites).filter(p=>p.shape).map(p=>[p,put(spawn(p.shape),p)]);
+    const stations=Object.values(sites).filter(p=>p.shape).map(p=>{
+      if(p.shape!=='Picnic'){
+        const m=put(spawn(p.shape),p);
+        if(p.id==='pole')m.userData.flag=game.weave.panel(m,.42,1.66,0,.84,.51,0xdd4234);
+        if(p.id==='plates')m.traverse(part=>{
+          // Only the café has a removable cloth. Leave the shared gingham
+          // geometry intact on the post table and dairy table.
+          const geo=part.geometry,finish=geo?.attributes.finish;
+          if(!finish||!geo.index||!finish.array.includes(3.25))return;
+          const keep=geo.index.array.filter(i=>finish.getX(i)!==3.25);
+          part.geometry=geo.clone().setIndex(new G.BufferAttribute(keep,1));
+        });
+        return [p,m];
+      }
+      const mat=put(new G.Group(),p);scene.add(mat);
+      game.weave.panel(mat,0,.012,0,2.58,1.86,0xd94b3a,'mat');
+      return [p,mat];
+    });
     const racks=T.racks.map(([model,x,z])=>put(spawn(model),{x,z}));
     const treats=l.treasures.map(p=>[p,spawn(p.shape)]);
     // Fish are drawn below the highlights in the water material.
@@ -379,7 +404,7 @@
     });
     const animateBakery=bakery(scene,game,spawn,put,near,props);
     const locked=put(spawn('Rail'),sites.lock);
-    const treatsOnMat=T.feast.map((id,i)=>[id,put(spawn(game.items[id].model),
+    const treatsOnMat=T.feast.filter(id=>id!=='cloth').map((id,i)=>[id,put(spawn(game.items[id].model),
       {x:sites.picnic.x+(i%3-1)*.766,z:sites.picnic.z+(i<3?-.412:.412)},.128)]);
     const display=Array.from({length:6},()=>({}));
     // A living wreath outside the six player-owned slots. Derive it from
@@ -482,6 +507,10 @@
       sky.color.setHex(0xc0d6fe).lerp(nightColor,night*.55);
       sun.color.setHex(0xffe2ae).lerp(dusk,amber).lerp(moon,night).lerp(overcast,l.rain*.72);
       scene.fog.color.copy(dayColor).lerp(nightColor,night).lerp(cloud,l.rain*.66);scene.background.copy(scene.fog.color);
+      if(game.frolic.drowsy){
+        const dawn=game.frolic.drowsy;
+        sun.intensity*=1-.3*dawn;sun.color.lerp(dusk,.38*dawn);
+      }
       T.lampTime(night);
       const altitude=T.smooth(178,318,Math.hypot(g.x,g.z));
       const highland=T.wild.climate(g.x,g.z,6)*altitude;
@@ -529,6 +558,8 @@
       });
       for(const [p,m] of stations){
         m.visible=near(p,25)&&!(p.id==='glint'&&l.foundWatch);
+        if(p.id==='pole')m.userData.flag.visible=!['sheet','cloth','ribbon','sock'].some(id=>game.items[id].target==='pole');
+        if(p.id==='picnic')m.children[0].scale.setScalar(l.food.has('cloth')?1:.78);
         if(!m.visible)continue;
         put(m,p,p.lift||0);
         if(p.id==='fold'&&game.map.fold.open)m.rotation.y=1.52;

@@ -92,10 +92,11 @@
         case 'flag':return step(3)===2;
         case 'ore0':case 'ore1':case 'load':return !step(4);
         case 'hoist':return step(4)===1;
-        case 'furnace':case 'brake':return step(4)===2;
+        case 'furnace':return true;
+        case 'brake':return step(4)===2;
         case 'tap':return !step(5);
         case 'trill':return step(5)===1;
-        case 'echo':return step(5)===2;
+        case 'echo':return true;
         case 'spa':return !step(6);
         case 'rail':return step(6)===1&&!state.melt;
         case 'seal':return step(6)===1;
@@ -111,6 +112,7 @@
       ferries[1].word=step(2)===3?'听水声':'去苇荡';
       flower.word=v.night()?'听花开':'等月升';hoist.word=state.hook?'提斗':'挂斗';
       cart.word=state.weight>3?'卸矿':'发车';
+      furnace.word=step(4)===2?'鼓风':'拨炉灰';
       for(const p of sites)if(abs(g.x-p.x)<10&&abs(g.z-p.z)<10&&active(p))list.push(p);
     }
 
@@ -151,6 +153,9 @@
       if(step(3)===0&&near(lead,3.6)&&long)advance(3,lead);
       if(step(3)===1&&near(arch,13))v.calling=.7;
       if(step(3)===2&&near(flag,3)&&long)advance(3,flag);
+      if(step(5)!==2&&near(echo,4.4)){
+        v.heard=long?2.4:1.2;sound('echo');burst(echo,'leaf');
+      }
       if(step(5)===2&&near(echo,3.45)){
         if(!long&&v.answer>0){v.answer=0;advance(5,echo);}
         else if(long){v.answer=4.5;sound('echo');burst(echo,'leaf');}
@@ -165,7 +170,12 @@
       if(!active(p)||!ground()||!near(p,p.range+.18))return;
       g.peck=.36;
       switch(p.journey){
-        case 'bloom0':case 'bloom1':case 'bloom2':case 'scope':case 'furnace':fan();return;
+        case 'furnace':
+          if(step(4)===2){fan();return;}
+          v.embers=2.8;l.flap=.83;sound('rustle');burst(furnace,'flour');
+          if(!done(4))cue('炉底还温着，轨道的另一头却没有矿车。');
+          return;
+        case 'bloom0':case 'bloom1':case 'bloom2':case 'scope':fan();return;
         case 'cord':state.end=1;sound('pick');cue('沿桥走到东端，别让信索掉下去。');save();return;
         case 'mail':advance(1,p);return;
         case 'window0':case 'window1':
@@ -253,7 +263,45 @@
       if(step(3)===1&&sheep.every(a=>a.safe))advance(3,arch);
     }
 
+    // Only an explicit chapter trip includes the last few metres on foot.
+    // Manual steering cancels it, and reaching the object never solves a puzzle.
+    function travel(i){
+      const p=where(i);
+      if(!e.jump(p))e.aim(p);
+      if(!done(i))v.visit=i;
+    }
+    let noticed=null,cool=0;
+    function observe(dt){
+      cool=max(0,cool-dt);
+      if(v.visit!=null&&!g.route.length&&!e.flight&&(e.roof.y===null||e.roof.on)){
+        const i=v.visit;v.visit=null;
+        if(near(where(i),14)&&ground()){
+          const q=sites.find(q=>q.i===i&&active(q)&&near(q,14));
+          if(q&&!near(q,q.range*.8)){
+            const a=angle(q,g),r=q.range*.53;
+            for(const da of [0,1,-1,PI]){
+              const to=pos(q.x+r*sin(a+da),q.z+r*cos(a+da));
+              if(!map.blocked(to.x,to.z)){go(to,false);break;}
+            }
+          }
+        }
+      }
+      if(!ground()||g.holding||g.minnow){v.focus=null;return;}
+      const p=sites.find(q=>abs(g.x-q.x)<12&&abs(g.z-q.z)<12&&active(q)&&near(q,12)&&
+        (!done(q.i)||q===echo||q===furnace));
+      v.focus=p;
+      if(!p){noticed=null;return;}
+      if(p===noticed||cool>0)return;
+      noticed=p;cool=6;
+      if(p===echo){v.heard=1.7;sound('echo');}
+      else if(p===furnace){v.embers=1.86;sound('rustle');}
+      else if(p.i===3)sound('baa');
+      else if(p.i===4)sound('knock');
+      else send('voice',['oriole','swallow','egret','finch','pecker',p===birds[0]?'pecker':'oriole','snowowl','owl'][p.i],.57,p);
+      if(!near(p,2.65))send('burst',p,['leaf','leaf','blue','leaf','flour','leaf','flour','pink'][p.i],5);
+    }
     function tick(dt){
+      v.embers=max(0,(v.embers||0)-dt);observe(dt);
       for(const k of ['heat','cart','answer','heard','calling'])v[k]=max(0,v[k]-dt*(k==='heat'?.071:1));
       const water=e.cave.states[0];
       const level=step(2)>=2?(step(2)>=3?.8:water.drain?[0,.8,1.26][water.level]:0):0;
@@ -302,9 +350,14 @@
         }
       }
       if(v.listen&&!listen)v.listen=0;
+      if(v.prompt&&near(v.prompt,4.6)&&!done(v.prompt.i)&&!g.speed){
+        const before=v.linger||0;
+        v.linger=before+dt;
+        if(before<6&&v.linger>=6&&where(v.prompt.i)===v.prompt.base)cue(hint(v.prompt.i));
+      }
       if(!v.prompt||!active(v.prompt)||!near(v.prompt,11)){
         v.prompt=sites.find(p=>active(p)&&near(p,4.6));
-        if(v.prompt&&!done(v.prompt.i)&&clock()>5)cue(hint(v.prompt.i));
+        v.linger=0;
       }
     }
     function snapshot(){
@@ -327,6 +380,6 @@
           Object.assign(a,{x:q[0],z:q[1],safe:q[2]===true});
       });
     }
-    return Object.assign(v,{actions,use,call,fan,canFan,active,tick,save:snapshot,restore});
+    return Object.assign(v,{travel,actions,use,call,fan,canFan,active,tick,save:snapshot,restore});
   };
 })(globalThis.Trail);

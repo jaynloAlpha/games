@@ -1,4 +1,4 @@
-if(typeof module==='object'&&module.exports){require('./almanac.js');require('./museum.js');require('./journeys.js');require('./neighbours.js');require('./trails.js');require('./plumage.js');require('./community.js');require('./stories.js');require('./seasons.js');require('./homestead.js');require('./legacy.js');}
+if(typeof module==='object'&&module.exports){require('./commons.js');require('./rooms.js');require('./fabric.js');require('./frolic.js');require('./almanac.js');require('./museum.js');require('./journeys.js');require('./neighbours.js');require('./trails.js');require('./plumage.js');require('./community.js');require('./stories.js');require('./seasons.js');require('./homestead.js');require('./legacy.js');}
 (function(T){
   'use strict';
   const {dist,pos,wet,clamp}=T;
@@ -195,6 +195,7 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
       const d=dist(n,p);
       if(d> (n.alert>0?9.4:7.3)*(life.period==='夜晚'?.79:1)*(1-.16*life.rain)||(!map.sight(n,p)))return false;
       if(p===goose&&(life.dive>0||trip.roof.y!==null))return false;
+      if(p===goose&&life.frolic?.fabric.screen(n))return false;
       if(p===goose&&body.low&&d>3.7&&!goose.honk)return false;
       if(p===goose&&map.hidden(p)&&d>1.03)return false;
       return d<1.38||Math.cos(angle(n,p)-n.yaw)>(n.alert>0?-.17:.23);
@@ -203,7 +204,7 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
       n.focus=it;n.last=pos(goose.x,goose.z);n.alert=23;n.incidents++;
       n.missing.add(it.id);life.alarm(n,it);
       social.offend(n,'theft',it);
-      mode(n,'surprise',n.incidents===1?2.05:1.18);
+      mode(n,'surprise',n.incidents===1?(it.id==='hat'?3.65:2.05):1.18);
       say(n,n.key==='Farmer'?'我的'+it.label+'！':'还给我！');
       if(n.key==='Farmer'&&n.incidents>=2)gateTime=12;
     }
@@ -212,7 +213,7 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
       it.owner.missing.delete(it.id);
     }
     function pickup(it,extended=false){
-      if(!it||goose.holding||goose.minnow||life.inOven(it)||!['home','ground','placed'].includes(it.state))return;
+      if(!it||life.frolic?.busy()||goose.holding||goose.minnow||life.inOven(it)||!['home','ground','placed'].includes(it.state))return;
       const n=it.owner;
       const witnessed=see(n,goose);
       if(!extended&&it.id==='roll'&&life.high>0&&it.state==='home'&&life.flap<=0){
@@ -232,6 +233,7 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
       const it=goose.holding;if(!it)return;
       const place=target&&sites[target];
       if(place&&(!destinations[it.id].includes(target)||dist(goose,place)>place.range+.18))return;
+      if(it.fruit)frolic.fabric.releaseFruit(it);
       goose.peck=.34;goose.holding=null;
       let p=pos(goose.x+.58*Math.sin(goose.yaw),goose.z+.58*Math.cos(goose.yaw));
       if(map.blocked(p.x,p.z))p=pos(goose.x,goose.z);
@@ -253,6 +255,7 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
       if(!n.carrying)mode(n,'listen',7,sites.pump);
     }
     function honk(){
+      if(rooms.active){rooms.noise();return;}
       if(cave.active){cave.act(cave.nearest(),'call');return;}
       if(trip.roof.on){
         if(goose.honk>.16)return;
@@ -261,7 +264,7 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
       if(goose.honk>(life.display>.25?.21:.13))return;
       if(legacy.call()){goose.honk=.74;send('sound','honk');return;}
       life.call();trip.skill(true);goose.streak=time-(goose.lastCall??-10)<1.6?Math.min(3,goose.streak+1):0;goose.lastCall=time;
-      body.chirp();stories.call();home.call(false);journeys.call(false);almanac.call();
+      body.chirp();stories.call();home.call(false);journeys.call(false);almanac.call();frolic.call();
       if(life.display>.25){
         send('sound','hiss');
         for(const n of npcs){
@@ -279,13 +282,13 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
       if(close('tree')){eco.event('tree',sites.tree);complete('shake');send('burst',sites.tree,'apple');}
       if(close('spring')){send('burst',sites.spring,'blue');send('sound','splash');}
       if(map.hidden(goose))send('burst',goose,'pink');
-      if(close('pump')&&items.can.target==='pump')pump();
+      if(dist(goose,sites.pump)<2.44&&items.can.target==='pump')pump();
     }
     function move(a,x,z,dt,speed,human=false){
       const d=Math.hypot(x,z);if(d<.00001)return;
       const len=Math.min(speed*dt,d),dx=x/d*len,dz=z/d*len;
       const ox=a.x,oz=a.z;
-      const pass=(x,z)=>human?!map.blocked(x,z,true):cave.active?cave.pass(x,z):
+      const pass=(x,z)=>human?!map.blocked(x,z,true):rooms.active?rooms.pass(x,z):cave.active?cave.pass(x,z):
         trip.flight||trip.roof.y!==null?trip.roof.pass(x,z):!trip.outing.gateBlocks(x,z)&&(!map.blocked(x,z)||body.under(x,z));
       if(pass(a.x+dx,a.z+dz)){a.x+=dx;a.z+=dz;}
       else if(pass(a.x+dx,a.z))a.x+=dx;
@@ -295,7 +298,7 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
       a.speed=step/dt;
       a.stride+=step*(human?4.05:Math.PI/gooseStep);
       a.stuck=step<len*.9999?(a.stuck||0)+dt:0;
-      if(!human&&goose.rush&&step<len*.25&&!cave.active&&!trip.flight)almanac.bump();
+      if(!human&&goose.rush&&step<len*.25&&!rooms.active&&!cave.active&&!trip.flight)almanac.bump();
       return step;
     }
     function follow(a,dt,speed,human){
@@ -303,24 +306,33 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
       // segment can look like a full stop to both gait and camera.
       let left=dt,distance=0;
       while(left>1e-7&&a.route.length){
+        if(human&&a.route.length&&!a.route[0].bypass&&!a.detouring){
+          const via=commons.avoid(a,a.route[0]);if(via){a.route.unshift(via);a.detouring=true;}
+        }
         const t=a.route[0],d=dist(a,t);
         if(d<.0001){a.route.shift();continue;}
         const slice=Math.min(left,d/speed);
         distance+=move(a,t.x-a.x,t.z-a.z,slice,speed,human);
         left-=slice;
         if(dist(a,t)>.0001)break;
+        if(t.bypass)a.detouring=false;
         a.route.shift();
       }
       a.speed=dt>0?distance/dt:0;
       if(a.stuck>.11&&a.route.length){
-        if(!human&&(cave.active||trip.roof.on)){a.route=[];return;}
+        if(!human&&(rooms.active||cave.active||trip.roof.on)){a.route=[];return;}
         const goal=a.route.at(-1);a.route=map.path(a,goal,human);a.stuck=0;
       }
     }
     function actions(){
+      if(rooms.active)return rooms.actions();
+      if(rooms.ride)return [];
       if(cave.active)return cave.actions();
+      if(goose.minnow&&!goose.minnow.cooked&&dist(goose,rooms.coals)<3)return [rooms.coals];
       if(journeys.voyage||home.held||life.ride||goose.minnow||trip.roof.on)return [];
       const list=[];
+      commons.actions(list);rooms.actions(list);
+      if(frolic.actions(list))return list;
       neighbours.actions(list);journeys.actions(list);museum.actions(list);almanac.actions(list);
       if(goose.holding){
         if(!map.gate.open)list.push(sites.gate);
@@ -330,7 +342,7 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
         body.actions(list);if(!legacy.festival.active)stories.actions(list);
         legacy.actions(list);home.actions(list);trails.actions(list);
         trip.actions(list);
-        for(const it of allItems)if(it.state!=='held'&&it.state!=='carried'&&it.target!=='pump'&&!life.inOven(it))list.push(it);
+        for(const it of allItems)if(it.state!=='airborne'&&it.state!=='held'&&it.state!=='carried'&&it.target!=='pump'&&!life.inOven(it))list.push(it);
         list.push(sites.gate,sites.pump,sites.tree,sites.clock,sites.flock,...verbs.filter(p=>p.id!=='glint'||!life.foundWatch));
         for(const o of life.treasures)if(!life.memories.has(o.id))list.push(o);
       }
@@ -339,8 +351,11 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
     function reach(p){return p.range||1.42;}
     function action(p){
       if(!p||dist(goose,p)>reach(p)+.18)return false;
+      if(p.roomAct){pending=null;goose.route=[];rooms.use(p);return true;}
+      if(p.localLife){commons.use(p);return true;}
       if(goose.minnow)return snap();
       if(p.cave){pending=null;goose.route=[];cave.act(p);}
+      else if(p.frolic)frolic.use(p);
       else if(p.almanac)almanac.use(p);
       else if(p.museum)museum.use(p);
       else if(p.journey)journeys.use(p);
@@ -378,25 +393,31 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
         if(Math.abs(dx)>r||Math.abs(dz)>r)continue;
         const d=Math.hypot(dx,dz);if(d>=r)continue;
         const aim=(x*dx+z*dz)/Math.max(.4,d);
-        const score=d+.37*Math.min(1,d*1.4)*(1-aim)-(target===p?.29:0)
+        const score=d-(p.frolic==='smother'||p.frolic==='soak'?2:0)+.37*Math.min(1,d*1.4)*(1-aim)-(target===p?.29:0)
           -(focus===p?.117:0)-(pending===p?.49:0)+(p.homeAct==='gather'?.39:0);
         if(score<best){best=score;next=p;}
       }
       return focus=next;
     }
     function nip(){
+      if(rooms.active){use();return true;}
       if(home.held){home.rotate();return true;}
       if(cave.active){cave.act(cave.nearest(),'nip');return;}
+      if(frolic.toss()){pending=null;goose.route=[];return true;}
       if(goose.minnow)return beak.eat();
       if(goose.quiet&&body.coat()&&body.groom())return true;
       return snap();
     }
     function snap(){
-      if(journeys.voyage)return false;
+      if(rooms.active||rooms.ride||journeys.voyage)return false;
+      if(frolic.busy())return false;
       if(!beak.snap())return false;
       pending=null;goose.route=[];return true;
     }
     function use(){
+      if(rooms.active){const p=nearest();if(p)action(p);return;}
+      if(rooms.ride)return;
+      if(goose.minnow&&!goose.minnow.cooked&&dist(goose,rooms.coals)<rooms.coals.range){action(rooms.coals);return;}
       if(journeys.voyage)return;
       if(cave.active){goose.route=[];pending=null;cave.act();return;}
       if(home.held){pending=null;goose.route=[];home.drop();return;}
@@ -410,6 +431,7 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
       if(life.ride){life.interrupt();send('sound','splash');return;}
       const p=nearest();pending=null;goose.route=[];
       if(p)action(p);
+      else if(frolic.busy()&&!trip.flight)frolic.release();
       else if(goose.holding)drop();
       else if(body.stretchTarget())body.stretch();
       else if(!trip.road.current&&!trip.towns.active&&snap())return;
@@ -419,7 +441,15 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
       else send('tip','再靠近一点，或点一下想叼的东西');
     }
     function go(p,interact=false){
+      journeys.visit=null;
       if(!p)return;
+      if(rooms.ride)return;
+      if(rooms.active){
+        if(!p.roomAct&&interact)return;
+        goose.route=rooms.route(p);pending=interact?p:null;
+        if(!goose.route.length&&interact)action(p);
+        return;
+      }
       feedback.interrupt();
       if(cave.active){
         if(cave.travel||cave.opening)return;
@@ -440,12 +470,20 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
     function walk(x,z,run=false,quiet=false){
       goose.rush=!!(run&&(x||z));goose.quiet=quiet;manual=x||z?{x,z}:null;fast=run;shy=quiet;
       if(manual&&trip.outing.climb)trip.outing.climb=null;
-      if(manual){feedback.interrupt();life.interrupt();goose.route=[];pending=null;}
+      if(manual){journeys.visit=null;feedback.interrupt();life.interrupt();goose.route=[];pending=null;}
     }
     function player(dt){
       goose.quiet=shy||body.low;
       if(goose.speed||goose.honk||life.flap||goose.peck)goose.snooze=0;
       goose.speed=0;goose.honk=Math.max(0,goose.honk-dt);goose.peck=Math.max(0,goose.peck-dt);
+      if(rooms.ride)return;
+      if(rooms.active){
+        const speed=shy?1.62:fast?5.2:3.64;
+        if(manual)move(goose,manual.x,manual.z,dt,speed);
+        else if(pending&&dist(goose,pending)<reach(pending)){const p=pending;pending=null;goose.route=[];action(p);}
+        else follow(goose,dt,speed,false);
+        return;
+      }
       if(cave.active){
         if(cave.opening||cave.travel)return;
         const speed=life.dive?4:shy?1.84:fast?6.3:4.23;
@@ -457,14 +495,15 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
       }
       const w=wet(goose.x,goose.z);
       if(journeys.voyage||life.ride>0||trip.explore.busy())return;
-      const speed=body.grip||trails.pull?1.65:body.low?1.28:trip.speed((w?(goose.full>time?4.44:3.1):shy?1.78:fast?6.35:4.12)/(1+((goose.holding?.weight||1)-1)*.21));
+      const speed=frolic.tug?(goose.rush?4.87:1.65):body.grip||trails.pull?1.65:body.low?1.28:trip.speed((w?(goose.full>time?4.44:3.1):shy?1.78:fast?6.35:4.12)/(1+((goose.holding?.weight||1)-1)*.21)/frolic.fabric.drag());
       const slope=body.glide(dt,manual);
       const ice=trip.outing.slide(dt,manual)||trip.towns.slide(dt,manual);
       const orbit=trip.air.steer(dt,manual);
+      const step=frolic.steer(dt,manual,speed,!!(pending||slope||ice||orbit));
       if(orbit)move(goose,orbit.x,orbit.z,dt,7.5);
       else if(slope)move(goose,slope.x,slope.z,dt,slope.speed);
       else if(ice)move(goose,ice.x,ice.z,dt,Math.min(speed,5.65)*Math.min(1,Math.hypot(ice.x,ice.z)));
-      else if(manual)move(goose,manual.x,manual.z,dt,speed);
+      else if(step)move(goose,step.x,step.z,dt,step.speed);
       else if(pending&&time>goose.until){pending=null;goose.route=[];}
       else if(pending&&dist(goose,pending)<reach(pending)){
         const t=pending;
@@ -499,6 +538,7 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
     }
     function carry(n,it){
       if(goose.holding===it){
+        if(it.fruit)frolic.fabric.releaseFruit(it);
         goose.holding=null;pending=null;goose.startled=time+.53;
         send('tip',n.name+'拿回了'+it.label+'，试试冲刺或躲进花丛');
       }
@@ -519,7 +559,7 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
       if(!['work','walk','listen','search'].includes(n.mode))return;
       // A witness can point a searching owner back to a noisy thief.
       if(it&&n!==it.owner&&time>(n.report||0)&&see(n,goose)&&dist(n,it.owner)<9&&
-        !shy&&it.owner.mode==='search'&&it.owner.focus===it){
+        !commons.shield(n)&&!shy&&it.owner.mode==='search'&&it.owner.focus===it){
         const owner=it.owner;
         n.report=time+8;n.yaw=angle(n,goose);
         if(n.key==='Gran'){
@@ -685,8 +725,14 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
       feedback.tick(dt,cave.active,!!manual||goose.speed>.55);
     }
     function advance(dt){
+      if(rooms.active){
+        player(dt);life.flap=Math.max(0,life.flap-dt);
+        if(rooms.active)rooms.tick(dt);
+        return;
+      }
+      rooms.tick(dt);
       if(cave.active){
-        player(dt);
+        player(dt);frolic.torch(dt);
         if(cave.active){
           life.dive=Math.max(0,life.dive-dt);life.flap=Math.max(0,life.flap-dt);cave.tick(dt);
         }
@@ -700,8 +746,8 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
         gateTime=Math.max(0,gateTime-dt);
         if(!gateTime)map.gate.open=true;
       }else if(gateTime<0)gateTime=Math.min(0,gateTime+dt);
-      player(dt);if(cave.active)return;
-      body.tick(dt);nature.tick(dt);life.tick(dt);trip.update(dt,time);beak.tick(dt);eco.tick(dt);social.tick(dt);
+      player(dt);if(rooms.active||cave.active)return;
+      body.tick(dt);nature.tick(dt);life.tick(dt);trip.update(dt,time);beak.tick(dt);eco.tick(dt);social.tick(dt);commons.tick(dt);
       for(const n of npcs){
         if(stories.guest(n,dt,follow))continue;
         if(n.seat){
@@ -719,7 +765,7 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
           think(n,n.elapsed);yieldSpace(n,n.elapsed);n.elapsed=0;
         }
       }
-      stories.tick(dt);home.tick(dt);legacy.tick(dt);trails.tick(dt);neighbours.tick(dt);journeys.tick(dt);museum.tick(dt);almanac.tick(dt);
+      stories.tick(dt);home.tick(dt);legacy.tick(dt);trails.tick(dt);neighbours.tick(dt);journeys.tick(dt);museum.tick(dt);almanac.tick(dt);frolic.tick(dt);
       for(const it of allItems){
         if(['placed','ground'].includes(it.state)&&it.returnAt<time){
           if(it.owner.focus===it&&!it.owner.carrying)resume(it.owner);
@@ -728,7 +774,7 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
       }
     }
     function guide(){
-      if(cave.active||trip.roof.on)return null;
+      if(rooms.active||rooms.ride||cave.active||trip.roof.on)return null;
       if(trip.pin)return trip.pin;
       if(trip.towns.active&&trip.towns.active.stage<2)return null;
       let task=jobs.find(j=>j[0]===tracked);
@@ -763,7 +809,9 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
     }});
     const museum=life.museum=T.museum({...context,feedback});
     const almanac=life.almanac=T.almanac({...context,done});
-    Object.assign(map,{wet:nature.wet,floor:nature.floor,footing:nature.footing,blocks:(x,z,m)=>trails.blocks(x,z,m)||stories.blocks(x,z,m)||legacy.blocks(x,z,m)});
+    const frolic=life.frolic=T.frolic({...context,complete,destinations});
+    const commons=life.commons=T.commons({...context,setHome}),rooms=life.rooms=T.rooms(context);
+    Object.assign(map,{wet:nature.wet,floor:nature.floor,footing:nature.footing,blocks:(x,z,m)=>frolic.blocks(x,z,m)||trails.blocks(x,z,m)||stories.blocks(x,z,m)||legacy.blocks(x,z,m)});
     const allItems=Object.values(items), verbs=Object.values(sites).filter(p=>p.verb);
     for(const n of npcs)n.owned=allItems.filter(o=>o.owner===n);
     function rest(){
@@ -778,8 +826,8 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
     }
     function save(){
       const l=life;
-      const location=cave.active||(!trip.roof.on&&trip.flight&&map.blocked(goose.x,goose.z)?map.near(goose,false)||goose:goose);
-      return {version:2,almanac:almanac.save(),museum:museum.save(),journeys:journeys.save(),neighbours:neighbours.save(),trails:trails.save(),legacy:legacy.save(),home:home.save(),stories:stories.save(),nature:nature.save(),plumage:body.save(),community:social.save(),records:feedback.records(),ecology:eco.save(),expedition:trip.save(),time,tracked,x:location.x,z:location.z,done:[...done],held:goose.holding?.id,
+      const location=rooms.active?rooms.returnAt:rooms.ride?rooms.rideStart:cave.active||(!trip.roof.on&&trip.flight&&map.blocked(goose.x,goose.z)?map.near(goose,false)||goose:goose);
+      return {version:2,rooms:rooms.save(),commons:commons.save(),frolic:frolic.save(),almanac:almanac.save(),museum:museum.save(),journeys:journeys.save(),neighbours:neighbours.save(),trails:trails.save(),legacy:legacy.save(),home:home.save(),stories:stories.save(),nature:nature.save(),plumage:body.save(),community:social.save(),records:feedback.records(),ecology:eco.save(),expedition:trip.save(),time,tracked,x:location.x,z:location.z,done:[...done],held:goose.holding?.id??frolic.loose.find(q=>q.item&&!q.gone)?.item.id,
         incidents:npcs.map(n=>n.incidents),opened:map.lock.open,slots:l.slots.slice(),
         ...Object.fromEntries(['memories','stamps','food','friends','bridges','seen'].map(k=>[k,[...l[k]]]))};
     }
@@ -798,7 +846,7 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
       }
       if(jobs.some(j=>j[0]===data.tracked)&&!done.has(data.tracked))tracked=data.tracked;
       for(const [k,allowed] of Object.entries({memories:life.treasures.map(o=>o.id),stamps:T.secrets.map(s=>s[0]),food:T.feast,
-        friends:['Bird','Squirrel','Duck','Sheep','Cat','fish','birds'],bridges:[0,1,2],seen:T.areas.map((a,i)=>i)})){
+        friends:['Dog','Rabbit','Bird','Squirrel','Duck','Sheep','Cat','fish','birds'],bridges:[0,1,2],seen:T.areas.map((a,i)=>i)})){
         if(Array.isArray(data[k]))for(const id of data[k])if(allowed.includes(id))life[k].add(id);
       }
       npcs.forEach((n,i)=>{if(Number.isSafeInteger(data.incidents?.[i]))n.incidents=clamp(data.incidents[i],0,1e6);});
@@ -810,9 +858,9 @@ if(typeof module==='object'&&module.exports){require('./almanac.js');require('./
       // Repair the pre-22 gap where a cave chest could be the tenth keepsake.
       if(life.memories.size>=10)life.stamps.add('loot');
       if(Array.isArray(data.slots))life.slots.forEach((_,i)=>{if(life.memories.has(data.slots[i]))life.slots[i]=data.slots[i];});
-      home.restore(data.home);legacy.restore(data.legacy);life.foundWatch=done.has('watch');life.setSky();neighbours.restore(data.neighbours);journeys.restore(data.journeys);museum.restore(data.museum);almanac.restore(data.almanac);return true;
+      home.restore(data.home);legacy.restore(data.legacy);life.foundWatch=done.has('watch');life.setSky();neighbours.restore(data.neighbours);journeys.restore(data.journeys);museum.restore(data.museum);almanac.restore(data.almanac);frolic.restore(data.frolic);commons.restore(data.commons);rooms.restore(data.rooms);return true;
     }
-    return {quality,almanac,museum,journeys,neighbours,trails,legacy,home,stories,nature,body,social,trip,cave,eco,beak,feedback,snap,nip,map,goose,npcs,items,sites,done,life,save,restore,rest,releaseItem(){pending=null;goose.route=[];drop();},nearest,actions,go,walk,honk,use,tick,guide,see,reach,
+    return {quality,commons,rooms,frolic,almanac,museum,journeys,neighbours,trails,legacy,home,stories,nature,body,social,trip,cave,eco,beak,feedback,snap,nip,map,goose,npcs,items,sites,done,life,save,restore,rest,releaseItem(){pending=null;goose.route=[];drop();},nearest,actions,go,walk,honk,use,tick,guide,see,reach,
       track(id){tracked=id;},get tracked(){return tracked;},get time(){return time;},
       get bell(){return bell;},get scatter(){return scatter;},get spray(){return spray;}};
   }

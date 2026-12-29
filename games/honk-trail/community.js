@@ -41,6 +41,7 @@
       if(delta>0){m.good+=delta;m.bad=max(0,m.bad-1);n.grudge=n.broom=0;n.thanks=at+3;}
       if(delta<0)m.bad-=delta;
       l.neighbours?.record(n,reason,delta,item);
+      l.commons?.record(n,reason,delta,item);
       return true;
     }
     function help(key,reason,bed){
@@ -60,8 +61,11 @@
       const t=clock();
       if(reason==='theft'){
         if(n===farmer&&it===items.apple){
-          kid.helpUntil=t+36;kid.hint=pos(it.home.x,it.home.z);
-          kid.nextChoice=0;kid.task=null;say(kid,'我去果树下找！');
+          kid.helpUntil=t+36;
+          if(see(kid,g)&&!l.commons?.shield(kid)){
+            kid.helpUntil=t+36;kid.hint=pos(it.home.x,it.home.z);
+            kid.nextChoice=0;kid.task=null;say(kid,'我去果树下找！');
+          }
         }
         if(n===byKey.Baker&&forgetful(n))l.high=max(l.high,45);
       }else n.grudge=(n.routine?t:e.age)+min(46,8+n.memory.bad*6);
@@ -111,7 +115,7 @@
         }
         say(n,'又来这招？');
       }
-      if(n===kid&&n.helpUntil>t&&g.holding===items.apple&&see(n,g)&&farmer.mode==='search'){
+      if(n===kid&&n.news?.kind==='fruit'&&!l.commons?.shield(n)&&n.helpUntil>t&&g.holding===items.apple&&see(n,g)&&farmer.mode==='search'){
         n.helpUntil=0;farmer.last=pos(g.x,g.z);mode(farmer,'search',8,farmer.last);
         say(kid,'苹果在这儿！');eco.event('grass',kid);return true;
       }
@@ -136,8 +140,9 @@
         return q;
       };
       if(n.soaked>t&&key!=='Kid')return run('towel',0,'拧干衣角','warm',3);
-      if(n===kid&&n.helpUntil>t&&items.apple.state!=='home')
+      if(n===kid&&n.news?.kind==='fruit'&&!l.commons?.shield(n)&&n.helpUntil>t&&items.apple.state!=='home')
         return run('lookApple',n.hint,'循着脚印找苹果','look',3);
+      const event=l.commons?.decide(n,run);if(event)return event;
       const shared=l.neighbours?.decide(n,run);if(shared)return shared;
       const outing=l.museum?.visit(n,run);if(outing)return outing;
       if(n===kid&&n.visit>t&&dist(g,n)<16&&!forgetful(n)&&!e.flight&&map.sight(n,g))
@@ -173,6 +178,7 @@
     function applied(n,j){
       const t=clock();
       l.neighbours?.applied(n,j);
+      l.commons?.applied(n,j);
       if(j.id==='museum')l.museum?.arrived(n,j);
       if(j.period!=null)n.period=j.period;
       switch(j.id){

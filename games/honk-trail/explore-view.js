@@ -69,8 +69,7 @@
     function pennant(o,x,y,z,c,w=1){
       const root=node(o,x,y,z);root.scale.setScalar(w);
       cord(root,[0,0,0],[0,1.54,0],.039,bark);ball(root,gold,0,1.54,0,.073);
-      for(let i=0;i<6;i++)box(root,c,.084+i*.155,1.27-.045*sin(i*.74),.05*sin(i*.84),.174,.59-i*.047,.056);
-      box(root,light,.36,1.22,.11,.21,.21,.036).rotation.z=PI/4;
+      game.weave.panel(root,.46,1.27,0,.91,.58,c,'pennant',light);
     }
     function ivy(o,x,y,z,l){
       for(let k=0;k<l;k++){

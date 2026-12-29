@@ -71,6 +71,14 @@ header{position:absolute;top:var(--top);left:var(--left);right:var(--right);disp
 @media(hover:hover){#play button:hover{background:#245947f7}}
 /* Fixed slots keep the other keys still when a second beak action appears. */
 #app.touch #controls{display:block;width:202px;height:134px;right:calc(var(--right) + 6px);bottom:calc(var(--bottom) + 6px)}
+#app.touch #controls{scale:var(--pad-size);translate:0 calc(-1 * var(--pad-lift));transform-origin:bottom right;opacity:var(--pad-opacity);transition:opacity .22s}
+#app.touch.striding #controls:not(:active){opacity:calc(.81 * var(--pad-opacity))}
+#app.touch.southpaw #controls{left:calc(var(--left) + 6px);right:auto;transform-origin:bottom left}
+#app.touch.southpaw #controls #honk{left:0;right:auto}
+#app.touch.southpaw #controls #use{left:84px;right:auto}
+#app.touch.southpaw #controls #quiet{right:0;left:auto}
+#app.touch.southpaw #controls #skill{left:96px;right:auto}
+#app.touch.southpaw #controls #nip{left:8px;right:auto}
 #app.touch #controls button{position:absolute;min-width:48px;min-height:48px;border-radius:44px;padding:0 10px;font-size:15px;bottom:0}
 #app.touch #controls #honk{right:0;width:75px;height:75px;font:normal 35px Brush,serif}
 #app.touch #controls #use{right:84px;width:62px;height:62px;font-size:15px;padding:0 3px}

@@ -87,7 +87,7 @@
         box(m,red,0,.879,0,.74,.58,.52);box(m,bark,0,.956,.273,.55,.11,.046);
         box(m,ivory,0,1.21,0,.837,.113,.619);hoop(m,gold,.07,.579);
         const flag=node(m,.43,1.01,0);
-        box(flag,bark,0,.319,0,.051,.761,.081);box(flag,gold,.122,.632,0,.27,.19,.062);
+        box(flag,bark,0,.319,0,.051,.761,.081);game.weave.panel(flag,.13,.632,0,.26,.19,gold);
         animate=()=>flag.rotation.z=s.done?0:-1.41;
       }
       if(k==='peg'){
@@ -128,7 +128,7 @@
         }
         ball(m,0xa4b444,0,.041,0,.81,.061,.79);
         const flag=node(m,0,.64,-.956);
-        box(flag,gold,.21,.265,0,.46,.275,.04);
+        game.weave.panel(flag,.22,.265,0,.44,.275,gold);
         pole(flag,wood,0,0,0,.034,.956);
         animate=()=>{flag.visible=q.on;};
       }
@@ -223,12 +223,12 @@
           cord(man,[.52*d,.84,0],[1.05*d,1.2,0],.043,bark);
         }
         const scarf=hoop(m,red,.13,.526);scarf.scale.z=.86;
-        const tail=box(m,red,.44,.104,.52,.213,.097,.72);
+        const tail=game.weave.panel(m,.39,1.15,.48,.213,.62,red,'stripe');
         const snowBase=ball(m,white,0,.075,0,.629,.354,.576);
         animate=()=>{
           man.visible=s.done;snowBase.visible=!s.done;
           scarf.position.y=s.done?1.187:.286;
-          tail.position.y=s.done?.91:.221;tail.rotation.set(s.done?1.28:.42,-.29,0);
+          tail.position.y=s.done?1.17:.28;tail.rotation.set(s.done?-.35:-1.47,-.29,0);
         };
       }
       if(k==='star'){

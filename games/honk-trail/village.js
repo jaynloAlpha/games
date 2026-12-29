@@ -26,12 +26,22 @@
   },{passive:false});
   const UI=T.fieldUI,coarse=matchMedia('(pointer:coarse)');
   for(const el of app.querySelectorAll('[data-icon]'))el.insertAdjacentHTML('afterbegin',UI.icon(el.dataset.icon));
-  const prefsKey='clayplay.honktrail.controls',prefs={touch:false,hints:true,sensitivity:1};
+  const prefsKey='clayplay.honktrail.controls',prefs={touch:false,hints:true,sensitivity:1,left:false,centre:false,size:1,opacity:.91,height:.12};
+  const pads=[['size','按键大小',90,126],['opacity','按键亮度',45,100],['height','按键上移',0,100]];
+  function layout(){
+    app.classList.toggle('southpaw',prefs.left);
+    app.style.setProperty('--pad-size',prefs.size);
+    app.style.setProperty('--pad-opacity',prefs.opacity);
+    app.style.setProperty('--pad-lift',(prefs.height*13)+'dvh');
+  }
   try{
     const data=JSON.parse(localStorage.getItem(prefsKey));
     prefs.touch=data?.touch===true;prefs.hints=data?.hints!==false;
     if(Number.isFinite(data?.sensitivity))prefs.sensitivity=T.clamp(data.sensitivity,.5,1.8);
+    for(const [key,,lo,hi] of pads)if(Number.isFinite(data?.[key]))prefs[key]=T.clamp(data[key],lo/100,hi/100);
+    prefs.left=!!data?.left;prefs.centre=!!data?.centre;
   }catch{}
+  layout();
   function storePrefs(){try{localStorage.setItem(prefsKey,JSON.stringify(prefs));}catch{}}
   function mode(touch,keyboard=false){
     app.classList.toggle('touch',prefs.touch||touch);
@@ -54,11 +64,12 @@
   let playing=false,paused=false,view,noticeUntil=0,stepIndex=0;
   const keys=new Set();
   let stick=null,quiet=false;
-  const gestures=UI.gestures();
+  const gestures=UI.gestures(()=>prefs.left);
+  let cameraRest=0;
   const game=T.newGame(event),g=game.goose;
   let held=null,hover=null,pointer=null;
   function tip(words,duration=1.65){
-    $('notice').textContent=words;$('notice').hidden=false;noticeUntil=game.time+game.cave.clock+duration;
+    $('notice').textContent=words;$('notice').hidden=false;noticeUntil=game.time+game.cave.clock+game.rooms.elapsed+duration;
   }
   function mark(){
     $('book').animate([{transform:'rotate(0)'},{transform:'rotate(-19deg) scale(1.3)'},{transform:'rotate(11deg)'},{transform:'rotate(0)'}],{duration:560});
@@ -155,7 +166,7 @@
   shelf.ready.then(albumBoard);
   function save(){
     if(!playing||resetting)return false;
-    lastSave=game.time+game.cave.clock;
+    lastSave=game.time+game.cave.clock+game.rooms.elapsed;
     try{diary.write(game.save());canSave=true;return true;}
     catch(err){
       if(canSave)tip(err.name==='Error'?err.message:'空间不足，进度可从设置导出',4);
@@ -262,7 +273,10 @@
       card.textContent=c.name;
       where.textContent=done?'已找回 · '+c.relic:W.regions[c.i].name+'　'+(c.step+1)+' / '+c.end+'　→ '+p.label;
       clue.textContent=a.hint(c.i);
-      card.append(where,clue);card.onclick=()=>depart(p);$('chapters').append(card);
+      card.append(where,clue);card.onclick=()=>{
+          if(g.holding||g.minnow||game.frolic.busy()||L.ride||game.home.held||a.voyage)return tipAfterClose('先放下东西或靠岸再出发。');
+          close();a.travel(c.i);
+        };$('chapters').append(card);
     }
   }
   function showHall(content){
@@ -288,6 +302,7 @@
     }
   }
   function fieldbook(which=0){
+    if(game.rooms.active)return households();
     if(game.cave.active)return caveBook();
     const f=trip.explore,box=W.album;
     lastShelf=which;section('山野珍藏',true);
@@ -413,6 +428,7 @@
     }
   }
   function journal(area){
+    if(game.rooms.active)return households();
     if(game.cave.active)return caveBook();
     page=(area+T.areas.length)%T.areas.length;
     section('捣蛋手册');
@@ -626,6 +642,7 @@
       button('八方长卷',adventureBook,'way');
       if(game.legacy.invited)button('山谷归家节',returnHome,'gold');
       button('三处洞天　'+game.cave.sites.filter(p=>game.cave.done(p.i)).length+'/3',caveBook);
+      button('登门拜访',households);
       button('遗迹与宝箱　'+trip.explore.badges.size+'/16',()=>fieldbook());
     }
     const markers=[];
@@ -762,6 +779,37 @@
       walk(todo.find(o=>T.dist(o,cursor)<5.21)||cursor);
     };
   }
+  function households(){
+    const h=game.rooms,r=h.active;
+    if(!r){
+      panel('登门拜访','<div id="places"></div><p>门灯下面有一块踏脚石。先放下东西，再走到门口。远行时收翅落地后再进门。</p>','map',atlas);
+      for(const a of h.doors){
+        const b=document.createElement('button');
+        b.textContent=(h.memo[a.key].finished?'✓ ':'')+h.rooms[a.key].name+' · '+(['面包街','邮差巷','苹果园','山道边','河湾','松雾岭','琥珀峡','蓝花谷'][h.doors.indexOf(a)]);
+        b.onclick=()=>{
+          close();
+          if(g.holding||g.minnow||L.ride||game.home.held||game.frolic.busy())return tip('先下船，放下东西。');
+          if(T.dist(g,a)>80||trip.flight)trip.aim(a);else game.go(a,true);
+        };
+        $('places').append(b);
+      }
+      return;
+    }
+    const clue={
+      bake:'面团要揉到滚圆。炉火落下来时，可以把面包送给邻居，也可以偷偷尝一口。',
+      post:'信封上的火漆和投递格颜色相同。邮袋里倒是很适合躲猫猫。',
+      farm:'撒点谷子把母鸡引开。暖窝的时候别乱动。',cell:'草堆里藏着明年的种子。',
+      inn:'别跑，别吵醒客人。床边那只拖鞋还缺个伴。',gallery:'关掉灯，让鱼缸里的波光照到琥珀。',
+      hall:'钟索牵着蓝色的门闩。找回地下的回声，便能从塔顶迎风飞走。',
+      bells:'先碰亮起来的钟。最后一声回音要靠你自己。',
+      forge:'装炭后鼓风。铁块变得橙亮时锻打，趁热淬火。',duct:'水闸控制着出料口。',
+      library:'星图有三颗星。轻步走到相同颜色的书架，管理员很怕吵。',
+      archive:'把天球仪转到星轨交会的地方。'
+    };
+    panel(r.name,'<p>'+clue[r.key]+'</p><div id="places"><button id="doorBack">'+r.exit.word+'</button><button id="doorOut">回到户外</button></div>');
+    $('doorBack').onclick=()=>{close();game.go(r.exit,true);};
+    $('doorOut').onclick=()=>{close();h.leave();};
+  }
   function caveBook(){
     const c=game.cave;
     if(!c.active){
@@ -818,6 +866,7 @@
     };
   }
   function atlas(){
+    if(game.rooms.active)return households();
     if(game.cave.active)return caveBook();
     const b=W.inTown(g.x,g.z);
     if(b&&!trip.flight)streets(b);
@@ -852,6 +901,7 @@
     place('homes','home','八方人家',()=>worldAtlas(true));
     place('chronicles','map','八方长卷',adventureBook);
     place('caves','cave','三处洞天',caveBook);
+    place('households','home','登门拜访',households);
     place('puzzles','puzzle','山道谜题',()=>worldAtlas(false,true));
     place('ruins','box','遗迹与宝箱',()=>fieldbook());
     place('launch','wing','乘风出村',()=>{
@@ -887,17 +937,22 @@
       range('mixer',caption,sound.volume(key),v=>sound.volume(key,v));
     }
     range('prefs','转向速度',prefs.sensitivity,v=>{prefs.sensitivity=v;storePrefs();},50,180);
-    for(const [key,caption] of [['hints','近处动作提示'],['touch','始终显示触屏按键']]){
+    for(const [key,name,lo,hi] of pads)range('prefs',name,prefs[key],v=>{prefs[key]=v;layout();storePrefs();},lo,hi);
+    for(const [key,caption] of [['left','左手操作，右手移动'],['centre','停步后镜头自动回正'],['hints','近处动作提示'],['touch','始终显示触屏按键']]){
       const row=document.createElement('label'),box=document.createElement('input');
       row.textContent=caption;box.type='checkbox';box.checked=prefs[key];
-      box.onchange=()=>{prefs[key]=box.checked;storePrefs();if(key==='touch')mode(coarse.matches);};
+      box.onchange=()=>{prefs[key]=box.checked;storePrefs();layout();if(key==='touch')mode(coarse.matches);};
       row.append(box);$('prefs').append(row);
     }
     $('centre').onclick=()=>{close();resetView();};
     const chapters=[
-      ['移动与镜头',touch?'左侧拖动行走，推远奔跑。右侧拖动转向，可以边走边看。两指同时落下捏合缩放。':'WASD 或方向键走，Shift 跑。右键拖动转向，滚轮缩放，V 回正。点地面直接走过去。'],
-      ['拾取与鹅嘴','点物品走近叼起，点左上的物品看能放到哪。靠近鱼影可抓鱼，衔住后能吃、放生或带到猫旁。按住展翅再嘎叫可威慑村民。'],
+      ['移动与镜头',touch?'空白一侧拖动行走，推远奔跑。按键一侧拖动转向，可以边走边看。两指同时落下捏合缩放。':'WASD 或方向键走，Shift 跑。右键拖动转向，滚轮缩放，V 回正。点地面直接走过去。'],
+      ['拾取与鹅嘴','点物品走近叼起，点左上的物品看能放到哪。靠近鱼影可抓鱼，衔住后能吃、放生或带到猫旁。叼住后用轻啄键（R）抛出。按住展翅再嘎叫可威慑村民。'],
       ['长按与轻步','朝向够不着的东西长按互动，长按嘎叫拖长尾音。按住轻步趴下，静止片刻会装死，朝下坡移动会滑行。切换轻步后展翅可扇风甩水，轻啄可理羽。'],
+      ['苹果和桌布','咬住面包街的青色桌布往外退，慢拉会带翻杯子，冲刺抽布能让杯子留在桌上。捡起桌布，轻步靠近落地的苹果能兜住三颗，送还果车或拿去烤派。轻啄能抖出苹果。'],
+      ['布料妙用','叼着空的桌布、野餐布或晾衣布轻步，可以挡住正面居民的视线。下水或在洗衣盆浸湿后，带到火旁扑火。湿布会变重，迎风晾干更快。'],
+      ['树枝和火','撞树抖落树枝，或去面包炉旁叼柴。用火苗点亮路灯，雨天可以躲在檐下。'],
+      ['飞行','飞行中按住冲刺俯冲，松开借势拉升。瀑布、炉火和迎面山坡有上升气流。跟候鸟同向飞能借到风。'],
       ['农场后门','低身钻过围板，或咬住绳结再往后拉。坐到蛋窝里保持安静，有动物靠近就叫一声护巢。'],
       ['石泉合照','靠近石泉南边的三脚架互动。找邮差、奶奶和孩子，长鸣邀请他们，或带来他们喜欢的物品。闪光后到珍藏里的明信片看照片。'],
       ['水殿与旧驿','沉钟水殿的闸后在冒泡，水獭也在听。雪埋旧驿两侧的岩壁会回应嘎叫，比较声音和雪粉的方向。'],
@@ -957,7 +1012,7 @@
       if(k==='Escape'){
         if(!$('uses').hidden)$('uses').hidden=true;
         else if(paused)close();else settings();
-      }else if(pane===(game.cave.active?'map':pages[k]))close();
+      }else if(pane===(game.cave.active||game.rooms.active?'map':pages[k]))close();
       else openers[pages[k]]();
       return;
     }
@@ -1045,9 +1100,9 @@
     if(stop)stopStick();
     if(!tap||!playing||paused)return;
     const nearest=nearbyAt(e);
-    if(nearest&&trip.divert(nearest))return;
+    if(nearest&&!game.rooms.active&&trip.divert(nearest))return;
     if(nearest){game.go(nearest,true);return;}
-    const hit=game.beak.target();
+    const hit=!game.rooms.active&&game.beak.target();
     if(hit&&hit.p!==g){
       const p=view.screen(hit.p,hit.type==='person'||hit.type==='local'?.9:.34);
       if(!p.behind&&Math.hypot(p.x-e.clientX,p.y-e.clientY)<(e.pointerType==='mouse'?26:36)){
@@ -1091,11 +1146,18 @@
   $('nip').onclick=()=>game.nip();
   const holds={Space:'honk',KeyX:'quiet',KeyE:'use'},holdIds=new Map();
   function press(id){
+    if(game.rooms.active){
+      if(id==='use')game.use();
+      else if(id==='honk')game.honk();
+      else if(id==='quiet')toggleQuiet();
+      return;
+    }
     if(id==='use'&&(game.home.held||!game.body.stretchTarget())){game.use();return;}
     game.body.press(id);
     if(id==='honk')game.honk();
   }
   function lift(id,cancel=false){
+    if(game.rooms.active)return;
     const tap=game.body.release(id);
     if(!cancel&&tap){
       if(id==='quiet')toggleQuiet();
@@ -1120,6 +1182,7 @@
   }
   function label(id,words){if($(id).textContent!==words)$(id).textContent=words;}
   function hud(){
+    app.classList.toggle('striding',g.speed>2.2);
     const list=game.actions(),target=game.guide();
     if(pointer){hover=nearbyAt(pointer,list);pointer=null;}
     if(held!==g.holding){
@@ -1134,24 +1197,24 @@
     const road=trip.road;
     const gust=trip.explore.local?.j===13&&!trip.explore.unlocked(trip.explore.local)
       ||close?.findable&&close.k===2&&!close.wet;
-    label('skill',L.ride?'鼓风':game.cave.active?close?.key==='wing'?close.word:'展翅':trip.roof.on?'起飞':trip.flight?'收翅':road.heat&&!road.current?'扑火':road.snow&&!road.current?'抖雪':(g.quiet||road.current?.k===2)&&!game.map.wet(g.x,g.z)&&road.drip?'甩水':(road.current||gust||game.journeys.canFan()||g.quiet)&&!game.map.wet(g.x,g.z)?'扇风':trip.inside&&!g.holding&&!game.map.wet(g.x,g.z)?'借风':game.map.wet(g.x,g.z)&&!L.ride?'潜水':L.braced?'威慑':'展翅');
+    label('skill',game.rooms.active?'扇风':L.ride?'鼓风':game.cave.active?close?.key==='wing'?close.word:'展翅':trip.roof.on?'起飞':trip.flight?'收翅':road.heat&&!road.current?'扑火':road.snow&&!road.current?'抖雪':(g.quiet||road.current?.k===2)&&!game.map.wet(g.x,g.z)&&road.drip?'甩水':(road.current||gust||game.journeys.canFan()||g.quiet)&&!game.map.wet(g.x,g.z)?'扇风':trip.inside&&!g.holding&&!game.map.wet(g.x,g.z)?'借风':game.map.wet(g.x,g.z)&&!L.ride?'潜水':L.braced?'威慑':'展翅');
     if(wing.getAttribute('aria-label')!==wing.textContent){
       wing.setAttribute('aria-label',wing.textContent);
-      wing.title=L.ride?'扇动翅膀，给小船加速':game.cave.active?wing.textContent:trip.roof.on?'从屋顶再次起飞':road.current?'在地面扇风，离开谜题后可借风飞行':trip.flight?'收翅落地':trip.inside?'借风飞行，F 收翅':'按住展翅，嘎叫威慑';
+      wing.title=game.rooms.active?'扇风 · F':L.ride?'扇动翅膀，给小船加速':game.cave.active?wing.textContent:trip.roof.on?'从屋顶再次起飞':road.current?'在地面扇风，离开谜题后可借风飞行':trip.flight?'收翅落地':trip.inside?'借风飞行，F 收翅':'按住展翅，嘎叫威慑';
     }
     wing.classList.toggle('spread',L.braced||trip.flight);
     wing.hidden=!!game.cave.active&&(!!game.cave.travel||!!game.cave.opening||close?.key==='wing');
-    const act=UI.action(game,close,game.beak.target());
+    const act=UI.action(game,close,!game.rooms.active&&game.beak.target());
     const pose=game.body;
     label('quiet',trip.flight?(trip.air.orbit?'盘旋':trip.air.low>.5?'掠行':'低飞'):pose.dead?'装死':pose.low?'趴伏':'轻步');
-    if(g.quiet&&!game.home.held&&pose.coat()&&!game.cave.active&&!g.holding&&!g.minnow&&!trip.flight&&!game.map.wet(g.x,g.z))act.extra='理羽';
+    if(!game.rooms.active&&!game.frolic.carry&&g.quiet&&!game.home.held&&pose.coat()&&!game.cave.active&&!g.holding&&!g.minnow&&!trip.flight&&!game.map.wet(g.x,g.z))act.extra='理羽';
     const use=$('use'),nip=$('nip');
     use.hidden=!act.word;
     if(act.word)label('use',act.word);
     nip.hidden=!act.extra;
     if(act.extra)label('nip',act.extra);
     use.classList.toggle('on',!!act.object||!!g.holding||!!road.current);
-    if(game.time+game.cave.clock>noticeUntil)$('notice').hidden=true;
+    if(game.time+game.cave.clock+game.rooms.elapsed>noticeUntil)$('notice').hidden=true;
     const hot=hover&&list.includes(hover)&&T.dist(g,hover)<9?hover:null;
     const near=hot||act.object;
     game.intent=near&&near!==g&&T.dist(g,near)<3.6?near:null;
@@ -1163,9 +1226,9 @@
   let cueItem,cueSince;
   function focusCue(act){
     const obj=act.object;
-    if(obj!==cueItem){cueItem=obj;cueSince=game.time+game.cave.clock;}
+    if(obj!==cueItem){cueItem=obj;cueSince=game.time+game.cave.clock+game.rooms.elapsed;}
     const moving=g.speed>4.5&&!act.detour;
-    if(!prefs.hints||!obj||obj===game.legacy.shutter||obj===g||moving||game.time+game.cave.clock-cueSince<.16
+    if(!prefs.hints||!obj||obj===game.legacy.shutter||obj===g||moving||game.time+game.cave.clock+game.rooms.elapsed-cueSince<.16
         ||!$('uses').hidden||act.beak&&['tree','hard','grass'].includes(act.type)){
       cue.hidden=true;return;
     }
@@ -1211,28 +1274,33 @@
         // and follow speed of the entire displayed frame.
         const steps=Math.ceil(dt*40);
         for(let i=0;i<steps;i++)game.tick(dt/steps);
+        if(!prefs.centre||gestures.active||g.speed||game.cave.active||game.rooms.active||trip.flight)cameraRest=0;
+        else if((cameraRest+=dt)>1.7&&T.bearing){
+          T.bearing=T.turn(T.bearing,0,1-Math.exp(-dt*2.7))%(2*Math.PI);
+          if(Math.abs(Math.sin(T.bearing/2))<.001)T.bearing=0;
+        }
         const ride=game.journeys.voyage;
-        const alpha=ride?1-T.smooth(.14,.85,Math.abs(ride.age-1.44)):0;
+        const alpha=game.rooms.doorway||(ride?1-T.smooth(.14,.85,Math.abs(ride.age-1.44)):0);
         if(ferryMist!==alpha)mist.style.opacity=String(ferryMist=alpha);
         const j=Math.floor(g.stride/Math.PI);
         if(j!==stepIndex){
           stepIndex=j;
-          if(!quiet&&!trip.flight)sound.step(j%2,game.cave.active?L.dive||game.cave.wet()?'water':game.cave.room()?.style==='timber'?'wood':'stone':game.almanac.surface());
+          if(!quiet&&!trip.flight)sound.step(j%2,game.rooms.active?'wood':game.cave.active?L.dive||game.cave.wet()?'water':game.cave.room()?.style==='timber'?'wood':'stone':game.almanac.surface());
         }
-        const beat=Math.floor(game.time*3.6),area=T.area(g),region=trip.region;
-        const chase=game.npcs.some(n=>n.mode==='chase'&&T.dist(g,n)<11);
+        const beat=Math.floor(game.time*3.6),area=T.area(game.rooms.active?game.rooms.returnAt:g),region=trip.region;
+        const chase=!game.rooms.active&&game.npcs.some(n=>n.mode==='chase'&&T.dist(g,n)<11);
         const night=L.period==='夜晚',local=trip.towns.active;
         sound.score({area,region,chase,night,flight:trip.flight,cave:!!game.cave.active,
           dive:L.dive>0,listen:!!game.journeys.listening||trip.road.current?.k===10||local?.i===7&&!local.stage});
-        sound.landscape(game,T.bearing);
+        if(!game.rooms.active)sound.landscape(game,T.bearing);
         sound.advance(game.feedback.active);
         if(game.cave.active)sound.grotto(game.cave);
-        if(!game.cave.active&&beat!==lastBeat){
+        if(!game.rooms.active&&!game.cave.active&&beat!==lastBeat){
           lastBeat=beat;
           sound.music(region>=0?region:area,beat,chase,L.rain>.4,night,
             game.map.wet(g.x,g.z)?1:Math.max(0,1-T.dist(g,game.sites.spring)/5));
         }
-        if(game.time+game.cave.clock-lastSave>=4)save();
+        if(game.time+game.cave.clock+game.rooms.elapsed-lastSave>=4)save();
       }
       view.render(dt,!playing,cover);if(playing)hud();
     }

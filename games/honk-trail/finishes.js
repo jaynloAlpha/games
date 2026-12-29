@@ -32,7 +32,7 @@
   }
   let texture;
   T.pigment=()=>texture??(texture=pigment());
-  const wind={value:0},day={value:1},night={value:0};
+  const wind={value:0},day={value:1},night={value:0},breeze={value:0},water={value:0},scarfWet={value:0};
   // Project the same openings through every layer of a crown, including
   // its closed interior. Trunks and fruit still cast solid shadows.
   let canopyDepth;
@@ -102,9 +102,20 @@
   };
   T.lampTime=t=>{night.value=t;if(glow)glow.opacity=.66*t;};
   T.night=night;
-  T.artTime=(t,intensity)=>{wind.value=t;day.value=intensity;};
+  T.artTime=(t,intensity,game)=>{
+    wind.value=t;day.value=intensity;
+    breeze.value=.31+.77*(game?.nature.gale||0)+.33*(game?.frolic.fabric.wind||0);
+    water.value=game?.life.rain||0;scarfWet.value=game?.frolic.fabric.scarf||0;
+  };
   function family(mat,node){
     const name=mat.name.replace(/^(Mat|Village)/,'');
+    // Fractional IDs share the woven response, but move around different seams.
+    if(/Goose(Neck|Scarf)/.test(node)&&/^Scarf/.test(name))return 3.375;
+    if(/Table/.test(node)&&/Canvas/.test(name))return 3.25;
+    if(/^(Shop|Stall|Porch|Cafe)/.test(node)&&/Canvas/.test(name))return 3.1875;
+    if(/^Tent/.test(node)&&/Oat|Peony|Lagoon|Milk/.test(name))return 3.1875;
+    if(/Coat|Arm[LR]/.test(node)&&!/Skin|Peach|Boot|Metal|Gold|Brass|Button/.test(name))return 3.125;
+    if(/^(PropHat|Flour|Gear|Yard)|Accessory|Leg[LR]/.test(node)&&/Denim|Canvas|Cloth|Jeans/.test(name))return 3.03125;
     if(/Brass|Metal|Gold|Copper|Bell/.test(name))return 4;
     if(/GooseWhite|GooseShade|Quill|Wool/.test(name))return 5;
     if(/Leaf|Petal|Canopy|Ivy|Mossy|Fern|Laurel|Bud|Sprout|Sunleaf|Meadow|Lush|Jade|Juniper|Needle/.test(name))return 6;
@@ -122,19 +133,37 @@
 
   const common=`
     uniform sampler2D fibers;
-    uniform float artClock,artSun,lampTime;
+    uniform float artClock,artSun,lampTime,clothWind,clothRain,clothDamp;
     varying vec3 vObject;
     varying vec2 vThread;
     varying float vSurface;
   `;
   function studio(mat){
-    mat.customProgramCacheKey=()=> 'valley-surface-6';
+    mat.customProgramCacheKey=()=> 'valley-surface-7';
     mat.onBeforeCompile=s=>{
       T.softLight(s);
-      Object.assign(s.uniforms,{fibers:{value:T.pigment()},artClock:wind,artSun:day,lampTime:night});
+      Object.assign(s.uniforms,{fibers:{value:T.pigment()},artClock:wind,artSun:day,lampTime:night,clothWind:breeze,clothRain:water,clothDamp:scarfWet});
       s.vertexShader=common+'attribute float finish;\n'+s.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         vSurface=finish;vObject=position;vThread=uv;
+        if(finish==3.0625){
+          // The centre and eight ribs stay rigid under the wet parasol.
+          float edge=smoothstep(.41,.92,length(position.xz));
+          float bow=sin(4.*atan(position.x,position.z+.00001));
+          transformed.y+=edge*bow*bow*clothWind*.037*sin(artClock*4.+position.x*5.+modelMatrix[3].z);
+        }else if(finish>3.1&&finish<3.3){
+          vec3 origin=modelMatrix[3].xyz;
+          float gust=clothWind*sin(artClock*3.1+origin.x*.48+origin.z*.39+position.x*4.2+position.y*3.8);
+          if(finish==3.125){
+            float hem=1.-smoothstep(-.43,.19,position.y);
+            transformed.z+=.017*gust*hem;
+            transformed.x+=.009*hem*sin(artClock*4.2+position.z*8.);
+          }else if(finish==3.25){
+            transformed.z+=sign(position.z)*.051*gust*(1.-smoothstep(.53,.91,position.y));
+          }else{
+            transformed.z+=.024*gust*smoothstep(.25,.84,abs(position.z));
+          }
+        }
         if(finish==6.0&&uv.x>=3.&&uv.x<=5.&&uv.y>=0.&&uv.y<=1.){
           vec3 pivot=modelMatrix[3].xyz;
           float sway=sin(1.57*artClock+pivot.x+position.z*1.4)+.4*sin(3.6*artClock+position.x*2.);
@@ -169,8 +198,10 @@
           normal=normalize(normal+.15*vec3(fleck.gb-.5,0.));gloss=.03;
         }else if(vSurface<3.5){
           float weave=texture2D(fibers,st*vec2(1.1,2.8)).a-.5;
-          diffuseColor.rgb*=1.+grain*.18+weave*.18+.12*(fleck.g-.5);
-          rim=.13;lightwrap=.08;
+          float damp=vSurface>3.32?clothDamp:(vSurface>3.01?clothRain*.54:0.);
+          diffuseColor.rgb*=(1.+grain*.16+weave*.25+.095*(fleck.g-.5))*(1.-damp*vec3(.41,.35,.28));
+          normal=normalize(normal+.052*vec3(weave,grain,0.));
+          gloss=.016+.124*damp;rim=.142-.063*damp;lightwrap=.08;
         }else if(vSurface<4.5){
           gloss=.88;exponent=34.;rim=.24;
           diffuseColor.rgb*=.84+grain*.14;
@@ -246,6 +277,8 @@
     };
     return mat;
   }
+  let parasol;
+  T.parasolPaint=()=>parasol??=studio(new G.MeshLambertMaterial({vertexColors:true,side:G.DoubleSide}));
   function pool(){
     const mat=new G.MeshLambertMaterial({color:0xffffff});
     mat.onBeforeCompile=s=>{
