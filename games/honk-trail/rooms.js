@@ -57,6 +57,34 @@
     lower('cell','地窖','farm',[['root','翻草堆',-2.79,-1.25],['store','收种',2.9,.33]]);
     lower('archive','密藏室','library',[['globe','转星仪',0,-1.7],['balcony','上观星台',3.03,1]]);
     lower('duct','检修廊','forge',[['valve','开水闸',-2.73,-1.46],['outlet','出料口',2.7,-.95]]);
+    function add(r,row){
+      const q=action(...row);r.uses.push(q);r.all.unshift(q);
+    }
+    add(rooms.duct,['below0','下水宫',-.28,-2.21]);
+    add(rooms.bells,['below1','进石窟',-3.23,1.05]);
+    add(rooms.cell,['below2','入花窖',-.52,-2.17]);
+    add(rooms.gallery,['museum','进展廊',.02,-2.27]);
+    const wings=['水族廊','蝴蝶温室','种子庭院','遗迹复原厅','矿物厅','恶作剧小剧场'];
+    lower('foyer','六角展廊','gallery',wings.map((name,i)=>['wing'+i,name,...[
+      [-3.24,1.41],[-3.25,-.39],[-1.52,-2.17],[1.52,-2.17],[3.25,-.39],[3.24,1.41]][i]]));
+    for(let i=0;i<6;i++){
+      const key='wing'+i;
+      lower(key,wings[i],'gallery',[
+        ['previous','上一件',-3.12,.78],['study','看展品',0,-1.87],['following','下一件',3.12,.78]]);
+      const r=rooms[key];r.wing=i;r.exit.word='回展廊';r.host=['Kid','Gardener','Gran','Ranger','Farmer','Traveler'][i];
+      r.uses[1].h=1.31;
+    }
+    function separate(key,name,places){
+      lower(key,name,'gallery',places);
+      const r=rooms[key];r.external=true;r.exit.roomAct='outside';r.exit.word='出去';
+    }
+    separate('coach','山谷列车',[
+      ['ticket','打车票',-3.22,.97],['depart','换终点',-2.25,-2.18],['whistle','拉汽笛',1.75,-2.19],['stow','藏行李舱',3.17,1.13]]);
+    rooms.coach.exit.word='下车';
+    separate('sky','流星花园',[
+      ['nebula','拨星轨',-2.81,-.59],['comet','接星光',0,-2.26],['glide','乘星风',2.81,-.59]]);
+    separate('den','鹅窝秘藏室',[
+      ['cabinet','翻藏品',-3.21,1.14],['wall','看照片',-1.26,-2.23],['display','换陈列',1.28,-2.23],['paint','换庭院色',3.21,1.14]]);
     const ivy=outside('ivy','拨藤蔓',hall,-3.47,-5.54);
     const rail=outside('tram','搭矿车',P.furnace,-.1,1.03,1.2);
     const hatch=outside('hatch','进检修廊',forge,-4.75,-.3);
@@ -78,6 +106,7 @@
       state.active=r;const m=posOf();
       if(!restore&&!r.parent)m.visits++;
       state.ore=0;
+      state.star=0;state.selection=-1;
       state.hidden=false;state.alarm=state.smoke=state.still=state.reply=state.echo=0;
       state.blink=state.heat=state.spark=state.library=0;state.cargo='';state.doorway=.53;
       Object.assign(person,{x:1.84,z:-.19,yaw:-1.23,stride:0,speed:0,work:0,rest:1.1,working:false,stuck:0});
@@ -136,6 +165,11 @@
       if(state.active){
         const r=state.active,m=posOf();
         for(const a of r.uses){
+          if(r.key==='coach'&&l.sagas.coach){
+            const ride=l.sagas.coach;
+            if(a.roomAct==='depart')a.word=ride.age?'报站':'换终点';
+            if(a.roomAct==='ticket')a.word=ride.age?'看票':'取车票';
+          }
           if(a.roomAct==='ore')a.word=state.ore===1?'换重矿':state.ore===2?'换轻矿':'挑矿石';
           if(a.roomAct==='oven')a.word=m.step===3?'出炉':'入炉';
           if(a.roomAct==='tray')a.word=m.step===3?'偷吃':m.step===4?'送出炉':'看烤盘';
@@ -229,6 +263,49 @@
       const r=state.active;if(!r||!r.all.includes(a))return;
       const m=posOf(),s=m.step,k=a.roomAct;
       g.peck=.32;g.yaw=angle(g,a);
+      if(r.key==='coach'){
+        if(k==='outside')l.sagas.leaveCoach();else l.sagas.coachAction(k);
+        return;
+      }
+      if(k==='museum'){enter(rooms.foyer);return;}
+      if(k.startsWith('wing')){
+        const n=Number(k[4]);l.notebook.opened|=1<<n;
+        enter(rooms[k]);return;
+      }
+      if(r.wing!==undefined){
+        if(k==='up'){enter(rooms.foyer);return;}
+        const item=l.notebook.look(r.wing,k==='previous'?-1:k==='following'?1:0);
+        if(item){
+          person.work=1;person.rest=0;
+          if(k==='study'){
+            const response=[item.amount>=50?'这么大的鱼，得用两只手抱！':'看，它在石头后面转弯呢。','花开的时候，它也会来我的菜园。',
+              '明年春天，给我留几粒种子吧。','我在山里见过同样的刻纹。','这块石头里藏着好多颜色。','我还记得那天你跑得有多快！'];
+            const visitor=npcs.find(n=>n.key===r.host);
+            hint(item.title+' · '+visitor.name+'「'+response[r.wing]+'」');
+          }
+        }
+        save();return;
+      }
+      if(k.startsWith('below')){
+        const i=Number(k[5]);leave();e.cave.enterBranch(i,'side');return;
+      }
+      if(k==='nebula'){state.star=((state.star||0)+1)%3;sound('knock');return;}
+      if(k==='comet'){
+        if(state.star!==2){hint('星轨还没有交叠。');return;}
+        l.notebook.note('comet','掌心的流星','在流星花园接住一片星尘',0,4);
+        state.spark=1.41;sound('chime');save();return;
+      }
+      if(k==='glide'){leave(null,true);return;}
+      if(k==='wall'){send('travelAlbum');return;}
+      if(k==='paint'){l.notebook.style=(l.notebook.style+1)%3;sound('rustle');save();return;}
+      if(k==='cabinet'||k==='display'){
+        const all=[...l.memories];
+        if(!all.length){hint('先从村里带回一件纪念品吧。');return;}
+        if(k==='cabinet'||!all[state.selection])state.selection=((state.selection??-1)+1)%all.length;
+        const id=all[state.selection];
+        if(k==='display')l.decorate(id,0);
+        hint(l.find(id).label);sound('knock');save();return;
+      }
       if(k==='outside'){leave();return;}
       if(k==='up'){enter(rooms[r.parent]);return;}
       const next=(v,id='pick')=>{m.step=v;sound(id);state.spark=.44;};
@@ -341,6 +418,7 @@
       const m=posOf();
       state.heat=max(0,state.heat-dt*(r.key==='bake'?.31:.16));
       if(r.key==='forge'&&m.step===2&&!state.heat)m.step=1;
+      if(r.key==='coach'&&g.z>3.37&&l.sagas.coach?.age>0&&l.sagas.coach.age<9)g.z=3.25;
       if(g.speed>.06)state.hidden=false;
       if(r.key==='farm'&&m.step===2){
         state.still=dist(g,r.uses[2])<1.64&&g.speed<.13&&!g.honk?state.still+dt:0;
@@ -374,7 +452,7 @@
     function snapshot(){
       return {memo,stops:stops.map(a=>a.day),water:state.water,veil:state.veil,end:state.end,
         inside:state.active&&{key:state.active.key,x:g.x,z:g.z,yaw:g.yaw,heat:state.heat,cargo:state.cargo,age:state.elapsed,
-          ore:state.ore,reply:state.reply,blink:state.blink,library:state.library,alarm:state.alarm,hidden:state.hidden}};
+          star:state.star,ore:state.ore,reply:state.reply,blink:state.blink,library:state.library,alarm:state.alarm,hidden:state.hidden}};
     }
     function restore(o){
       if(!o)return;
@@ -389,17 +467,21 @@
       state.end=o.end===true;rail.x=P.furnace.x-.1-(state.end?8.27:0);
       const a=o.inside;
       if(!a||!Object.hasOwn(rooms,a.key)||!ready())return;
-      const r=rooms[a.key];if(dist(g,r.door)>10)return;
+      const r=rooms[a.key];const q=l.sagas;
+      const home=r.key==='den'?l.home.built('den'):r.key==='sky'?(q.complete(2)&&q.points.gate):
+        r.key==='coach'?(q.coach&&q.stations[q.coach.from]):r.door;
+      if(!home||dist(g,home)>10)return;
       enter(r,true);
       if(Number.isFinite(a.x+a.z)&&pass(a.x,a.z)){g.x=a.x;g.z=a.z;}
       if(Number.isFinite(a.yaw))g.yaw=a.yaw;
       state.heat=value(a.heat,1.4);state.elapsed=value(a.age,1e7);
       state.ore=Math.floor(value(a.ore,2));state.reply=Math.floor(value(a.reply,2));
+      state.star=Math.floor(value(a.star,2));
       state.library=Math.floor(value(a.library,3));state.blink=value(a.blink,7);
-      state.alarm=value(a.alarm,5);state.hidden=!!a.hidden&&(r.key==='post'||r.key==='inn');
+      state.alarm=value(a.alarm,5);state.hidden=!!a.hidden&&(r.key==='post'||r.key==='inn'||r.key==='coach');
       if(['red','gold','grain','root','shoe'].includes(a.cargo))state.cargo=a.cargo;
     }
     return Object.assign(state,{doors,doorsByKey,rooms,memo,stops,ivy,rail,hatch,coals,person,actions,use,pass,route,
-      leave,tick,fan,noise,save:snapshot,restore,posOf});
+      enter,leave,tick,fan,noise,save:snapshot,restore,posOf});
   };
 })(globalThis.Trail);

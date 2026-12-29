@@ -173,10 +173,25 @@
         pole(truck,ink,x,.27,d*.502,.221,.122).rotation.x=PI/2;
         ball(truck,gold,x,.27,d*.58,.062);
       }
-      const stones=[-1,0,1,2].map((i)=>ball(truck,i?gold:0x67667b,i*.29-.15,.861,0,.165));
-      return ()=>{
-        truck.visible=step(4)===0;truck.position.y=-s.weight*.025;
-        stones.forEach((a,i)=>{a.visible=i<s.weight;a.scale.setScalar(i<s.heavy?.24:.154);});
+      const stones=Array.from({length:4},(_,i)=>ball(truck,0xe5a344,i*.294-.42,.861,0,.159));
+      const lumps=[-.275,.275].map(x=>ball(truck,0x5f6379,x,.922,.04,.254));
+      const frame=node(o,0,0,-.73),beam=node(o,0,1.86,-.61);
+      for(const s of [-1,1])pole(frame,wood,1.33*s,1.08,0,.086,2.16);
+      box(beam,oak,0,0,0,3.22,.167,.21);
+      for(let i=1;i<=3;i++)box(frame,cream,1.33,2.04-i*.19,.108,.254,.066,.072);
+      const latch=box(o,teal,1.33,2.04,-.55,.181,.126,.147);
+      for(const x of [-1.04,1.04])cord(beam,[x,0,0],[x,-.974,.372],.029,dark);
+      T.bakeScenery(beam);T.bakeScenery(frame);
+      return t=>{
+        const visible=step(4)===0,failed=v.jam&&!s.weight;
+        frame.visible=beam.visible=truck.visible=latch.visible=visible;
+        if(!visible)return;
+        const w=failed?3+v.tilt:s.weight,h=failed?(w===3?0:Math.floor(w/2)):s.heavy;
+        const tilt=(w===3&&!h?-.21:(w-3)*.068)+(failed?.054*sin(14*t):0);
+        beam.rotation.z=tilt;latch.position.y=2.04-w*.19;
+        truck.position.y=.245-w*.069;truck.rotation.z=tilt*.51;
+        stones.forEach((p,i)=>{p.visible=i<w-h*2;p.position.x=(i-(w-h*2-1)*.5)*.32-(h?.297:0);});
+        lumps.forEach((p,i)=>{p.visible=i<h;p.position.x=h===1?.297:i*.55-.275;});
       };
     });
     zone(P.hoist,o=>{
@@ -347,8 +362,33 @@
       const relic=['Honey','PropLetter','Bell','Bell','Nut','Bird','Camera','Lily'].map((id,i)=>
         prop(history,id,0,1.023,0,i===5?.56:.75));
       const awards=origins.map(q=>ball(q,gold,.49,.382,.481,.117,.147,.047));
+      const planters=node(o),arcade=node(o),crown=node(o);
+      for(const d of [-1,1]){
+        const pot=node(planters,d*3.31,.075,.72);
+        pole(pot,wood,0,.25,0,.361,.47);pole(pot,oak,0,.49,0,.4,.105);
+        flowers(node(pot,0,.506,0),d<0?pink:iris);
+        for(let n=0;n<7;n++){
+          const b=n*PI/12;
+          box(arcade,n%2?oak:gold,d*3.5*cos(b),2.83+1.385*sin(b),-.83,.19,.48,.25).rotation.z=d*Math.atan2(3.5*sin(b),1.385*cos(b));
+        }
+        for(let i=0;i<3;i++){
+          const x=d*(1.31+i*.51);
+          box(crown,teal,x,3.07,-1.04,.445,.48,.096);
+          ball(crown,gold,x,3.12,-.98,.091,.114,.061);
+        }
+      }
+      mesh(crown,ring,gold,0,3.63,-.88,.618,.618,.618);
+      for(let i=0;i<8;i++)box(crown,cream,0,3.63,-.886,.067,1.098,.116).rotation.z=i*PI/8;
+      ball(crown,teal,0,3.63,-.789,.263,.26,.149);
+      for(const wing of [planters,arcade,crown])T.bakeScenery(wing);
+      let check=-1;
       T.bakeScenery(fixed);T.bakeScenery(old);
       return t=>{
+        if(t>=check||t<check-1){
+          check=t+.83;
+          const stage=game.notebook.stage();
+          planters.visible=stage>=1;arcade.visible=stage>=2;crown.visible=stage>=3;
+        }
         const watch=dist(g,body)<4;
         body.yaw=T.turn(body.yaw,watch?T.angle(body,g):1.73,.098);
         body.waveMix=watch?.89:0;body.workMix=watch?0:.71;scholar(t);
@@ -484,6 +524,7 @@
     const frolic=T.frolicView(scene,game,k);
     const meadow=T.commonsView(scene,game,k);
     const halls=game.halls=T.roomsView(scene,game,k);
-    return t=>{for(const draw of all)draw(t);frolic(t);meadow(t);halls.outside(t);};
+    const routes=T.sagasView(scene,game,k);
+    return t=>{for(const draw of all)draw(t);frolic(t);meadow(t);routes(t);halls.outside(t);};
   };
 })(globalThis.Trail,THREE);

@@ -1,4 +1,4 @@
-if(typeof module==='object'&&module.exports){require('./commons.js');require('./rooms.js');require('./fabric.js');require('./frolic.js');require('./almanac.js');require('./museum.js');require('./journeys.js');require('./neighbours.js');require('./trails.js');require('./plumage.js');require('./community.js');require('./stories.js');require('./seasons.js');require('./homestead.js');require('./legacy.js');}
+if(typeof module==='object'&&module.exports){require('./sagas.js');require('./notebook.js');require('./commons.js');require('./rooms.js');require('./fabric.js');require('./frolic.js');require('./almanac.js');require('./museum.js');require('./journeys.js');require('./neighbours.js');require('./trails.js');require('./plumage.js');require('./community.js');require('./stories.js');require('./seasons.js');require('./homestead.js');require('./legacy.js');}
 (function(T){
   'use strict';
   const {dist,pos,wet,clamp}=T;
@@ -113,7 +113,7 @@ if(typeof module==='object'&&module.exports){require('./commons.js');require('./
     const feedback=moments(goose,deliver,()=>cave.active);
     function send(kind,p,v,n){
       if(kind==='reward'){feedback.offer(p,v,n);return;}
-      if(kind==='landed'){museum.record(p);feedback.landFish(p);return;}
+      if(kind==='landed'){museum.record(p);notebook.fish(p);feedback.landFish(p);return;}
       if(kind==='secret'){
         const key=p[0],all=life.stamps.size===T.secrets.length;
         const special=['roam','bridge','friend','gallery','loot','mischief','express','sunrise'].includes(key);
@@ -264,7 +264,7 @@ if(typeof module==='object'&&module.exports){require('./commons.js');require('./
       if(goose.honk>(life.display>.25?.21:.13))return;
       if(legacy.call()){goose.honk=.74;send('sound','honk');return;}
       life.call();trip.skill(true);goose.streak=time-(goose.lastCall??-10)<1.6?Math.min(3,goose.streak+1):0;goose.lastCall=time;
-      body.chirp();stories.call();home.call(false);journeys.call(false);almanac.call();frolic.call();
+      body.chirp();stories.call();home.call(false);journeys.call(false);almanac.call();frolic.call();sagas.call();
       if(life.display>.25){
         send('sound','hiss');
         for(const n of npcs){
@@ -331,7 +331,7 @@ if(typeof module==='object'&&module.exports){require('./commons.js');require('./
       if(goose.minnow&&!goose.minnow.cooked&&dist(goose,rooms.coals)<3)return [rooms.coals];
       if(journeys.voyage||home.held||life.ride||goose.minnow||trip.roof.on)return [];
       const list=[];
-      commons.actions(list);rooms.actions(list);
+      commons.actions(list);rooms.actions(list);sagas.actions(list);
       if(frolic.actions(list))return list;
       neighbours.actions(list);journeys.actions(list);museum.actions(list);almanac.actions(list);
       if(goose.holding){
@@ -351,6 +351,7 @@ if(typeof module==='object'&&module.exports){require('./commons.js');require('./
     function reach(p){return p.range||1.42;}
     function action(p){
       if(!p||dist(goose,p)>reach(p)+.18)return false;
+      if(p.saga){pending=null;goose.route=[];sagas.use(p);return true;}
       if(p.roomAct){pending=null;goose.route=[];rooms.use(p);return true;}
       if(p.localLife){commons.use(p);return true;}
       if(goose.minnow)return snap();
@@ -470,7 +471,7 @@ if(typeof module==='object'&&module.exports){require('./commons.js');require('./
     function walk(x,z,run=false,quiet=false){
       goose.rush=!!(run&&(x||z));goose.quiet=quiet;manual=x||z?{x,z}:null;fast=run;shy=quiet;
       if(manual&&trip.outing.climb)trip.outing.climb=null;
-      if(manual){journeys.visit=null;feedback.interrupt();life.interrupt();goose.route=[];pending=null;}
+      if(manual){sagas.approach=null;journeys.visit=null;feedback.interrupt();life.interrupt();goose.route=[];pending=null;}
     }
     function player(dt){
       goose.quiet=shy||body.low;
@@ -721,7 +722,7 @@ if(typeof module==='object'&&module.exports){require('./commons.js');require('./
       }
     }
     function tick(dt){
-      advance(dt);
+      advance(dt);sagas.tick(dt);notebook.tick(dt);
       feedback.tick(dt,cave.active,!!manual||goose.speed>.55);
     }
     function advance(dt){
@@ -758,6 +759,7 @@ if(typeof module==='object'&&module.exports){require('./commons.js');require('./
           }
           n.seat=null;if(!n.focus&&!n.carrying&&n.mode!=='chase')resume(n);
         }
+        if(home.visit(n,dt,follow))continue;
         n.elapsed=(n.elapsed||0)+dt;
         const distance=dist(n,goose);
         const cadence=distance<19?0:distance<62?.1:distance<132?.2:.36;
@@ -811,6 +813,8 @@ if(typeof module==='object'&&module.exports){require('./commons.js');require('./
     const almanac=life.almanac=T.almanac({...context,done});
     const frolic=life.frolic=T.frolic({...context,complete,destinations});
     const commons=life.commons=T.commons({...context,setHome}),rooms=life.rooms=T.rooms(context);
+    const notebook=life.notebook=T.notebook(context),sagas=life.sagas=T.sagas({...context,go,
+      wait(hour){time+=(hour-life.clock+480)%480;life.setSky();legacy.refresh();}});
     Object.assign(map,{wet:nature.wet,floor:nature.floor,footing:nature.footing,blocks:(x,z,m)=>frolic.blocks(x,z,m)||trails.blocks(x,z,m)||stories.blocks(x,z,m)||legacy.blocks(x,z,m)});
     const allItems=Object.values(items), verbs=Object.values(sites).filter(p=>p.verb);
     for(const n of npcs)n.owned=allItems.filter(o=>o.owner===n);
@@ -827,7 +831,7 @@ if(typeof module==='object'&&module.exports){require('./commons.js');require('./
     function save(){
       const l=life;
       const location=rooms.active?rooms.returnAt:rooms.ride?rooms.rideStart:cave.active||(!trip.roof.on&&trip.flight&&map.blocked(goose.x,goose.z)?map.near(goose,false)||goose:goose);
-      return {version:2,rooms:rooms.save(),commons:commons.save(),frolic:frolic.save(),almanac:almanac.save(),museum:museum.save(),journeys:journeys.save(),neighbours:neighbours.save(),trails:trails.save(),legacy:legacy.save(),home:home.save(),stories:stories.save(),nature:nature.save(),plumage:body.save(),community:social.save(),records:feedback.records(),ecology:eco.save(),expedition:trip.save(),time,tracked,x:location.x,z:location.z,done:[...done],held:goose.holding?.id??frolic.loose.find(q=>q.item&&!q.gone)?.item.id,
+      return {version:2,sagas:sagas.save(),notebook:notebook.save(),rooms:rooms.save(),commons:commons.save(),frolic:frolic.save(),almanac:almanac.save(),museum:museum.save(),journeys:journeys.save(),neighbours:neighbours.save(),trails:trails.save(),legacy:legacy.save(),home:home.save(),stories:stories.save(),nature:nature.save(),plumage:body.save(),community:social.save(),records:feedback.records(),ecology:eco.save(),expedition:trip.save(),time,tracked,x:location.x,z:location.z,done:[...done],held:goose.holding?.id??frolic.loose.find(q=>q.item&&!q.gone)?.item.id,
         incidents:npcs.map(n=>n.incidents),opened:map.lock.open,slots:l.slots.slice(),
         ...Object.fromEntries(['memories','stamps','food','friends','bridges','seen'].map(k=>[k,[...l[k]]]))};
     }
@@ -858,9 +862,9 @@ if(typeof module==='object'&&module.exports){require('./commons.js');require('./
       // Repair the pre-22 gap where a cave chest could be the tenth keepsake.
       if(life.memories.size>=10)life.stamps.add('loot');
       if(Array.isArray(data.slots))life.slots.forEach((_,i)=>{if(life.memories.has(data.slots[i]))life.slots[i]=data.slots[i];});
-      home.restore(data.home);legacy.restore(data.legacy);life.foundWatch=done.has('watch');life.setSky();neighbours.restore(data.neighbours);journeys.restore(data.journeys);museum.restore(data.museum);almanac.restore(data.almanac);frolic.restore(data.frolic);commons.restore(data.commons);rooms.restore(data.rooms);return true;
+      home.restore(data.home);legacy.restore(data.legacy);life.foundWatch=done.has('watch');life.setSky();neighbours.restore(data.neighbours);journeys.restore(data.journeys);museum.restore(data.museum);almanac.restore(data.almanac);frolic.restore(data.frolic);commons.restore(data.commons);notebook.restore(data.notebook);sagas.restore(data.sagas);rooms.restore(data.rooms);if(rooms.active?.key!=='coach')sagas.coach=null;return true;
     }
-    return {quality,commons,rooms,frolic,almanac,museum,journeys,neighbours,trails,legacy,home,stories,nature,body,social,trip,cave,eco,beak,feedback,snap,nip,map,goose,npcs,items,sites,done,life,save,restore,rest,releaseItem(){pending=null;goose.route=[];drop();},nearest,actions,go,walk,honk,use,tick,guide,see,reach,
+    return {quality,notebook,sagas,commons,rooms,frolic,almanac,museum,journeys,neighbours,trails,legacy,home,stories,nature,body,social,trip,cave,eco,beak,feedback,snap,nip,map,goose,npcs,items,sites,done,life,save,restore,rest,releaseItem(){pending=null;goose.route=[];drop();},nearest,actions,go,walk,honk,use,tick,guide,see,reach,
       track(id){tracked=id;},get tracked(){return tracked;},get time(){return time;},
       get bell(){return bell;},get scatter(){return scatter;},get spray(){return spray;}};
   }

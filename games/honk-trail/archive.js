@@ -87,10 +87,11 @@
 
   // Keep each JPEG independent. Read the old title-keyed album in place.
   T.photoShelf=function(storage,name){
-    const photos=new Map(),prefix=name+'.photo.',legacy=name+'.postcards';
-    function add(id,title,src){
+    const moments=new Map(),photos=new Map(),prefix=name+'.photo.',legacy=name+'.postcards';
+    function add(id,title,src,shot){
+      const captured=id.startsWith(prefix+'memory-');
       if(typeof title==='string'&&typeof src==='string'&&src.startsWith('data:image/jpeg;base64,'))
-        photos.set(id,{title,src});
+        (captured?moments:photos).set(captured?id.slice((prefix+'memory-').length):id,{title,src,shot});
     }
     try{
       const old=JSON.parse(storage.getItem(legacy));
@@ -103,7 +104,7 @@
         try{
           for(let i=0;i<storage.length;i++){
             const k=storage.key(i);if(!k?.startsWith(prefix))continue;
-            const a=JSON.parse(storage.getItem(k));add(k,a.title,a.src);
+            const a=JSON.parse(storage.getItem(k));add(k,a.title,a.src,a.shot);
           }
         }catch{}
       }
@@ -118,23 +119,26 @@
           r.onsuccess=()=>{
             const row=r.result;
             if(!row){resolve();return;}
-            add(row.key,row.value.title,row.value.src);row.continue();
+            add(row.key,row.value.title,row.value.src,row.value.shot);row.continue();
           };
         };
       }catch{resolve();}
     });
-    async function put(title,src){
-      const id=prefix+Date.now()+'-'+Math.random().toString(36).slice(2);
-      add(id,title,src);await ready;
+    async function put(title,src,card,shot){
+      const id=card?prefix+'memory-'+card:prefix+Date.now()+'-'+Math.random().toString(36).slice(2);
+      add(id,title,src,shot);await ready;
+      // A cursor opened at startup can finish after the first new record.
+      if(card)add(id,title,src,shot);
       if(db)try{
         await new Promise((resolve,reject)=>{
           const tx=db.transaction('album','readwrite');
           tx.oncomplete=resolve;tx.onerror=tx.onabort=reject;
-          tx.objectStore('album').put({title,src},id);
+          tx.objectStore('album').put({title,src,shot},id);
         });return;
       }catch{}
-      storage.setItem(id,JSON.stringify({title,src}));
+      // Reserve room for game saves when IndexedDB is unavailable.
+      if(!card||moments.size<=12)storage.setItem(id,JSON.stringify({title,src,shot}));
     }
-    return {photos,ready,put};
+    return {photos,moments,ready,put};
   };
 })(globalThis.Trail);

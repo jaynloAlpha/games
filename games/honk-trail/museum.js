@@ -92,6 +92,7 @@
           const c=missing();
           if(!c){cue(m.relics===255?'八件古物都修好了。':'八方故事各有一块残件，带回来和旧仓的底座拼合。');return;}
           m.relics|=1<<c.i;m.display=c.i;m.study=5;
+          l.notebook?.note('relic'+c.i,c.relic,c.history,0,3);
           celebrate(p,'gold');cue(c.relic+' · '+c.history);return;
         }
         case 'water':{
@@ -137,6 +138,7 @@
       a.focus=!flight&&a.lift<.1&&g.quiet&&g.speed<.18&&r<4.33?a.focus+dt:0;
       if(a.focus>1.31){
         m.specimens|=1<<a.i;
+        l.notebook?.note('rare'+a.i,a.label,'在野外目击',0,a.i%2?-1:1);
         send('reward','wildlife',3,{key:a.id,at:a});cue('珍稀访客 · '+a.label);save();
       }
     }

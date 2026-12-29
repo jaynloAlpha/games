@@ -444,7 +444,7 @@
           spot.visible=c.available(p)&&T.dist(g,p)<6.7;
           spot.position.y=p.h+.38+.061*sin(3*t);
         });
-        if(p.kind==='exit'||p.kind==='home'||p.kind==='slide'){
+        if(p.kind==='exit'||p.kind==='home'||p.kind==='slide'||p.kind==='side'){
           const door=group(a);
           if(p.kind==='exit'){
             for(const side of [-1,1]){
@@ -456,7 +456,7 @@
             for(let j=0;j<4;j++)ring(door,j%2?gem:gold,j*.19,.47+j*.064);
             animate.push(t=>{door.visible=c.available(p);door.rotation.y=t;door.scale.y=.9+.24*sin(t*3);});
           }
-        }else if(p.kind==='valve'||p.kind==='fork'||p.kind==='inlet'){
+        }else if(p.kind==='aqueduct'||p.kind==='valve'||p.kind==='fork'||p.kind==='inlet'){
           for(let j=0;j<3;j++)disk(a,[wall,bronze,wood][j],.14+.22*j,.72-.155*j,.25);
           const crank=part(a,'Crank',0,.94,.16,.86);
           crank.rotation.x=-.44;

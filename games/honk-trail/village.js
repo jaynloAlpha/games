@@ -76,6 +76,7 @@
     $('book').classList.add('unread');
   }
   function event(kind,p,value,amount){
+    if(kind==='travelAlbum'){travelAlbum();return;}
     if(kind==='field'){tip(p,value||2.2);return;}
     if(kind==='atlas'){worldAtlas();return;}
     if(kind==='base'){collection(true);return;}
@@ -108,6 +109,12 @@
       if(game.cave.active||resetting)return;
       let shot;
       try{shot=view.postcard(title.startsWith('石泉合照'),title.startsWith('旧渡口'),festival);}catch{tip('明信片没拍成，游戏进度已保留');return;}
+      if(festival){
+        game.notebook.festival();
+        const queue=game.notebook.pending,i=queue.indexOf('reunion');
+        if(i!==-1)queue.splice(i,1);
+        shelf.put(title,shot,'reunion',game.notebook.cards.get('reunion')?.shot).catch(()=>{});save();
+      }
       shelf.put(title,shot).catch(()=>tip('这张照片暂存在本次游戏，请从明信片另存。',4));
       albumBoard();mark();
     });
@@ -233,6 +240,102 @@
   window.addEventListener('pagehide',save);
   document.addEventListener('visibilitychange',()=>{if(document.hidden){release();save();}});
   let page=0,lastShelf=0,unfinished=false;
+  // The image comes from the frame already drawn. Limit readbacks to events,
+  // cap resolution, and keep compression and IndexedDB writes off the render path.
+  let thumbnail;
+  function expose(){
+    const todo=game.notebook.pending;
+    if(!todo.length)return;
+    const ids=todo.splice(0);
+    try{
+      const c=thumbnail??=document.createElement('canvas');
+      const w=canvas.width,h=canvas.height;
+      c.width=Math.max(1,Math.round(w*512/Math.max(w,h)));
+      c.height=Math.max(1,Math.round(h*512/Math.max(w,h)));
+      c.getContext('2d').drawImage(canvas,0,0,c.width,c.height);
+      const entries=ids.map(id=>game.notebook.cards.get(id)).filter(Boolean);
+      c.toBlob(blob=>{
+        if(!blob)return;
+        const reader=new FileReader();
+        reader.onload=()=>{
+          for(const row of entries)if(game.notebook.cards.get(row.key)===row)
+            shelf.put(row.title,reader.result,row.key,row.shot).catch(()=>{});
+        };
+        reader.readAsDataURL(blob);
+      },'image/jpeg',.81);
+    }catch{/* A restricted browser can still keep the written record. */}
+  }
+  function element(parent,tag,words,cls){
+    const o=document.createElement(tag);
+    if(words!=null)o.textContent=words;
+    if(cls)o.className=cls;
+    parent.append(o);return o;
+  }
+  function travelAlbum(group=-2){
+    const b=game.notebook;
+    panel('我的足迹','<div class="tabs" id="byKind"></div><div id="scraps"></div>','album',game.rooms.active?households:()=>fieldbook());
+    ['全部','旅途',...b.titles].forEach((title,i)=>{
+      const tag=element($('byKind'),'button',title);tag.setAttribute('aria-pressed',group===i-2);
+      tag.onclick=()=>travelAlbum(i-2);
+    });
+    const cards=[...b.cards.values()].reverse().filter(q=>group===-2||q.group===group);
+    const biggest=b.cards.get('biggest');
+    if(group===-2&&biggest){
+      const match=cards.find(q=>q.group===0&&q.amount===biggest.amount&&biggest.how.startsWith(q.title+' · '));
+      if(match)cards.splice(cards.indexOf(biggest),1);
+    }
+    if(!cards.length)element($('scraps'),'p','从一次偶遇开始吧。捉到鱼、找到旧物、第一次飞过雪线，都会在这里留下记录。');
+    for(const q of cards){
+      const article=element($('scraps'),'article'),photo=shelf.moments.get(q.key);
+      if(photo&&photo.shot===q.shot){
+        const im=element(article,'img');im.alt=q.title;im.loading='lazy';im.decoding='async';im.src=photo.src;
+        const btn=element(article,'button','另存照片');
+        btn.onclick=()=>download('honk-'+q.key+'.jpg',photo.src);
+      }
+      const text=element(article,'div');
+      element(text,'small','第 '+q.day+' 天　'+q.season+' · '+q.phase+' · '+q.weather);
+      element(text,'strong',q.group===0&&biggest?.amount===q.amount?'个人纪录 · '+q.title:q.title);
+      element(text,'p',q.how);
+      element(text,'small',q.place+(q.who?'　同行 · '+q.who:''));
+    }
+  }
+  function routeBook(){
+    const a=game.sagas;
+    panel('山谷纪行','<div id="expeditions"></div>','map',adventureBook);
+    for(const [i,title] of a.names.entries()){
+      const card=element($('expeditions'),'article',null,'journeyCard'),p=a.next(i);
+      element(card,'strong',(a.complete(i)?'✓　':'')+title);
+      element(card,'p',a.hint(i));
+      const links=element(card,'div',null,'routeLinks');
+      for(const [n,q] of a.stops[i].entries()){
+        const button=element(links,'button',(a.visited(i,n)?'✓ ':'')+q.label,q===p?'gold':'');
+        button.onclick=()=>{
+          if(g.holding||g.minnow||L.ride||game.home.held||game.frolic.busy()||game.journeys.voyage||game.rooms.ride)
+            return tipAfterClose('先把手头的事情放下，再出发。');
+          close();a.travel(q);
+        };
+      }
+      if(!a.complete(i))hintSteps(card,depth=>a.hint(i,depth));
+    }
+  }
+  function hintSteps(parent,get){
+    const tip=element(parent,'p',null,'fine'),next=element(parent,'button','想一想');
+    let depth=0;tip.hidden=true;
+    next.onclick=()=>{
+      tip.hidden=false;tip.textContent=get(++depth);
+      if(depth===2)next.hidden=true;else next.textContent='查看具体解法';
+    };
+  }
+  function clueBook(){
+    const j=game.journeys;
+    panel('长卷线索','<div id="expeditions"></div>','map',adventureBook);
+    for(const c of j.chapters){
+      if(j.done(c.i))continue;
+      const row=element($('expeditions'),'article',null,'journeyCard');
+      element(row,'strong',c.name);element(row,'p',j.hint(c.i));
+      hintSteps(row,depth=>j.hint(c.i,depth));
+    }
+  }
   function section(title,album=false){
     const buttons=album
       ?[['山野珍藏',()=>fieldbook(lastShelf)],['芦苇收藏 '+L.memories.size+'/'+(L.treasures.length+T.caveRelics.length),()=>collection(false)]]
@@ -247,6 +350,7 @@
         p.append(title,'　',b,img);$('pages').append(p);
       }
     }]);
+    buttons.push(['我的足迹',()=>travelAlbum()]);
     buttons.forEach(([label,click],i)=>{
       const b=document.createElement('button');b.textContent=label;b.onclick=click;
       const names=album?['山野珍藏','芦苇收藏册','旅途相册']:['捣蛋手册','秘密印章','旅途相册'];
@@ -264,7 +368,8 @@
   }
   function adventureBook(){
     const a=game.journeys;
-    panel('八方长卷','<p id="season"></p><div class="grid" id="chapters"></div>','map',atlas);
+    panel('八方长卷','<div class="routeLinks"><button class="gold" id="sagaBook">山谷纪行</button><button id="clueBook">长卷线索</button><button id="tripBook">我的足迹</button></div><p id="season"></p><div class="grid" id="chapters"></div>','map',atlas);
+    $('sagaBook').onclick=routeBook;$('clueBook').onclick=clueBook;$('tripBook').onclick=()=>travelAlbum();
     $('season').textContent=game.almanac.report();
     for(const c of a.chapters){
       const p=a.where(c.i),done=a.done(c.i);
@@ -511,6 +616,14 @@
       }
       if(!L.memories.size)button('去找第一件纪念品',()=>{close();game.go(L.treasures.reduce((a,c)=>T.dist(g,a)<T.dist(g,c)?a:c),true);});
     }else if(tab===2){
+      line('给老朋友留一张椅子。');
+      const guests=element(p,'div',null,'routeLinks');
+      game.npcs.forEach((n,i)=>{
+        if(!n.memory.good&&i!==9)return;
+        button((game.notebook.guest===i?'送别 ':'请来 ')+n.name,()=>{
+          game.notebook.guest=game.notebook.guest===i?-1:i;save();yard(tab);
+        },guests);
+      });
       line('找到它喜欢的纪念品就能请它做客。结识后可在地图里选为随行伙伴，到谜题旁嘎叫请它帮忙。');
       for(const s of trip.towns.all){
         const i=s.i,ok=h.guestOK(i);
@@ -525,6 +638,10 @@
           b.disabled=!ok(i);
         });
       }
+      line('庭院配色');
+      ['松石','枫叶','蓝铃'].forEach((name,i)=>button((game.notebook.style===i?'✓ ':'')+name,()=>{
+        game.notebook.style=i;save();yard(tab);
+      }));
       const m=game.museum;
       for(const [k,label,names,locks] of [['hat','帽子',m.hatNames,['','开馆','观察珍稀访客','修复古物']],['scarf','围巾',m.scarfNames,['','采集植物','抓鱼','修水车或唤醒蜂后','记录珍稀访客或点亮星台']]]){
         line(label);
@@ -643,6 +760,7 @@
       if(game.legacy.invited)button('山谷归家节',returnHome,'gold');
       button('三处洞天　'+game.cave.sites.filter(p=>game.cave.done(p.i)).length+'/3',caveBook);
       button('登门拜访',households);
+      button('山谷纪行',routeBook);
       button('遗迹与宝箱　'+trip.explore.badges.size+'/16',()=>fieldbook());
     }
     const markers=[];
@@ -804,9 +922,22 @@
       bells:'先碰亮起来的钟。最后一声回音要靠你自己。',
       forge:'装炭后鼓风。铁块变得橙亮时锻打，趁热淬火。',duct:'水闸控制着出料口。',
       library:'星图有三颗星。轻步走到相同颜色的书架，管理员很怕吵。',
-      archive:'把天球仪转到星轨交会的地方。'
+      archive:'把天球仪转到星轨交会的地方。',
+      foyer:'每道门都有一枚展区徽记。左右两侧的圆台可以翻阅藏品。',
+      den:'翻看藏品，换一件纪念品放在鹅窝。相片墙会打开旅行相册。',
+      sky:'花园里散落着几段星轨。观星台下有股向上的风。',
+      coach:'车票在左边，行李舱在右边。转动拨盘选择终点，拉汽笛开车。到站后从下方出门。'
     };
-    panel(r.name,'<p>'+clue[r.key]+'</p><div id="places"><button id="doorBack">'+r.exit.word+'</button><button id="doorOut">回到户外</button></div>');
+    panel(r.name,'<p id="houseClue"></p><div id="places"><button id="doorBack"></button><button id="doorOut">回到户外</button></div>');
+    $('doorBack').textContent=r.exit.word;
+    const ride=game.sagas.coach;
+    $('houseClue').textContent=r.wing!==undefined?game.notebook.exhibits(r.wing).length+' 件展品。转动两侧的圆盘，查看下一件藏品。':
+      ride?game.sagas.stations[ride.from].label+' → '+game.sagas.stations[ride.to].label+'　'+clue.coach:clue[r.key];
+    if(r.wing!==undefined)element($('places'),'button','翻看记录').onclick=()=>travelAlbum(r.wing);
+    if(ride){
+      $('doorOut').hidden=true;
+      $('doorBack').disabled=ride.age>0&&ride.age<9;
+    }
     $('doorBack').onclick=()=>{close();game.go(r.exit,true);};
     $('doorOut').onclick=()=>{close();h.leave();};
   }
@@ -837,8 +968,10 @@
     $('exitCave').onclick=()=>{close();c.exit();};
     let depth=0;
     $('clue').onclick=()=>{
-      $('riddle').hidden=false;$('riddle').textContent=c.hint(depth++>0);
-      $('clue').textContent='再给一点提示';$('riddle').scrollIntoView({block:'nearest'});
+      const hints=['看看拱顶、桅杆和水线的相对高度。','留意两边回声的先后。','风能托住花，也会带走东西。'];
+      $('riddle').hidden=false;$('riddle').textContent=depth===1?hints[i]:c.hint(depth===2);
+      depth++;$('clue').textContent=depth===1?'再给一点提示':'查看具体解法';
+      $('clue').hidden=depth===3;$('riddle').scrollIntoView({block:'nearest'});
     };
     const canvas=$('map'),ctx=canvas.getContext('2d'),x=p=>472+p.x*18,z=p=>500+p.z*17;
     ctx.fillStyle=['#153641','#312539','#173936'][i];ctx.fillRect(0,0,970,608);
@@ -902,6 +1035,7 @@
     place('chronicles','map','八方长卷',adventureBook);
     place('caves','cave','三处洞天',caveBook);
     place('households','home','登门拜访',households);
+    place('sagas','map','山谷纪行',routeBook);
     place('puzzles','puzzle','山道谜题',()=>worldAtlas(false,true));
     place('ruins','box','遗迹与宝箱',()=>fieldbook());
     place('launch','wing','乘风出村',()=>{
@@ -1302,7 +1436,7 @@
         }
         if(game.time+game.cave.clock+game.rooms.elapsed-lastSave>=4)save();
       }
-      view.render(dt,!playing,cover);if(playing)hud();
+      view.render(dt,!playing,cover);if(playing){expose();hud();}
     }
     requestAnimationFrame(frame);
   }

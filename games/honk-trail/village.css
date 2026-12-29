@@ -255,3 +255,13 @@ summary{line-height:44px;color:var(--pine);font-weight:700}
   html[data-device=tablet] #app.touch #places button{min-height:46px}
 }
 @media(prefers-reduced-motion:reduce){button{transition:none}}
+#scraps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(246px,100%),1fr));gap:14px;margin-top:12px}
+#scraps article,.journeyCard{background:#fff9e9;border:1px solid #d9c7a7;border-radius:14px;color:#46402e;padding:12px}
+#scraps article{position:relative;align-self:start}
+#scraps article>img{width:100%;height:auto;max-height:258px;object-fit:contain;background:#243447;display:block;border-radius:8px;margin-bottom:8px}
+#scraps article>button{position:absolute;top:18px;right:16px;font-size:12px;min-height:28px;padding:4px 9px}
+#scraps strong,.journeyCard strong{display:block;font-size:18px;margin-top:4px}
+#scraps small,.journeyCard .fine{color:#706048;font-size:13px}
+#scraps article p,.journeyCard p{margin:.35em 0 .55em;line-height:1.55}
+.journeyCard{margin-top:10px}.routeLinks{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:7px}
+#byKind{flex-wrap:wrap}.routeLinks button,#byKind button,.journeyCard button{font-size:14px;min-height:38px;padding:6px 11px}

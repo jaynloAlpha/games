@@ -79,6 +79,19 @@
     }
     T.bakeScenery(bouquet);
     const models=new Map();
+    const paints=[pine,0xbb4b27,0x4765a2];
+    function paint(o){
+      o.material=o.material.clone();
+      o.material.color.setHex(paints[l.notebook.style]).convertSRGBToLinear();
+      return o;
+    }
+    const welcomeMat=paint(box(yard,pine,-13.59,land(-13.59,22.71)+.052,22.71,1.23,.062,.96));
+    const border=node(yard,-13.59,land(-13.59,22.71)+.089,22.71);
+    for(const d of [-1,1]){
+      box(border,cream,d*.51,0,0,.054,.014,.96);
+      for(let i=-4;i<=4;i++)box(border,rope,d*.651,-.031,i*.1,.114,.036,.046);
+    }
+    T.bakeScenery(border);
     function piece(r){
       const root=node(yard),o=node(root);
       if(r.shape)prop(o,r.shape,0,.025,0,r.shape==='Boat'?.19:r.shape==='Bell'?.52:.94);
@@ -99,6 +112,44 @@
             ball(o,brass,x,y+.053,z,.086);
           }
         }
+      }else if(r.key==='pier'){
+        // A small spring feeds the garden jetty, even in the inland plots.
+        ball(o,0x59afbc,0,.085,.335,.962,.077,.754);
+        for(let j=0;j<16;j++){
+          const a=j*PI/8;
+          ball(o,j%2?0x908f83:0xb7a792,.946*sin(a),.123,.346+.723*cos(a),.175,.143,.157);
+        }
+        for(let i=0;i<5;i++)box(o,i%2?oak:wood,0,.179,-.957+i*.251,1.262,.175,.236);
+        for(const x of [-.561,.561])for(const z of [-.955,.067]){
+          pole(o,wood,x,.23,z,.098,.715);
+          pole(o,rope,x,.475,z,.114,.08);
+        }
+        prop(o,'Basket',-.36,.288,-.64,.512);
+        prop(o,'Lily',.52,.157,.56,.349);
+        root.fish=prop(root,'Trout',0,.267,.61,.634);
+      }else if(r.key==='channel'){
+        for(let i=0;i<9;i++){
+          const x=.126*cos(i*.623),z=(i-4)*.191;
+          ball(o,0x4d9eab,x,.093,z,.416,.067,.271);
+          for(const s of [-1,1])ball(o,i%2?0x899792:0xa49778,x+s*.407,.119,z,.148,.094+.032*sin(i),.126);
+          if(i%3===0)ball(o,cream,x+.12,.168,z,.02,.014,.079);
+        }
+        prop(o,'Lily',-.11,.154,.473,.412);
+      }else if(['hutch','duckhouse','den'].includes(r.key)){
+        const den=r.key==='den',width=den?1.76:1.18;
+        for(let i=0;i<5;i++)box(o,i%2?wood:oak,0,.129+i*.183,0,width,.191,1.104);
+        for(const d of [-1,1]){
+          const tile=paint(box(root,pine,width*.272*d,1.117,0,width*.729,.146,1.536));
+          tile.rotation.z=-d*.519;(root.trim??=[]).push(tile);
+        }
+        box(o,iron,0,.379,.577,.667,.764,.112);
+        ball(o,brass,.203,.481,.655,.063);
+        if(den){
+          box(o,wood,-.578,.886,.696,.128,.101,.312);
+          pole(o,brass,-.578,.713,.791,.109,.293);
+          ball(o,cream,-.578,.703,.791,.125,.118,.125);
+          ball(o,brass,-.578,.543,.791,.054);
+        }else root.pet=prop(root,r.key==='hutch'?'Rabbit':'Duck',0,0,.851,.728);
       }else if(r.key==='perch'){
         const perch=node(o);
         cord(perch,[-.19,0,0],[.04,1.43,-.12],.105,wood);
@@ -106,7 +157,8 @@
         box(o,oak,0,1.31,0,1.09,.095,.76);
         for(const d of [-1,1]){
           pole(o,wood,.388*d,1.64,0,.055,.656);
-          box(o,pine,0,1.94,d*.252,1.37,.116,.638).rotation.x=d*.48;
+          const tile=paint(box(root,pine,0,1.94,d*.252,1.37,.116,.638));
+          tile.rotation.x=d*.48;(root.trim??=[]).push(tile);
           cord(o,[d*.42,1.39,-.33],[d*.42,1.39,.33],.043,rope);
         }
         pole(o,brass,0,2.09,0,.063,1.44).rotation.z=PI/2;
@@ -221,6 +273,15 @@
       const obj=models.get(r.key)||piece(r);
       obj.visible=true;obj.position.set(r.x,land(r.x,r.z)+(preview?.14+.041*sin(t*4):0),r.z);
       obj.rotation.y=r.yaw;
+      if(obj.trim&&obj.style!==l.notebook.style){
+        obj.style=l.notebook.style;
+        for(const tile of obj.trim)tile.material.color.setHex(paints[obj.style]).convertSRGBToLinear();
+      }
+      if(obj.pet){
+        obj.pet.visible=h[r.key]>game.time;
+        obj.pet.position.x=.42*sin(t*1.6);obj.pet.position.y=.127*max(0,sin(t*7));obj.pet.rotation.y=cos(t*1.6);
+      }
+      if(obj.fish){obj.fish.visible=h.fishing>game.time;obj.fish.position.y=.25+.19*sin(t*5);obj.fish.rotation.y=t;}
       if(obj.spindle){
         obj.spindle.rotation.z=angle*2.1;
         obj.shuttle.position.x=.354+.237*sin(angle*9);
@@ -241,6 +302,11 @@
       yard.visible=dist(sites.nest,g)<36;
       parcel.visible=guide.visible=!!r;
       if(!yard.visible)return;
+      welcomeMat.visible=border.visible=l.notebook.guest>=0&&!h.built('mat')&&!h.built('patio');
+      if(welcomeMat.style!==l.notebook.style){
+        welcomeMat.style=l.notebook.style;
+        welcomeMat.material.color.setHex(paints[welcomeMat.style]).convertSRGBToLinear();
+      }
       laundry(t);repairs.visible=h.repaired;
       fixed.visible=h.available(h.bundle);tuft.visible=h.available(h.down);bouquet.visible=h.available(h.flowers);
       angle-=min(.1,t-last)*(h.spin?2.67:.21);last=t;

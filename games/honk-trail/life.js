@@ -145,7 +145,7 @@
     }
     function collect(o,fromCave=false){
       if(!memories.has(o.id)){
-        memories.add(o.id);
+        memories.add(o.id);l.notebook?.remember(o,fromCave);
         const completeSet=memories.size===treasures.length+T.caveRelics.length;
         if(!fromCave){
           send('burst',o,'gold');send('tip','收藏了'+o.label+'，可以带回鹅窝布置了');
@@ -493,6 +493,7 @@
       g.x-=1.19*Math.cos(yaw);g.z+=1.19*Math.sin(yaw);
     }
     function ability(){
+      if(l.sagas?.fan())return;
       if(l.rooms?.active){l.rooms.fan();return;}
       if(l.rooms?.ride)return;
       if(l.ride){brace(true);return;}

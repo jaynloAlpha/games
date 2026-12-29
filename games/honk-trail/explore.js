@@ -440,6 +440,7 @@
     function collect(q){
       if(samples.has(q.token))return;
       samples.add(q.token);spark(q,q.wet?'blue':'gold');
+      l.notebook?.sample(q);
       const first=q.token-q.token%6;
       const regionDone=[0,1,2,3,4,5].every(j=>samples.has(first+j));
       send('reward','sample',samples.size===48?5:regionDone?3:1,{at:q,full:samples.size===48});

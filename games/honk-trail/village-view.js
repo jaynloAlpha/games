@@ -221,29 +221,34 @@
     const troutSize=catchModel.scale.clone();
     const fishColors=[0xd5eeff,0xffaa78,0x6ac6ad,0xffc84b,0xd37830,0xfff5de,0xd582ff].map(c=>new G.Color(c).convertSRGBToLinear());
     const fins=[0x719ebe,0xed6545,0x488c87,0xff8431,0x884832,0x97e7ff,0x7049da].map(c=>new G.Color(c).convertSRGBToLinear());
-    const coatings=[];
-    catchModel.traverse(m=>{
-      if(!m.isMesh)return;
-      // Rotate around the bite, not the origin on the fish's belly.
-      m.geometry=m.geometry.clone().translate(.043,-.168,0);
-      const {color,position}=m.geometry.attributes,paint=new G.Color();
-      const skin=[],tail=[];
-      for(let i=0;i<color.count;i++){
-        paint.fromBufferAttribute(color,i);
-        const matches=a=>a&&Math.abs(a.r-paint.r)+Math.abs(a.g-paint.g)+Math.abs(a.b-paint.b)<.0001;
-        if(matches(enamel.MatEnamelFish))skin.push(i);
-        if(matches(enamel.MatEnamelFin))tail.push(i);
-      }
-      coatings.push(k=>{
-        for(const i of skin){
-          const v=T.smooth(-.13,.14,position.getY(i));
-          paint.copy(fishColors[k]).lerp(fins[k],v*.56).multiplyScalar(.72+v*.28);
-          color.setXYZ(i,paint.r,paint.g,paint.b);
+    function troutCoats(obj){
+      const coatings=[];
+      obj.traverse(m=>{
+        if(!m.isMesh)return;
+        // Rotate around the bite, not the origin on the fish's belly.
+        m.geometry=m.geometry.clone().translate(.043,-.168,0);
+        const {color,position}=m.geometry.attributes,paint=new G.Color();
+        const skin=[],tail=[];
+        for(let i=0;i<color.count;i++){
+          paint.fromBufferAttribute(color,i);
+          const matches=a=>a&&Math.abs(a.r-paint.r)+Math.abs(a.g-paint.g)+Math.abs(a.b-paint.b)<.0001;
+          if(matches(enamel.MatEnamelFish))skin.push(i);
+          if(matches(enamel.MatEnamelFin))tail.push(i);
         }
-        for(const i of tail)color.setXYZ(i,fins[k].r,fins[k].g,fins[k].b);
-        color.needsUpdate=true;
+        coatings.push(k=>{
+          for(const i of skin){
+            const v=T.smooth(-.13,.14,position.getY(i));
+            paint.copy(fishColors[k]).lerp(fins[k],v*.56).multiplyScalar(.72+v*.28);
+            color.setXYZ(i,paint.r,paint.g,paint.b);
+          }
+          for(const i of tail)color.setXYZ(i,fins[k].r,fins[k].g,fins[k].b);
+          color.needsUpdate=true;
+        });
       });
-    });
+      return coatings;
+    }
+    const coatings=troutCoats(catchModel);
+    game.troutCoats=troutCoats;
     let heldFish=null,roast=false;
     const flecks=new G.InstancedMesh(new G.OctahedronGeometry(1),new G.MeshBasicMaterial(),14);
     flecks.frustumCulled=false;scene.add(flecks);

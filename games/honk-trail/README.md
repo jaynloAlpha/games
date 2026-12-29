@@ -1,8 +1,18 @@
-# 嘎嘎山道 · 山谷人家
+# 嘎嘎山道 · 山谷纪行
 
 从石泉广场出发，沿溪去苹果农庄，也可以绕到面包街、邮局小巷、风车牧场、森林营地和湖畔码头。七个区域共用一张地图，途中不用切换场景。旧版仍可从 [classic.html](classic.html) 进入。
 
 制作过程与提示词记录见 [docs/honk-trail-prompt-process.md](../../docs/honk-trail-prompt-process.md)。
+
+## 第三十五版 · 山谷纪行
+
+- 从「地图 → 山谷纪行」选一处地点出发。先看环境线索，卡住时点「想一想」，再点「查看具体解法」。八方长卷的线索也分成这三层。
+- **消失的河流**从干田通往磨坊和水宫。恢复供水后，水轮和农田恢复生机，旧渡口能往返梯田。检修廊、旧钟室、农舍地窖各有一条通往洞天的路。
+- **最后一班山谷列车**串起四个车站，吊桥有三种放下方式。通车后进车厢取票或藏进行李舱，拨动转盘选站，拉汽笛出发，到站从下方离开。行驶中可以存档。
+- **群星落下的夜晚**需要留意晷影、回声、倒影和天象。点亮流星拱后，可重返流星花园。
+- 从「珍藏 → 我的足迹」找回旅途照片。鱼类按品种与花色记个人纪录。卡片文字随存档迁移，图片单独留在本机当前浏览器和存档位，可点「另存照片」。旧版已有的收藏可展出，不补拍过去的照片。
+- 在自然馆后墙进入展廊，参观水族廊、蝴蝶温室、种子庭院、遗迹复原厅、矿物厅、恶作剧小剧场。展品会随收集和修复进度改变。展厅两侧的圆台可以翻看展品。
+- 鹅窝的「营造」可建栈桥、浅溪、兔舍、水鸟小屋和秘藏室。「来客」可以邀请相熟的居民，等他们走到院里再招待。「装扮」可换庭院配色。
 
 ## 第三十四版 · 山谷人家
 
@@ -483,8 +493,9 @@ node art-source/honk-trail/test-ui.cjs
 node art-source/honk-trail/test-frolic.cjs
 node art-source/honk-trail/test-fabric.cjs
 node art-source/honk-trail/test-rooms.cjs
+node art-source/honk-trail/test-sagas.cjs
 python art-source/honk-trail/release.py
 python art-source/honk-trail/release.py --check
 node art-source/honk-trail/test-cache.cjs
-python art-source/honk-trail/bundle.py honk-valley-34.html
+python art-source/honk-trail/bundle.py honk-valley-35.html
 ```

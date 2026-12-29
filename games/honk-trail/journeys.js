@@ -27,7 +27,26 @@
     const chapters=names.map((name,i)=>({name,i,step:0,relic:relics[i],history:history[i],end:clues[i].length}));
     const done=i=>chapters[i].step>=chapters[i].end;
     const where=(i,step=chapters[i].step)=>i===1&&(step===0||step===3)?W.towns[1].market:W.ways[stops[i][min(step,stops[i].length-1)]];
-    const hint=i=>clues[i][chapters[i].step]||history[i];
+    const observations=[
+      ['蜂群停在金色花心上。','三株白花都朝着蜂巢。','树洞传出很轻的嗡鸣。'],
+      ['信卡在箱口。','信索两端各有一道磨痕。','邮戳只剩半片叶子。','门缝里夹着半封回信。'],
+      ['船尾没在水下。','水底传来钟声。','排水口刻着一道不高不低的水线。','桥桩旁挂着船铃。','两处泊位亮起了灯。'],
+      ['坡下的铃声拖得很长。','羊群往安静的地方挪。','谷底的风盖过了铃声。'],
+      ['天车有三道刻痕，矿筐悬在两侧。','井底传来碰撞声。','炉膛的颜色在变。'],
+      ['树干里传来短促的敲击声。','树冠深处有个空巢。','彩窗上有一道长纹，下面是一个小点。'],
+      ['泉眼冒着热气。','冰墙上有道顺着滑轨的裂缝。','镜筒蒙了雪。'],
+      ['蓝铃花在等月升。','倒影沉到湖底。','两束光还没相遇。']
+    ];
+    function hint(i,depth=0){
+      const n=chapters[i].step;
+      if(done(i))return history[i];
+      if(!depth)return observations[i][n];
+      if(i===4&&!n)return depth===1?'看车轮压下几格，留意车斗有没有向一侧歪。':'左筐取一块轻矿，右筐取一块重矿，再到车头发车。';
+      if(i===7&&n===2&&depth===2)return '左镜转到第二格，右镜转到第一格，回星盘嘎一声。';
+      if(i===1&&n===2&&depth===2)return '把有红枫印的旧信交给右边的窗口。';
+      if(depth===1)return ['看看蜜蜂愿意靠近谁。','找出信封和沿途设施的共同标记。','岸上和水下留下了不同的线索。','从羊群的位置听一听声音。','对照悬斗、轨道和炉火。','长短声可以组成一句话。','温度和惯性都能改变冰面。','白天看不见的东西，会在夜里留下倒影。'][i];
+      return clues[i][n];
+    }
     const sites=[],points={};
     function spot(id,i,n,x,z,word,range=1.61){
       const base=typeof n==='number'?W.ways[n]:n;
@@ -130,7 +149,7 @@
           state.buds|=1<<j;hit=true;burst(q,'gold');sound('petal'+j);
         }
         if(state.buds===7)advance(0,hive);
-        else if(!hit)cue('站在白花外侧，朝蜂巢扇风。');
+        else if(!hit)cue('花粉往另一边飘走了。');
         else save();
       }else if(step(4)===2&&near(furnace,2.14)){
         v.heat=min(1.33,v.heat+.385);sound('wings');burst(furnace,v.heat>1?'flour':'gold');
@@ -144,7 +163,7 @@
     function call(long){
       if(!ground())return;
       if(step(0)===2&&near(queen,2.86)&&!long){
-        if(g.quiet)advance(0,queen);else cue('蜂群受惊了，轻步时再试。');
+        if(g.quiet)advance(0,queen);else cue('蜂群受惊了。');
       }
       if(step(2)===3&&near(ferries[1],3.14)){
         if(!l.legacy.bridge)cue('两岸的栈桥还没连上。');
@@ -159,7 +178,7 @@
       if(step(5)===2&&near(echo,3.45)){
         if(!long&&v.answer>0){v.answer=0;advance(5,echo);}
         else if(long){v.answer=4.5;sound('echo');burst(echo,'leaf');}
-        else{sound('knock');cue('先学树冠上的长啼，再学树根的短响。');}
+        else{sound('knock');cue('只听到一声短响，长纹没有亮。');}
       }
       if(step(7)===2&&near(star,2.64)){
         if(state.left===2&&state.right===1){e.resonance=3;advance(7,star);}
@@ -179,7 +198,7 @@
         case 'cord':state.end=1;sound('pick');cue('沿桥走到东端，别让信索掉下去。');save();return;
         case 'mail':advance(1,p);return;
         case 'window0':case 'window1':
-          if(p===boxes[1])advance(1,p);else{sound('rustle');cue('这里是银杏。半枚红枫印在街的另一头。');}return;
+          if(p===boxes[1])advance(1,p);else{sound('rustle');cue('窗上是银杏，和信封对不上。');}return;
         case 'reply':
           l.social.help(l.neighbours.routes[1].pair[1],'lastLetter');advance(1,p);return;
         case 'keel':
@@ -194,16 +213,17 @@
           sound('clatter');burst(p,'flour');save();return;
         case 'load':
           if(state.weight===3&&state.heavy===1){advance(4,p);return;}
-          cue(state.weight===3?'重心偏了，用一块大矿和一块小矿配平。':'需要一块重矿和一块轻矿。');
-          state.weight=state.heavy=0;sound('clatter');save();return;
+          v.tilt=state.weight-3;v.jam=1.67;
+          sound(state.weight>3?'rustle':state.weight===3?'knock':'clatter');
+          state.weight=state.heavy=0;save();return;
         case 'hoist':
           if(!state.hook){
-            if(!e.outing.caught||e.outing.hoist<2.8){cue('去左侧的吊杆，等抓斗摆到矿车正上方再下斗。');return;}
+            if(!e.outing.caught||e.outing.hoist<2.8){cue('吊钩还在车轴上方摆动。');return;}
             state.hook=true;sound('knock');save();return;
           }
           advance(4,p);return;
         case 'brake':
-          if(v.heat<.5||v.heat>1){cue(v.heat<.5?'炉温太低，再扇几下。':'炉火发白，等到橙色再拉闸。');return;}
+          if(v.heat<.5||v.heat>1){cue(v.heat<.5?'闸爪冻住了。':'炉火发白，铁片弯了。');return;}
           v.cart=3.2;advance(4,p);return;
         case 'spa':if(map.wet(g.x,g.z))advance(6,p);else cue('站进温泉里才能装水。');return;
         case 'rail':state.melt=true;burst(rail,'blue');sound('splash');save();return;
@@ -303,6 +323,7 @@
     function tick(dt){
       v.embers=max(0,(v.embers||0)-dt);observe(dt);
       for(const k of ['heat','cart','answer','heard','calling'])v[k]=max(0,v[k]-dt*(k==='heat'?.071:1));
+      if(v.jam)v.jam=max(0,v.jam-dt);
       const water=e.cave.states[0];
       const level=step(2)>=2?(step(2)>=3?.8:water.drain?[0,.8,1.26][water.level]:0):0;
       v.level+=clamp(level-v.level,-dt*.35,dt*.35);

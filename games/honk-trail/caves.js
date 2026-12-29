@@ -118,6 +118,9 @@
         prop('cup','F',.62,-.8,'托花','nip');prop('shake','F',1.4,1.55,'抖羽','wing','shake',.34);
         cache('J',0);cache('B',1);cache('R',2);cache('K',3);
       }
+      const side=['U','J','D'][i];
+      prop('side',side,i===2?-1.84:1.54,1.19,['回炉台','回声堂','去农舍'][i],'use','side');
+      if(!i)prop('aqueduct','F',1.15,-1.16,'引水','use','aqueduct');
       prop('exit','H',0,2.03,'出洞');prop('vault','V',0,-.71,'开箱','use','chest');
       prop('home','V',2.35,1.23,'归巢');
     }
@@ -179,6 +182,7 @@
     function collected(p){return p.id==='vault'?s.claimed:!!(s.cache&(1<<+p.id.at(-1)));}
     function available(p){
       switch(p.id){
+        case 'side':return s.open||[s.drain,s.beams,s.up||s.root][i]||c.active?.branch==='side';
         case 'home':return s.claimed;
         case 'rope':return !s.free;
         case 'inlet':case 'dive':return !s.drain;
@@ -219,6 +223,10 @@
       if(g.holding||g.minnow||e.flight||e.roof.y!==null||l.ride)return;
       build(site);e.pin=null;e.detour=null;
       Object.assign(g,{x:0,z:.36,yaw:Math.PI,route:[],speed:0});
+      if(site.branch==='side'){
+        const r=c.nodes[['U','J','D'][i]];
+        g.x=r.x;g.z=r.z+.86;
+      }
       l.dive=l.flap=l.display=0;l.braced=false;
       sound('echo');note(site.label);save();
     }
@@ -241,6 +249,8 @@
     function action(p){
       switch(p.kind){
         case 'exit':exit();return;
+        case 'side':c.active=branch(i,'side');exit();return;
+        case 'aqueduct':l.sagas.waterGate();return;
         case 'home':moveTo('H',2.6,'return');sound('wings');return;
         case 'slide':moveTo('H',2.8,'slide');sound('splash');return;
         case 'chest':
@@ -305,7 +315,7 @@
       if(input==='call'){g.honk=.74;sound('honk');send('caveEcho',i);}
       if(input==='wing'){l.flap=.83;sound('wings');}
       if(!p||!available(p)||dist(g,p)>p.range+.18){
-        if(input==='use')note(hint(c.help++>0));
+        if(input==='use')note(hint(false));
         if(input==='wing'&&s.wet)c.shake=.84;
         return;
       }
@@ -377,7 +387,7 @@
       if(c.opening&&(c.opening+=dt)>=1.18){c.opening=0;g.peck=0;}
     }
     function snapshot(){
-      return {layout:2,canal:!!c.active?.canal,states:states.map(v=>({...v})),inside:c.active?.i,
+      return {layout:2,branch:c.active?.branch,canal:!!c.active?.canal,states:states.map(v=>({...v})),inside:c.active?.i,
         motion:c.active?{bats:c.bats,draft:c.draft,call:c.call&&{...c.call},water:c.water,ship:c.ship,
           chest:c.opening?c.box?.id:null,opening:c.opening}:null,
         x:c.travel?c.travel.dest.x:g.x,z:c.travel?c.travel.dest.z:g.z};
@@ -400,7 +410,9 @@
         v.open=v.open||v.claimed||(n===0&&v.right&&v.level===2)||(n===2&&v.prop&&!v.up);
       }
       if(Number.isInteger(data.inside)&&sites[data.inside]){
-        build(data.canal&&data.inside===0?canal(l.journeys.points.well):sites[data.inside]);
+        const name=data.branch;
+        if(name==='side'||name==='head'&&data.inside===0)build(branch(data.inside,name));
+        else build(data.canal&&data.inside===0?canal(l.journeys.points.well):sites[data.inside]);
         const safe=data.layout===2&&Number.isFinite(data.x+data.z)&&pass(data.x,data.z);
         Object.assign(g,safe?pos(data.x,data.z):pos(0,.36),{route:[],speed:0});
         const m=data.motion;
@@ -422,7 +434,11 @@
       }
     }
     function canal(p){return {...sites[0],x:p.x,z:p.z,canal:true};}
-    return Object.assign(c,{enterCanal:p=>enter(canal(p)),pass,route,room,actions,nearest,act,tick,exit,done,hint,save:snapshot,restore,
+    function branch(i,key){
+      const p=key==='head'?l.sagas.points.head:[l.rooms.hatch,l.rooms.doorsByKey.hall,l.rooms.doorsByKey.farm][i];
+      return {...sites[i],x:p.x,z:p.z,branch:key};
+    }
+    return Object.assign(c,{enterBranch:(i,key)=>enter(branch(i,key)),enterCanal:p=>enter(canal(p)),pass,route,room,actions,nearest,act,tick,exit,done,hint,save:snapshot,restore,
       elevation,floor,wet,collected,available,ground:()=>c.travel?c.travelY:floor(g.x,g.z)});
   };
   T.caveSites=sites;

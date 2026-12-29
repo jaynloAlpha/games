@@ -7,7 +7,8 @@
     teal=0x28726e,indigo=0x39416a,dark=0x39313c,leaf=0x609348,ice=0x8ad5df,
     stone=0x90787a,iron=0x464655,violet=0x845888;
   const shades={bake:red,post:teal,inn:0x923b54,farm:0x727932,cell:wood,forge:0xab492c,
-    gallery:0x23668a,library:indigo,archive:indigo,hall:teal,bells:0x604778,duct:iron};
+    gallery:0x23668a,library:indigo,archive:indigo,hall:teal,bells:0x604778,duct:iron,foyer:teal,coach:red,sky:indigo,den:wood,
+    wing0:blue,wing1:leaf,wing2:teal,wing3:oak,wing4:iron,wing5:red};
   T.roomsView=function(scene,game,k){
     const {node,box,pole,ball,cord,mesh,taper,ring,prop,hoop}=k;
     const {goose:g,rooms:h,life:l,journeys:j}=game;
@@ -78,7 +79,7 @@
     }
     // Each room has a fixed back, cut away along whichever walls face the lens.
     function shell(root,key){
-      const c=shades[key],masonry=['forge','hall','gallery','bells','duct','archive'].includes(key);
+      const c=shades[key],masonry=key.startsWith('wing')||['sky','foyer','forge','hall','gallery','bells','duct','archive'].includes(key);
       const sky=key==='archive'||key==='library',f=node(root);
       box(f,bark,0,-.29,0,9.74,.55,7.95);
       const tile=masonry?[0xbfa69a,0xd5baa1,0xcbb09d]:[0xd9955f,0xc47c50,0xcf8958];
@@ -335,8 +336,9 @@
       T.bakeScenery(f);
     }
     function build(r){
-      const root=node(interior),m=h.posOf(r),updates=[shell(root,r.key)];
+      const root=node(interior),m=h.posOf(r),updates=r.key==='sky'?[]:[shell(root,r.key)];
       for(const a of r.uses)station(node(root,a.x,0,a.z),a.roomAct,m,updates);
+      T.exhibitsView(game,k,r,root,updates,{wheel,table,arch,lantern});
       if(r.host){
         const model=prop(root,r.host,0,0,0,.94),get=id=>model.getObjectByName(r.host+id);
         const head=get('Head'),legs=[get('LegL'),get('LegR')],arms=[get('ArmL'),get('ArmR')];

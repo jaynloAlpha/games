@@ -10,13 +10,18 @@
     ['shed','芦顶小棚',1.38,[3,2,0,1]],
     ['perch','动物歇脚架',.74,[2,0,0,1]],
     ['shop','水车织机',.87,[2,1,0,0]],
-    ['patio','湖边露台',1.18,[3,1,1,0]]
+    ['patio','湖边露台',1.18,[3,1,1,0]],
+    ['pier','钓鱼木栈桥',1.04,[2,0,0,1]],
+    ['channel','引水浅溪',.88,[1,0,1,0]],
+    ['hutch','长耳兔舍',.81,[2,1,0,0]],
+    ['duckhouse','水鸟小屋',.88,[1,1,1,0]],
+    ['den','鹅窝秘藏室',1.16,[3,2,1,0]]
   ];
   const names=['树枝','布料','花朵','绒羽'];
   const talents=['授粉催花','寻羽辨音','汲水寻宝','召回离群羊','掘矿推石','钻缝安抚','试冰探雪','循光辨星'];
   const tunes=['原声','沉钟引','石磬调','暮钟和鸣'];
   const coats=['白羽','金梢','翠翼','暮霞'];
-  T.homestead=function({g,l,e,eco,map,sites,clock,send,complete}){
+  T.homestead=function({g,l,e,eco,map,npcs,resume,mode,sites,clock,send,complete}){
     const h={names,projects,talents,tunes,coats,layout:[],stock:[0,0,0,0],held:null,tune:0,coat:0,
       invite:-1,visitor:null,repaired:false,grip:0,flutter:0,spin:0};
     const nest=sites.nest,wheel=h.wheel={...pos(-10.35,22.87),id:'mill-wheel',homeAct:'wheel',word:'修水车',range:1.07,h:.91};
@@ -43,7 +48,7 @@
     h.flowers=sources.at(-1);
     const day=()=>Math.floor((clock()+65)/480);
     let lastDay=day();
-    const yard=h.yard=(x,z)=>x>=-20.52&&x<=-10.93&&z>=19.68&&z<=25.53;
+    const yard=h.yard=(x,z)=>x>=-23.14&&x<=-10.93&&z>=18.15&&z<=26.12;
     const built=id=>h.layout.find(q=>q.key===id);
     const ownsPart=()=>l.memories.has('cave-0-3')||e.explore.samples.has(29)||[...e.explore.samples].filter(k=>k%6===5).length>=2;
     const learned=i=>[true,l.stories.basin.visited,l.stories.snow.visited,e.cave.done(1)][i];
@@ -66,14 +71,16 @@
     function afford(r){return !r.cost||built(r.key)||r.cost.every((n,i)=>h.stock[i]>=n);}
     function begin(key){
       const r=recipe(key);
-      if(!r||!afford(r)||g.holding||g.minnow||e.flight||e.cave.active||dist(nest,g)>11)return false;
+      if(!r||!afford(r)||g.holding||g.minnow||e.flight||e.cave.active||l.rooms?.active||dist(nest,g)>13)return false;
       h.held={...r,yaw:built(key)?.yaw||0};g.route=[];g.peck=.29;noise('pick');
       preview();return true;
     }
+    const hedges=map.decor.filter(q=>q.model==='Hedge'&&dist(nest,q)<15);
     function valid(r){
       const {x,z,radius:a}=r;
-      if(!yard(x,z)||dist(nest,r)<a+1.26||dist(wheel,r)<a+.71||map.blocked(x,z,true,a*.7))return false;
+      if(!yard(x,z)||dist(nest,r)>12.94||dist(nest,r)<a+1.26||dist(wheel,r)<a+.71||map.blocked(x,z,true,a*.7))return false;
       if(dist(h.line,r)<a+.44||dist(h.bundle,r)<a+.22||dist(l.nature.roost,r)<a+.45||dist(l.nature.berries,r)<a+.55)return false;
+      if(r.key==='pier'&&hedges.some(q=>dist(q,r)<a+1.21))return false;
       if(h.layout.some(q=>q.key!==r.key&&dist(r,q)<a+q.radius+.11))return false;
       for(let i=0;i<8;i++){
         const u=x+a*sin(i*PI/4),v=z+a*cos(i*PI/4);
@@ -113,6 +120,38 @@
       if(r.kind==='build')send('reward','home',3,{at:r});
       changed(r,'gold');
     }
+    // Walk the invited resident here. Festival seating, errands and
+    // emergencies take priority over an informal visit.
+    const welcome=h.welcome={id:'welcome',homeAct:'welcome',word:'招待',h:1.02,range:1.47};
+    function visit(n,dt,follow){
+      const invited=npcs[l.notebook.guest]===n&&dist(g,nest)<17&&!n.focus&&!n.carrying&&
+        !n.flinch&&!n.task?.errand&&!n.seat&&(n.mode==='walk'||n.mode==='work')&&g.holding?.owner!==n;
+      if(!invited){
+        if(n.visiting){
+          n.visiting=null;
+          if(!n.focus&&!n.carrying&&!n.seat&&(n.mode==='work'||n.mode==='walk'))resume(n);
+        }
+        return false;
+      }
+      if(!n.visiting){
+        if(n.retryVisit>clock())return false;
+        const host=built('patio')||built('mat')||nest,seat=map.near(pos(host.x-1.49,host.z+.71),true);
+        if(!seat)return false;
+        n.task=n.activity=null;
+        mode(n,'walk',24,seat);
+        n.visiting=seat;
+      }
+      if(n.route.length){
+        follow(n,dt,2.57,true);
+        if((n.timer-=dt)>0)return true;
+      }
+      if(dist(n,n.visiting)>.78){
+        n.retryVisit=clock()+5;n.visiting=null;resume(n);return false;
+      }
+      if(n.mode!=='work'){mode(n,'work',8);n.thanks=clock()+2.31;}
+      n.yaw=T.turn(n.yaw,T.angle(n,dist(n,g)<3?g:nest),min(1,dt*5));n.speed=0;
+      return true;
+    }
     function actions(list){
       if(e.flight||e.roof.y!==null||l.ride||h.held)return;
       for(const p of sources){
@@ -121,12 +160,37 @@
         list.push(p);
       }
       if(dist(nest,g)>13)return;
+      const guest=npcs[l.notebook.guest];
+      if(guest?.visiting&&guest.mode==='work'&&!guest.posed){
+        welcome.x=guest.x;welcome.z=guest.z;welcome.word='招待'+guest.name;list.push(welcome);
+      }
       wheel.word=h.repaired?'拨水车':'修水车';
       list.push(wheel);
-      for(const q of h.layout)if(!list.some(p=>p.museum&&p.x===q.x&&p.z===q.z))list.push(q);
+      for(const q of h.layout)if(!list.some(p=>p.museum&&p.x===q.x&&p.z===q.z)){
+        q.word=({den:'进秘藏室',pier:'撒鱼饵',channel:'引水',hutch:'唤兔子',duckhouse:'唤水鸟'})[q.key]||'搬动';
+        list.push(q);
+      }
     }
     function use(q){
-      if(q.homeAct==='pick'){begin(q.key);return;}
+      if(q===welcome){
+        const i=l.notebook.guest,n=npcs[i];
+        if(!n?.visiting||dist(n,g)>1.68)return;
+        n.thanks=clock()+2.26;
+        const gift=[3,1,0,1,2,3,0,0,2,3][i];
+        if(h.greeted!==day()){
+          h.greeted=day();h.stock[gift]++;l.social.help(n,'visit');
+          say(n.name+'带来了'+names[gift]+'。');
+        }else say(n.name+'和你一起看了一会儿湖。');
+        l.notebook.note('visit'+i,'湖边来客 · '+n.name,'在芦苇鹅窝招待了'+n.name);
+        changed(n,'gold');return;
+      }
+      if(q.homeAct==='pick'){
+        if(q.key==='den'){l.rooms.enter(l.rooms.rooms.den);return;}
+        if(q.key==='pier'){eco.sow(q);e.fauna.welcome=clock()+34;h.fishing=clock()+11;changed(q,'blue');return;}
+        if(q.key==='channel'){l.body.water=1;for(const a of Object.values(l.museum.plants))a.water=1;changed(q,'blue');return;}
+        if(q.key==='hutch'||q.key==='duckhouse'){h[q.key]=clock()+28;noise(q.key==='hutch'?'rustle':'paddle');changed(q);return;}
+        begin(q.key);return;
+      }
       if(q.homeAct==='wheel'){
         if(!h.repaired&&!ownsPart()){say('轴心空了。找水宫铜轴、熔铜片，或两块遗址碎陶。');return;}
         if(!h.repaired){h.repaired=true;send('reward','home',4,{at:q});send('portrait','旧渡口 · 水车初转');}
@@ -201,7 +265,7 @@
     function tick(dt){
       if(day()!==lastDay){used.clear();lastDay=day();}
       if(h.held){
-        if(dist(g,nest)>11||g.holding||g.minnow||e.flight||l.ride)h.held=null;
+        if(dist(g,nest)>13||g.holding||g.minnow||e.flight||l.ride)h.held=null;
         else preview();
       }
       h.grip=max(0,(h.grip||0)-dt);h.spin=max(0,h.spin-dt);h.flutter=max(0,h.flutter-dt);
@@ -224,11 +288,12 @@
     }
     function saveData(){
       return {stock:h.stock.slice(),day:lastDay,used:[...used],layout:h.layout.map(({key,x,z,yaw})=>({key,x,z,yaw})),
-        repaired:h.repaired,tune:h.tune,coat:h.coat,invite:h.invite};
+        greeted:h.greeted,repaired:h.repaired,tune:h.tune,coat:h.coat,invite:h.invite};
     }
     function restore(q){
       if(!q)return;
       lastDay=day();
+      h.greeted=q.greeted===lastDay?lastDay:undefined;
       if(lastDay===q.day&&Array.isArray(q.used))for(const p of sources)if(q.used.includes(p.id))used.add(p.id);
       h.stock=names.map((_,i)=>Number.isInteger(q.stock?.[i])?clamp(q.stock[i],0,9999):0);
       h.layout.length=0;
@@ -245,6 +310,6 @@
       h.invite=Number.isInteger(q.invite)&&q.invite>=0&&q.invite<8&&guestOK(q.invite)?q.invite:-1;
     }
     return Object.assign(h,{afford,recipe,begin,drop,rotate,store,built,choose,learned,unlocked,guestOK,gifts,ownsPart,
-      actions,use,call,assist,tick,save:saveData,restore,available:q=>!used.has(q.id)});
+      visit,actions,use,call,assist,tick,save:saveData,restore,available:q=>!used.has(q.id)});
   };
 })(globalThis.Trail);
