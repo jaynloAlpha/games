@@ -33,23 +33,35 @@
   }
   function plot(p){
     p.walls=[];
+    // Half extents of the stone footings, including the broken house's
+    // intact plinth. The same bounds are used for grading and collision.
     const wall=(x,z,w,d,type)=>p.walls.push({x,z,w,d,type});
     switch(p.style){
       case 0:case 2:case 4:
-        for(const x of [-7.5,-2.5,2.5,7.5])wall(x,0,.72,.96,'pier');break;
+        for(const x of [-7.5,-2.5,2.5,7.5])wall(x,0,.98,1.145,'pier');break;
       case 1:case 3:
-        wall(-4.93,-.31,2.19,1.65,'gable');wall(.38,-1.51,1.91,1.46,'broken');
-        wall(5.31,.17,1.56,1.44,'tower');break;
+        wall(-4.93,-.31,2.26,1.78,'gable');wall(.38,-1.51,2.26,1.78,'broken');
+        wall(5.31,.17,1.575,1.41,'tower');break;
       case 5:case 6:
-        for(const x of [-2.66,2.66])wall(x,0,.57,.74,'pillar');
-        for(const x of [-6.5,6.5])wall(x,-.4,1.45,1.34,'tower');break;
+        for(const x of [-2.66,2.66])wall(x,0,.8,.945,'pillar');
+        for(const x of [-6.5,6.5])wall(x,-.4,1.575,1.41,'tower');break;
       case 7:
-        for(const x of [-3.79,3.79])wall(x,0,.76,1.17,'arm');break;
+        for(const x of [-3.79,3.79])wall(x,0,.935,1.18,'arm');break;
       case 8:
-        wall(-5,0,1.92,1.51,'gable');wall(5,0,1.92,1.51,'broken');
-        for(const x of [-1.62,1.62])wall(x,-.62,.17,.17,'pole');break;
+        wall(-5,0,2.26,1.78,'gable');wall(5,0,2.26,1.78,'broken');
+        for(const x of [-1.62,1.62])wall(x,-.62,.198,.198,'pole');break;
     }
-    index(plots,p,14);remains.push(p);
+    // At the village boundary a whole slope can run beneath a single
+    // building. Balance cut and fill before fitting the surrounding bank.
+    if(W.edge(p.x,p.z)<7){
+      let lo=Infinity,hi=-Infinity;
+      for(const a of p.walls)for(const u of [-a.w,a.w])for(const v of [-a.d,a.d]){
+        const y=T.land(p.x+(a.x+u)*p.scale,p.z+(a.z+v)*p.scale);
+        lo=min(lo,y);hi=max(hi,y);
+      }
+      p.base=(lo+hi)*.5;
+    }
+    index(plots,p,15);remains.push(p);
   }
   for(const [j,p] of [...W.riddles,...relics].entries()){
     const style=[0,1,2,3,4,5,6,7,3,1,5,8,2,1,5,8][j];
@@ -58,6 +70,30 @@
     plot({x:p.x,z,style,j,scale:j<8?1.21:j<12?.74:1,base:j<12?T.land(p.x,z):p.base});
   }
   const at=(x,z)=>W.code(W.ix(x),W.iz(z));
+  // Apply after the lakeshore, village seam and puzzle banks. Support all
+  // vertices of the one-metre triangles straddling a footing. Leave the
+  // shipwreck's excavated inlet open between its two buildings.
+  function plotGrade(x,z,y){
+    const area=plots.get(at(x,z));
+    if(!area)return y;
+    for(const p of area){
+      const dx=x-p.x,dz=z-p.z;
+      if(abs(dx)>15||abs(dz)>8.3)continue;
+      const wreck=p.j===15,rim=wreck?.47:1;
+      // The village mesh has quarter-metre triangles until the tile seam.
+      // Use the finer grid on the downhill side towards the dock.
+      const rimZ=abs(p.z)<32&&abs(p.x)<47&&dz<0?.5:rim;
+      const blend=wreck?1:3.26;
+      let gap2=blend*blend;
+      for(const a of p.walls){
+        const u=max(0,abs(dx-a.x*p.scale)-a.w*p.scale-rim);
+        const v=max(0,abs(dz-a.z*p.scale)-a.d*p.scale-rimZ);
+        gap2=min(gap2,u*u+v*v);
+      }
+      if(gap2<blend*blend)y=p.base+(y-p.base)*smooth(0,blend,Math.sqrt(gap2));
+    }
+    return y;
+  }
   // The landing is at the open end of each composition. Survey points,
   // ground cuts, building footprints and the renderer all use this origin.
   const routes=[
@@ -183,7 +219,15 @@
         default:h+=rim*(p.i===5?9:5);
       }
     }
-    return y+(h+.51*lip*sin(.45*u)*cos(.61*v)-y)*(1-smooth(16,43,d));
+    let ground=y+(h+.51*lip*sin(.45*u)*cos(.61*v)-y)*(1-smooth(16,43,d));
+    // Flatten the footprint and front steps, then blend the uphill cut
+    // back into the slope. The channel between the fishing huts stays open.
+    for(const q of p.houses){
+      const tower=q.model.startsWith('Watch'),dx=abs(x-q.x),dz=z-q.z;
+      const edge=max(dx-(tower?2.15:3.16)*q.size,-dz-2.34*q.size,dz-3.82*q.size);
+      if(edge<3.7)ground+=(p.base-ground)*(1-smooth(.83,3.7,edge));
+    }
+    return ground;
   }
   // Deck is above the ravine. Match its sag and the two uphill approaches.
   function crossing(x,z){
@@ -253,6 +297,7 @@
     return p.relief*spine*saddle*(1-smooth(35,108,hypot(dx,dz)));
   }
   function terrain(x,z,y){
+    if(W.front)y=W.front.relief(x,z,y);
     const key=at(x,z),ridge=hills.get(key);
     if(ridge&&y>0){
       let top=0;
@@ -283,25 +328,20 @@
     }
     const cut=cuts.get(key);
     if(cut)for(const p of cut)y=shape(p,x,z,y);
+    if(W.front)y=W.front.landform(x,z,y);
     return W.trailHeight?W.trailHeight(x,z,y):y;
   }
   function reserve(x,z,m){
-    if(W.trailAt?.(x,z,7+m))return true;
+    const site=W.front?.at(x,z,92);
+    if(W.trailAt?.(x,z,7+m)||site&&abs(x-site.x)<44+m&&z-site.z> -70-m&&z-site.z<21+m)return true;
     const pass=passAt(x,z);
     if(pass){
       const u=x-pass.x,v=z-pass.z;
       if(abs(u)<11+m&&abs(v+4)<9+m||abs(u)<5+m&&v>2&&v<11+m)return true;
-      if(pass===ways[14]||pass===ways[17]){
-        const kiln=pass===ways[14];
-        if(!kiln&&abs(u)<7.5+m&&abs(v+11.6)<5.2+m)return true;
-        if(v>3&&v<(kiln?42:22)){
-          const join=x-10+5*sin(z*.083)+12*cos(z*.031)+(kiln?1540:1210);
-          if(abs(u+(join-u)*smooth(5,kiln?38:19,v))<2.25+m)return true;
-        }
-      }
       if(pass.i===4&&pass.j===0&&hypot(u,v+4)<22+m)return true;
       if(pass.i===2&&pass.j===0&&abs(v)<16&&abs(u-3.4*sin(v*.25))<2+m)return true;
     }
+    if(W.yards?.at(x,z,m)||W.roadNet?.on(x,z,m))return true;
     if(lookouts.some(q=>abs(x-q.x)<4+m&&abs(z-q.z)<4+m))return true;
     if(abs(x)<104&&abs(z)<99&&relics.some(p=>hypot(x-p.x,z-p.z)<7.3+m))return true;
     const area=plots.get(at(x,z));
@@ -326,7 +366,7 @@
     const area=plots.get(at(x,z));
     if(!area)return false;
     for(const p of area){
-      if(abs(z-p.z)>3.5+m)continue;
+      if(abs(z-p.z)>3.3*p.scale+m)continue;
       const dx=(x-p.x)/p.scale,dz=(z-p.z)/p.scale;
       for(const a of p.walls)if(abs(dx-a.x)<a.w+m/p.scale&&abs(dz-a.z)<a.d+m/p.scale)return true;
     }
@@ -401,7 +441,7 @@
         cell.feathers.push({x,z,id:'f'+key});
     }
   }
-  Object.assign(W,{ways,shelters,passAt,ranges,rangeAt,ridgeHeight,border,crossing,terrain,reserve,populate,ruinWall,plots,remains,peaks,relics,lookouts,album:{names,plants,colors,hints}});
+  Object.assign(W,{ways,shelters,passAt,ranges,rangeAt,ridgeHeight,border,crossing,terrain,plotGrade,reserve,populate,ruinWall,plots,remains,peaks,relics,lookouts,album:{names,plants,colors,hints}});
   // The lock, bill, lid and emerging enamel share this single timeline.
   T.unlatch=function(t){
     const pull=smooth(.05,.39,t)*(1-smooth(.39,.64,t));

@@ -90,6 +90,7 @@
     if(kind==='win'){mark();view.burst(g,'gold',9);save();}
     if(kind==='burst')view.burst(p,value,amount);
     if(kind==='voice')sound.voice(p,value,amount&&sound.hearing(game,amount,17));
+    if(kind==='starEcho')sound.starEcho(sound.hearing(game,p,32));
     if(kind==='bump')sound.bump(p);
     if(kind==='signature')sound.signature(p);
     if(kind==='say'&&p&&T.dist(g,p)<7)sound.signature(p.key,sound.hearing(game,p,8));
@@ -303,7 +304,20 @@
       const match=cards.find(q=>q.group===0&&q.amount===biggest.amount&&biggest.how.startsWith(q.title+' · '));
       if(match)cards.splice(cards.indexOf(biggest),1);
     }
-    if(!cards.length)element($('scraps'),'p','从一次偶遇开始吧。捉到鱼、找到旧物、第一次飞过雪线，都会在这里留下记录。');
+    const sky=game.starfall,stone=sky.fall;
+    if(!page&&(group===4||group===-2&&(stone||sky.found.size))){
+      const row=element($('scraps'),'div',null,'routeLinks');
+      element(row,'strong','落星  '+sky.found.size+' / 8');
+      if(stone&&stone.age>=1.68){
+        element(row,'span',T.zone(stone)+' · 靠近后嘎叫，听星石回应');
+        if(!game.rooms.active&&!game.cave.active&&!game.rooms.ride)
+          element(row,'button','回到落点').onclick=()=>{
+            if(g.holding||g.minnow||L.ride||game.home.held||game.journeys.voyage)return tipAfterClose('先放下东西或靠岸再出发。');
+            close();game.go(stone,false);
+          };
+      }else element(row,'span',sky.found.size===8?'夜晚嘎叫，唤出八星。':'晴夜在开阔处稍作停留，留意划过山脊的星光。');
+    }
+    if(!cards.length&&group!==4&&!stone)element($('scraps'),'p','从一次偶遇开始吧。捉到鱼、找到旧物、第一次飞过雪线，都会在这里留下记录。');
     for(const q of albumPage($('content'),cards,page,i=>travelAlbum(group,i))){
       const article=element($('scraps'),'article');
       const text=element(article,'div');
@@ -720,7 +734,7 @@
     const ports=W.ports.filter(p=>trip.lit.has(p.id)).length;
     const focus=trip.pin||trip.next(g.x,g.z,245)||W.summits.filter(p=>!trip.lit.has(p.id)).sort((a,b)=>T.dist(a,g)-T.dist(b,g))[0];
     panel(puzzles?'山道谜题　'+W.riddles.filter(p=>trip.lit.has(p.id)).length+' / 12':stories?'八方人家　'+events+' / 16':'八方灯火　'+count+' / 8','<div class="journey"><div><canvas id="far-map" width="1000" height="800" aria-label="点星标寻灯，点亮后可以飞回"></canvas>'+
-      '<div class="mapnote">白点是你　✦ 山顶大灯　⌂ 聚落　△ 风物　· 驿站</div></div><div id="routes"></div></div>','map',puzzles||stories?()=>worldAtlas():W.edge(g.x,g.z)<=0?villageAtlas:null);
+      '<div class="mapnote">白点是你　✦ 山顶大灯　⌂ 聚落　△ 风物　◇ 奇观　· 驿站</div></div><div id="routes"></div></div>','map',puzzles||stories?()=>worldAtlas():W.edge(g.x,g.z)<=0?villageAtlas:null);
     const c=$('far-map').getContext('2d'),menu=$('routes');
     if(puzzles||stories)c.canvas.setAttribute('aria-label',puzzles?'点编号前往山道谜题':'点小屋前往聚落');
     const px=x=>500+x/5,pz=z=>400+z/5;
@@ -744,6 +758,14 @@
       r.putImageData(img,0,0);
     }
     c.drawImage(relief,0,0,1000,800);
+    c.save();c.lineCap="round";c.lineJoin="round";
+    for(const [,k,points] of W.lanes){
+      c.strokeStyle=["#ffe1a5","#976846","#fff2bd","#c7ebe4"][k];c.lineWidth=[3,2.5,1.38,1.9][k];
+      c.beginPath();
+      for(let i=0;i<points.length;i+=2)c.lineTo(px(points[i]),pz(points[i+1]));
+      c.stroke();
+    }
+    c.restore();
     function dot(p,r,col,border){
       c.beginPath();c.arc(px(p.x),pz(p.z),r,0,Math.PI*2);c.fillStyle=col;c.fill();
       if(border){c.strokeStyle=border;c.lineWidth=3;c.stroke();}
@@ -772,6 +794,18 @@
       c.fillStyle=trip.lit.has(p.id)?'#f8d685':'#536955';
       c.beginPath();c.moveTo(x-r,y+r*.65);c.lineTo(x,y-r);c.lineTo(x+r,y+r*.65);c.fill();
     }
+    if(!stories&&!puzzles)for(const p of W.yards.list)if(game.encounters.seen.has(p.key)){
+      const active=game.encounters.state(p).live;
+      dot(p,active?7:5,active?'#d67332':'#355b51','#fff2ce');
+    }
+    const discovered=[];
+    if(!stories&&!puzzles)for(const j of game.wonders.seen){
+      const site=W.front.list[j],p=site.landing;
+      discovered.push(p);
+      c.save();c.translate(px(p.x),pz(p.z));c.rotate(Math.PI/4);
+      c.fillStyle=game.wonders.stage[j]===2?'#ffbd3d':'#34596a';c.strokeStyle='#fff1c6';c.lineWidth=3;
+      c.fillRect(-8,-8,16,16);c.strokeRect(-8,-8,16,16);c.restore();
+    }
     dot(W.home,13,'#d96036','#fff0ca');dot(g,10,'white','#193e3a');
     function travel(p){
       if(L.ride||g.holding||g.minnow)return tipAfterClose('先下船或放下嘴里的东西');
@@ -785,6 +819,22 @@
     }
     if(!puzzles&&!stories){
       button('八方长卷',adventureBook,'way');
+      if(game.encounters.seen.size)button('旷野人家　'+game.encounters.seen.size+'/24　帮忙 '+game.encounters.helped.size+'　捣乱 '+game.encounters.pranks.size,()=>{
+        menu.replaceChildren();button('返回大地图',()=>worldAtlas());
+        for(const p of W.yards.list){
+          if(!game.encounters.seen.has(p.key))continue;
+          const a=game.encounters.state(p),s=a.live?'正在发生 · '+p.hint:a.activity;
+          button(W.regions[p.i].name+'　'+p.label+'　'+s,()=>travel(p.landing),a.live?'gold':'way');
+        }
+      },'way');
+      if(discovered.length)button('山海奇观　'+game.wonders.stage.filter(n=>n===2).length+'/16　拓印 '+game.wonders.seals.size+'/16　秘事 '+game.wonders.vaults.complete.size+'/16　登塔 '+game.wonders.vaults.views.size+'/72',()=>{
+        menu.replaceChildren();button('返回八方灯火',()=>worldAtlas());
+        for(const p of discovered){
+          const a=W.front.list[p.wonder],ok=game.wonders.stage[a.j]===2;
+          const visited=a.hall.shafts.filter(t=>game.wonders.vaults.views.has(a.j+'-'+t.i)).length;
+          button((ok?'◆ ':'◇ ')+a.label+' · 塔 '+visited+'/'+a.hall.shafts.length+(game.wonders.seals.has(a.j)?' · 已拓印':'')+'　'+(game.wonders.vaults.complete.has(a.j)?a.hall.story:ok?a.hall.hint:a.hint),()=>travel(p),ok?'gold':'way');
+        }
+      });
       if(game.legacy.invited)button('山谷归家节',returnHome,'gold');
       button('三处洞天　'+game.cave.sites.filter(p=>game.cave.done(p.i)).length+'/3',caveBook);
       button('登门拜访',households);
@@ -860,6 +910,11 @@
         if(distance(best)<Math.max(31,19000/rect.width))replay(best.p);
         return;
       }
+      if(!stories){
+        const stops=W.yards.list.filter(p=>game.encounters.seen.has(p.key)).map(p=>p.landing);
+        if(stops.length&&T.dist(closest(stops),q)<36){travel(closest(stops));return;}
+      }
+      if(discovered.length&&T.dist(closest(discovered),q)<59){travel(closest(discovered));return;}
       const dest=closest(W.summits),near=closest([...W.ports,...W.havens,...(stories?[]:W.ways),W.home]);
       travel(T.dist(dest,q)<164?dest:T.dist(near,q)<71?near:q);
     };
@@ -1108,7 +1163,7 @@
     }
     $('centre').onclick=()=>{close();resetView();};
     const chapters=[
-      ['移动与镜头',touch?'空白一侧拖动行走，推远奔跑。按键一侧拖动转向，可以边走边看。两指同时落下捏合缩放。':'WASD 或方向键走，Shift 跑。右键拖动转向，滚轮缩放，V 回正。点地面直接走过去。'],
+      ['移动与镜头',touch?'空白一侧拖动行走，推远奔跑。按键一侧拖动转向，在奇观处下拉可仰望。两指同时落下捏合缩放。':'WASD 或方向键走，Shift 跑。右键拖动转向，在奇观处下拉可仰望。滚轮缩放，V 回正。点地面直接走过去。'],
       ['拾取与鹅嘴','点物品走近叼起，点左上的物品看能放到哪。靠近鱼影可抓鱼，衔住后能吃、放生或带到猫旁。叼住后用轻啄键（R）抛出。按住展翅再嘎叫可威慑村民。'],
       ['长按与轻步','朝向够不着的东西长按互动，长按嘎叫拖长尾音。按住轻步趴下，静止片刻会装死，朝下坡移动会滑行。切换轻步后展翅可扇风甩水，轻啄可理羽。'],
       ['苹果和桌布','咬住面包街的青色桌布往外退，慢拉会带翻杯子，冲刺抽布能让杯子留在桌上。捡起桌布，轻步靠近落地的苹果能兜住三颗，送还果车或拿去烤派。轻啄能抖出苹果。'],
@@ -1252,7 +1307,9 @@
     if(!action){if(e.pointerType==='mouse'&&!e.buttons)pointer=e;return;}
     if(action.scale)view.scale(action.scale);
     else if(action.turn!==undefined){
-      T.bearing+=action.turn*4.3*prefs.sensitivity/app.clientWidth;input();
+      T.bearing+=action.turn*4.3*prefs.sensitivity/app.clientWidth;
+      if(Math.abs(action.tilt)>Math.abs(action.turn)*.28)view.tilt(action.tilt*2*prefs.sensitivity/app.clientHeight);
+      input();
     }else drag(action);
   };
   canvas.onpointerleave=()=>{pointer=hover=null;};
@@ -1359,7 +1416,7 @@
     const road=trip.road;
     const gust=trip.explore.local?.j===13&&!trip.explore.unlocked(trip.explore.local)
       ||close?.findable&&close.k===2&&!close.wet;
-    label('skill',game.rooms.active?'扇风':L.ride?'鼓风':game.cave.active?close?.key==='wing'?close.word:'展翅':trip.roof.on?'起飞':trip.flight?'收翅':road.heat&&!road.current?'扑火':road.snow&&!road.current?'抖雪':(g.quiet||road.current?.k===2)&&!game.map.wet(g.x,g.z)&&road.drip?'甩水':(road.current||gust||game.journeys.canFan()||g.quiet)&&!game.map.wet(g.x,g.z)?'扇风':trip.inside&&!g.holding&&!game.map.wet(g.x,g.z)?'借风':game.map.wet(g.x,g.z)&&!L.ride?'潜水':L.braced?'威慑':'展翅');
+    label('skill',game.wonders.near()?.word==='扇风'?'扇风':game.rooms.active?'扇风':L.ride?'鼓风':game.cave.active?close?.key==='wing'?close.word:'展翅':trip.roof.on?'起飞':trip.flight?'收翅':road.heat&&!road.current?'扑火':road.snow&&!road.current?'抖雪':(g.quiet||road.current?.k===2)&&!game.map.wet(g.x,g.z)&&road.drip?'甩水':(road.current||gust||game.journeys.canFan()||g.quiet)&&!game.map.wet(g.x,g.z)?'扇风':trip.inside&&!g.holding&&!game.map.wet(g.x,g.z)?'借风':game.map.wet(g.x,g.z)&&!L.ride?'潜水':L.braced?'威慑':'展翅');
     if(wing.getAttribute('aria-label')!==wing.textContent){
       wing.setAttribute('aria-label',wing.textContent);
       wing.title=game.rooms.active?'扇风 · F':L.ride?'扇动翅膀，给小船加速':game.cave.active?wing.textContent:trip.roof.on?'从屋顶再次起飞':road.current?'在地面扇风，离开谜题后可借风飞行':trip.flight?'收翅落地':trip.inside?'借风飞行，F 收翅':'按住展翅，嘎叫威慑';

@@ -276,7 +276,11 @@
     function prepare(p){
       arrival=null;missed=e.detour=null;air.back=false;
       if(e.pin&&p!==e.pin)e.pin=null;
-      if(roof.on&&dist(g,p)>6)e.flight=true;
+      if(roof.on&&dist(g,p)>6){
+        const site=W.front.at(g.x,g.z,88);
+        const deck=site&&roof.support(p.x,p.z,roof.y);
+        if(!site||!W.heritage.connects(site,g,p,roof.y)&&(deck===null||Math.abs(deck-roof.y)>1.4))e.flight=true;
+      }
       if(dist(g,p)>(p.relic?122:72)&&(W.edge(g.x,g.z)>0||W.edge(p.x,p.z)>0))e.flight=true;
       courseTo(p);
     }
@@ -400,6 +404,7 @@
     function skill(call){
       if(l.journeys?.voyage||!call&&l.journeys?.fan())return;
       if(l.ride)return;
+      if(roof.lift)return;
       if(roof.on){
         if(!call){e.flight=true;e.still=0;l.flap=1;send('sound','wings');}
         return;
@@ -423,13 +428,16 @@
     }
     function speed(base){
       if(e.flight){
+        if(roof.shelter)return g.quiet?4.8:8.6;
         const cruise=(e.surge>0?42:e.wind>0||W.summits.every(q=>lit.has(q.id))?27:18)+(has(6)?5:0);
         const target=g.quiet||air.hold?7.4:g.rush?max(29,cruise):cruise;
         return cruise+(target-cruise)*air.low+(g.quiet||air.hold?0:(air.boost||0)*6.8+(air.draft||0)*3.4);
       }
       if(!e.inside)return base;
       if(map.wet(g.x,g.z)&&(has(2)||l.trails.current))return base*(l.trails.current?1.94:1.67);
-      return base*(1+(e.wind>0?.37:0)+(has(4)?.21:0)+(has(5)&&g.quiet?.6:0));
+      const path=W.roadNet.nearest(g.x,g.z,0);
+      const pace=path&&!g.quiet&&!road.current?[.145,.082,0,.052][path.k]:0;
+      return base*(1+pace+(e.wind>0?.37:0)+(has(4)?.21:0)+(has(5)&&g.quiet?.6:0));
     }
     function update(dt,time){
       if(e.flight&&!e.flyingLast&&cave.done(2))e.wind=max(e.wind,6);
@@ -502,6 +510,12 @@
         const q=W.trailAt(g.x,g.z,24,true);
         if(q?.landing&&!l.trails.done.has(q.id))e.detour=q.landing;
       }
+      if(e.flight&&e.pin&&!e.pin.trailStop&&!e.returnTo&&dist(g,e.pin)>55){
+        const yard=W.yards.at(g.x,g.z,30);
+        if(yard&&!e.detour&&l.encounters.state(yard).live)e.detour=yard.landing;
+        const site=W.front.at(g.x,g.z,61);
+        if(site&&l.wonders.stage[site.j]!==2)e.detour=site.landing;
+      }
       offer(dt);
       for(const p of e.floats){
         if(plumes.has(p.id)||dist(g,p)>(has(7)?4.2:1.68))continue;
@@ -523,7 +537,7 @@
         !Number.isFinite(plan.x+plan.z+plan.yaw)||!W.inside(plan.x,plan.z))return;
       // Only a known destination can trigger an arrival action. A free
       // map tap is restored as a position. A pin alone is never a command.
-      const p=W.index.get(data.pin)||cave.sites.find(q=>q.id===data.pin);
+      const p=W.index.get(data.pin)||W.yards.byId.get(data.pin)||cave.sites.find(q=>q.id===data.pin);
       e.flight=true;e.still=0;g.yaw=plan.yaw;
       if(p&&!p.scenery&&dist(plan,p)<.1){
         const back=e.returnTo;
@@ -534,10 +548,10 @@
           l.journeys.visit=plan.visit;
       }else go(pos(plan.x,plan.z),false);
     }
-    function save(){return {flightPlan:flightPlan(),road:road.snapshot(),cave:cave.save(),rooftop:roof.on,fauna:[...fauna.seen],finds:explore.save(),towns:towns.save(),chains:e.chains,pin:e.pin?.id||null,resume:e.returnTo?.id||null,lit:[...lit],plumes:[...plumes],visited:[...visited]};}
+    function save(){return {flightPlan:flightPlan(),road:road.snapshot(),cave:cave.save(),rooftop:roof.on&&!roof.lift,roofLevel:roof.on&&!roof.lift?roof.y:null,fauna:[...fauna.seen],finds:explore.save(),towns:towns.save(),chains:e.chains,pin:e.pin?.id||null,resume:e.returnTo?.id||null,lit:[...lit],plumes:[...plumes],visited:[...visited]};}
     function restore(data){
       if(!data)return;
-      e.pin=W.index.get(data.pin)||null;e.returnTo=W.index.get(data.resume)||null;
+      e.pin=W.index.get(data.pin)||W.yards.byId.get(data.pin)||null;e.returnTo=W.index.get(data.resume)||W.yards.byId.get(data.resume)||null;
       if(e.returnTo?.scenery)e.returnTo=null;
       if(!e.pin&&e.returnTo){e.pin=e.returnTo;e.returnTo=null;}
       if(Number.isSafeInteger(data.chains)&&data.chains>0)e.chains=data.chains;

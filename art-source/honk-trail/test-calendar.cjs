@@ -56,9 +56,12 @@ console.log('Calendar, greeting, four markets, one-time views, weaving, nests an
     const p=W.ways[n],end=s.journeys.points[goal];at(s,p,0,6);
     assert(!s.map.blocked(end.x,end.z));assert(s.map.path(g,end).length);
     s.go(end);run(s,4);assert(T.dist(g,end)<1.6,goal+' path '+T.dist(g,end));
-    for(let z=5;z<(n===14?40:20);z+=.5){
-      const y=p.z+z,x=p.x-(p.x-10+5*Math.sin(y*.083)+12*Math.cos(y*.031)+(n===14?1540:1210))*T.smooth(5,n===14?38:19,z);
-      assert(W.reserve(x,y,0));assert(!s.map.blocked(x,y),'blocked lane '+n+' '+z);
+    // Check the actual approach from the mine / canopy rather than the removed grid.
+    const access=W.roadNet.spans.filter(q=>q.name.endsWith("—"+p.label)&&T.dist(q,p)<48);
+    assert(access.length>=4);assert(T.dist(p,{x:access.at(-1).x+access.at(-1).u,z:access.at(-1).z+access.at(-1).v})<8);
+    for(const q of access)for(let d=0;d<=q.d;d+=.5){
+      const x=q.x+d*q.c,y=q.z+d*q.b;
+      assert(W.reserve(x,y,0));assert(!s.map.blocked(x,y),"blocked lane "+n+" "+d);
     }
   }
   const t=W.ways[17],f=W.ways[14];

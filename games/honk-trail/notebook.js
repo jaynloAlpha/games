@@ -12,7 +12,7 @@
       const old=cards.get(key);
       if(old&&amount<=old.amount)return;
       const r=l.rooms.active,c=e.cave.active;
-      const place=r?.name||c?.label||W.passAt(g.x,g.z)?.label||W.inTown(g.x,g.z)?.p.label||T.zone(g);
+      const place=r?.name||c?.label||W.yards?.at(g.x,g.z)?.label||W.passAt(g.x,g.z)?.label||W.inTown(g.x,g.z)?.p.label||T.zone(g);
       const buddy=e.towns.buddy;
       const who=c||r?null:buddy>=0?W.regions[buddy].name+'的伙伴':nearby();
       const card={key,title,how,place,day:l.museum.day()+1,phase:l.period,season:l.almanac.season,weather:l.weather,

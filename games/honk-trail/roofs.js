@@ -43,6 +43,30 @@
     return high;
   }
   const blocks=new Map(),buildings=[];
+  // The gutters, barrels and firewood use the same local offsets in the
+  // renderer and in pathfinding, even when a house faces a diagonal street.
+  const edges=[[3.36,2.99],[3.39,3.02],[3.52,3.17],[3.31,2.91],
+    [3.31,3.14],[3.46,2.61],[3.56,3.04],[3.28,3.05]];
+  function fittings(b,i){
+    const regional=b.parts[0][0].startsWith('Hall'),barn=b.model==='Barn',cafe=b.model==='Cafe';
+    if(!regional&&!barn&&!cafe&&b.model!=='Cottage')return;
+    const [w,h]=regional?edges[i]:barn?[3.18,2.85]:[3.298,cafe?3.18:3.43];
+    const narrow=W.shelters.includes(b.base);
+    const barrel=narrow?0:regional?3.86:w+.27;
+    const logs=!narrow&&(!regional&&!barn||i===6)?-w-.288:0;
+    return {w,h,barrel,back:-1.87,logs,region:regional?i:-1};
+  }
+  function yardBlocked(x,z,margin){
+    for(const b of near(x,z)){
+      const a=b.eaves;
+      if(!a?.barrel||abs(x-b.x)>6||abs(z-b.z)>6)continue;
+      const dx=(x-b.x)/b.size,dz=(z-b.z)/b.size,r=margin/b.size;
+      const u=dx*b.c-dz*b.s,v=dx*b.s+dz*b.c;
+      if((abs(u)-a.barrel)**2+(v-a.back)**2<(.477+r)**2)return true;
+      if(a.logs&&abs(u-a.logs)<.41+r&&abs(v+.18)<.688+r)return true;
+    }
+    return false;
+  }
   function add(q,i=-1,base=null,sy=q.size){
     const parts=[],model=q.model;
     if(i<0||model.startsWith('Watch')||model==='Stall'||model==='Bower')parts.push([model,1]);
@@ -52,6 +76,7 @@
       if(model==='Workshop'||model==='PorchLog')parts.push(['Crown'+suffix,model==='PorchLog'&&i!==2?-1:1]);
     }
     const b={...q,sy,parts,base:base||q};if(!q.submerged)buildings.push(b);
+    if(!q.submerged)b.eaves=fittings(b,i);
     for(let u=W.ix(q.x-14);u<=W.ix(q.x+14);u++)for(let v=W.iz(q.z-14);v<=W.iz(q.z+14);v++){
       const k=W.code(u,v);if(!blocks.has(k))blocks.set(k,[]);blocks.get(k).push(b);
     }
@@ -75,7 +100,7 @@
   const empty=[],near=(x,z)=>blocks.get(W.code(W.ix(x),W.iz(z)))||empty;
   const level=b=>b.levelY??(b.levelY=b.submerged?T.land(b.x,b.z):T.floor(b.base.x,b.base.z));
   function surface(x,z){
-    let y=W.trailRoof(x,z);
+    let y=max(W.yards?.roof(x,z)??-Infinity,W.trailRoof(x,z),W.front?.top(x,z)??-Infinity);
     const p=W.passAt(x,z);
     if(p){
       const u=abs(x-p.x),v=z-p.z,n=p.i*3+p.j;
@@ -119,6 +144,16 @@
   }
   function sky(x,z,height=4.32){
     let y=T.floor(x,z)+height;
+    const yard=W.yards?.at(x,z,4);
+    if(yard&&!yard.buildings.length)y=max(y,yard.base+7.3*(1-T.smooth(6,12,hypot(x-yard.x,z-yard.z+4))));
+    const wonder=W.front?.at(x,z,105);
+    if(wonder)for(const b of wonder.blocks){
+      const d=hypot(max(0,abs(x-wonder.x-b.u)-b.w),max(0,abs(z-wonder.z-b.v)-b.d));
+      if(b.stair)continue;
+      const clear=b.monument?min(28,b.h*.43+5):wonder.j===6?2.54:12;
+      if(wonder.j===6&&abs(x-wonder.x)<4&&z-wonder.z> -19&&z-wonder.z<20&&height<4.4)continue;
+      y=max(y,wonder.base+(b.h+1.1)*(1-T.smooth(.1,clear,d)));
+    }
     const arch=W.trailAt(x,z,12);
     if(arch?.arch)y=max(y,arch.base+5.74-5*T.smooth(4,12,hypot(x-arch.x,z-arch.z)));
     if(arch?.kind==='spring'){
@@ -146,27 +181,136 @@
     return y;
   }
   function create(g,e,map,send){
-    const a={on:false,y:null,fall:0,compression:0};
-    function support(x,z){
+    const a={on:false,y:null,fall:0,compression:0,shelter:null,room:null,lift:null};
+    function support(x,z,level=a.on?a.y:null){
+      // Pick the balcony instead of snapping to the outer roof over it.
+      if(level!==null){
+        const p=W.front?.at(x,z,89);
+        if(p){
+          const u=x-p.x,v=z-p.z,local=level-p.base;
+          const t=W.heritage.towerAt(p,u,v,.6);
+          if(t&&abs(local-t.level)<.65)return p.base+t.level+.018;
+          const deck=W.heritage.level(p,u,v,local);
+          if(deck!==null&&abs(local-deck)<.68)return p.base+deck+.018;
+          if(abs(local-p.hall.y)<.7&&W.monuments.gallery(p,u,v))return p.base+p.hall.y+.018;
+        }
+      }
       const y=at(x,z);
       return y!==null&&y>map.floor(x,z)+.06?y:null;
     }
+    // Manual take-off inside a nave uses the space below the vault. A
+    // cross-country flight approaching from above still clears the roof.
+    // Launching inside a lift shaft must never pull the goose through the
+    // roof. A low flight leaves through a doorway, a high flight via a bay.
+    function towerRoom(){
+      if(g.route.length&&e.pin)return null;
+      if(a.room)return a.room;
+      if(!a.on&&a.y!==null)return null;
+      const p=W.front?.at(g.x,g.z,88);
+      if(!p)return null;
+      const t=W.heritage.towerAt(p,g.x-p.x,g.z-p.z);
+      if(!t||a.on&&abs(a.y-p.base-t.level)>.6)return null;
+      return {p,t,deck:a.on?t.level:0};
+    }
+    function sheltered(){
+      if(g.route.length&&e.pin)return null;
+      if(a.shelter)return a.shelter;
+      if(a.y!==null&&!a.on)return null;
+      const p=W.front?.at(g.x,g.z,80);
+      if(!p)return null;
+      const h=p.hall,u=g.x-p.x,v=g.z-p.z;
+      if(p.j===7||!a.on&&W.heritage.towerAt(p,u,v))return null;
+      if(v<h.back-1||v>h.z+3||abs(u-h.x)>h.r+5||a.on&&a.y>p.base+h.y+.6)return null;
+      return p;
+    }
+    function upper(p){
+      const u=g.x-p.x,v=g.z-p.z;
+      if(p.j!==12){
+        const d=W.heritage.level(p,u,v,a.y-p.base);
+        return d!==null&&a.y>=p.base+d-.1?d:0;
+      }
+      return a.y>p.base+p.hall.y-.1&&(W.monuments.gallery(p,u,v)||abs(v-p.hall.z)<3.12&&abs(u)<=33);
+    }
     function land(){
+      if(a.room){
+        const {p,deck}=a.room;
+        a.on=deck>0;a.shelter=a.room=null;a.fall=0;
+        if(a.on)a.y=p.base+deck+.018;
+        return a.on;
+      }
+      if(a.shelter){
+        const p=a.shelter;
+        const deck=upper(p);a.on=!!deck;a.shelter=null;a.fall=0;
+        if(a.on)a.y=p.base+(p.j===12?p.hall.y:deck)+.018;
+        return a.on;
+      }
       const h=support(g.x,g.z);
       a.on=h!==null;
       if(a.y==null)a.y=sky(g.x,g.z);
       a.fall=0;
       return a.on;
     }
-    function reset(){a.on=false;a.y=null;a.fall=a.compression=0;}
+    function board(p,t,down){
+      if(a.lift||e.flight)return;
+      a.lift={p,t,down,elapsed:0,duration:1.48+t.level*.067,x:g.x,z:g.z};
+      a.on=true;a.fall=0;g.route=[];send('sound','knock');
+    }
+    function carry(dt){
+      const r=a.lift,{p,t,down}=r;
+      const progress=min(1,(r.elapsed+=dt)/r.duration);
+      const fraction=T.smooth(.12,1,progress),snap=T.smooth(0,.18,progress);
+      Object.assign(g,{x:r.x+(p.x+t.u-r.x)*snap,z:r.z+(p.z+t.v-r.z)*snap,speed:0});
+      a.y=p.base+.018+t.level*(down?1-fraction:fraction);
+      a.on=true;a.fall=0;
+      if(progress<1)return;
+      a.lift=null;
+      if(down){a.on=false;a.y=null;}
+      send('sound',down?'knock':'happy');send('save');
+    }
+    function reset(){a.room=a.lift=null;a.shelter=null;a.on=false;a.y=null;a.fall=a.compression=0;}
+    let priorX=g.x,priorZ=g.z;
     function tick(dt){
+      // A relocation between distant peaks is not a vertical dive. Forget
+      // the previous flight height, but preserve a restored landing or lift.
+      if(e.flight&&!a.lift&&hypot(g.x-priorX,g.z-priorZ)>48)reset();
+      priorX=g.x;priorZ=g.z;
       a.compression=max(0,a.compression-dt);
+      if(a.lift){e.flight=false;carry(dt);return;}
       const floor=map.footing(g.x,g.z);
       if(e.flight){
+        const local=towerRoom();
+        if(local){
+          const {p,t,deck}=local;
+          if(W.heritage.towerAt(p,g.x-p.x,g.z-p.z,.7)===t){
+            a.shelter=p;a.room=local;a.fall=0;a.on=false;
+            const base=p.base+deck;
+            const target=base+min(1.52,e.air.height+(deck?1:0));
+            a.y=max(base,(a.y??base)+T.clamp(target-(a.y??base),-dt*9,dt*9));
+            return;
+          }
+        }
+        if(a.room)a.shelter=a.room=null;
+        const p=sheltered();
+        a.shelter=null;
+        if(p&&g.z-p.z>=p.hall.back-4&&g.z-p.z<=p.hall.z+4.1&&abs(g.x-p.x-p.hall.x)<p.hall.r+6){
+          a.shelter=p;
+          const deck=upper(p);
+          const base=deck?p.base+(p.j===12?p.hall.y:deck):floor;
+          const to=base+min(e.air.height,base>floor+5?1.36:3.14);
+          a.on=false;a.fall=0;
+          a.y=max(base,(a.y??base)+T.clamp(to-(a.y??base),-dt*12,dt*15));
+          return;
+        }
         const to=max(floor+e.air.height,sky(g.x,g.z,e.air.height)),solid=support(g.x,g.z);
         a.on=false;a.fall=0;
         a.y=max(floor,solid??-Infinity,(a.y??floor)+T.clamp(to-(a.y??floor),-dt*11,dt*23));
         return;
+      }
+      const site=W.front?.at(g.x,g.z,89);
+      const incline=!site?null:site.j===12?W.monuments.stairs(site,g.x-site.x,g.z-site.z):
+        W.heritage.level(site,g.x-site.x,g.z-site.z,a.on?a.y-site.base:0);
+      if(incline!==null&&(a.on?abs(a.y-site.base-incline)<.68:incline<.54)){
+        a.y=site.base+incline+.04;a.on=true;a.fall=0;return;
       }
       if(a.y===null)return;
       const h=a.on?support(g.x,g.z):null;
@@ -182,16 +326,47 @@
       }
     }
     function pass(x,z){
-      if(!W.inside(x,z))return false;
-      if(e.flight)return true;
+      if(a.lift||!W.inside(x,z))return false;
+      if(e.flight){
+        const room=towerRoom();
+        if(room){
+          const {p,t,deck}=room;
+          if(deck){
+            const u=x-p.x-t.u,v=z-p.z-t.v;
+            return !W.heritage.towerAt(p,x-p.x,z-p.z,.4)||abs(u)<t.r-.66&&abs(v)<t.r-.66||
+              abs(Math.sin(4*Math.atan2(v,u)))<.88;
+          }
+          return !W.front.solid(x,z,.28);
+        }
+        const p=sheltered();
+        if(!p)return true;
+        const u=x-p.x,v=z-p.z,h=(a.y??p.base)-p.base;
+        return !p.blocks.some(b=>!b.stair&&b.h>h+.1&&b.bottom<h+1.29&&abs(b.u-u)<b.w+.28&&abs(b.v-v)<b.d+.28);
+      }
+      if(a.on){
+        const p=W.front?.at(x,z,90);
+        if(p){
+          const t=W.heritage.towerAt(p,g.x-p.x,g.z-p.z,.05);
+          if(t&&abs(a.y-p.base-t.level)<.6)return W.heritage.towerAt(p,x-p.x,z-p.z,-.39)===t;
+        }
+        if(p&&p.j===12&&a.y<=p.base+p.hall.y+.6){
+          const u=abs(x-p.x),v=z-p.z-p.hall.z;
+          const walk=p.hall.gallery,du=abs(x-p.x-walk.u);
+          if(u<26.48&&abs(abs(v)-2.94)<.48&&(v>0||du>walk.w-.48))return false;
+          if(v< -2.65&&z-p.z>=walk.end-.3&&du<=walk.w+.2&&(du>walk.w-.48||z-p.z<walk.end+.5))return false;
+          if(v>2.68&&v<25.29&&abs(abs(u-30)-2.55)<.41)return false;
+        }
+      }
       const h=support(x,z);
-      if(a.on&&h!==null)return h<=a.y+.54;
+      if(a.on&&h!==null){
+        return h<=a.y+.54;
+      }
       return !map.blocked(x,z)&&(h===null||a.y>h);
     }
-    return Object.assign(a,{tick,land,reset,pass,restore(x,z){
-      const h=support(x,z);if(h===null)return false;
+    return Object.assign(a,{tick,land,reset,pass,support,board,restore(x,z,level=null){
+      const h=support(x,z,level);if(h===null)return false;
       Object.assign(g,{x,z});a.on=true;a.y=h;return true;
     }});
   }
-  T.roofs={matches,register,load,buildings,surface,at,sky,create};
+  T.roofs={addOutpost:b=>add(b,b.i),matches,register,load,yardBlocked,buildings,surface,at,sky,create};
 })(globalThis.Trail);

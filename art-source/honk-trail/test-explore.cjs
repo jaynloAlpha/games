@@ -20,6 +20,41 @@ function reload(s){
   assert.ok(other.restore(JSON.parse(JSON.stringify(s.save()))));run(other,3);
   return other;
 }
+// Procedural ruins are separate from the imported roof library. Check the
+// final bank and its triangulation, including the village's south tile seam.
+{
+  const s=T.newGame();
+  function mesh(x,z){
+    const step=Math.abs(x)<48&&Math.abs(z)<32?.25:1;
+    const u=Math.floor(x/step)*step,v=Math.floor(z/step)*step;
+    const dx=(x-u)/step,dz=(z-v)/step;
+    function height(x,z){
+      if(Math.abs(z)===32){
+        const i=Math.floor(x),f=x-i;
+        return (1-f)*T.land(i,z)+f*T.land(i+1,z);
+      }
+      return T.land(x,z);
+    }
+    const b=height(u+step,v),c=height(u,v+step);
+    return dx+dz<=1?(1-dx-dz)*height(u,v)+dx*b+dz*c:
+      (dx+dz-1)*height(u+step,v+step)+(1-dz)*b+(1-dx)*c;
+  }
+  let count=0;
+  for(const p of W.remains)for(const a of p.walls){
+    count++;
+    for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+      const x=p.x+(a.x+a.w*i/2)*p.scale,z=p.z+(a.z+a.d*j/2)*p.scale;
+      const label=a.type+' at '+x+','+z;
+      assert(Math.abs(T.land(x,z)-p.base)<.025,'grade '+label);
+      assert(Math.abs(mesh(x,z)-p.base)<.04,'mesh '+label);
+      assert(s.map.blocked(x,z,false,.02),'collision '+label);
+    }
+  }
+  const gate=W.remains.find(p=>p.j===11);
+  assert(s.map.clear(T.pos(gate.x,28),T.pos(gate.x,35),true));
+  assert(!s.map.sight(T.pos(10.3,29),T.pos(10.3,34)));
+  console.log('OK '+count+' ruin footings and lakeside gate');
+}
 function openBox(s,a){
   const f=s.trip.explore;
   assert.ok(f.unlocked(a));

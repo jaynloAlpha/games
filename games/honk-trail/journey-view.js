@@ -34,7 +34,7 @@
         for(let j=0;j<5;j++)ball(o,c,x+.106*sin(j*1.257),y,z+.106*cos(j*1.257),.092,.05,.096);
         ball(o,gold,x,y+.047,z,.078,.051,.078);
       }
-      T.bakeScenery(o);
+      T.bakeOutside(o);
     }
     function live(o,id,size=1){
       const b=T.liveAnimal(id);o.add(b);b.scale.multiplyScalar(size);return b;
@@ -46,7 +46,7 @@
         const r=.543-.012*i*i;
         ball(o,i%2?0xd89231:0xf4b945,0,.411+.145*i,0,r,.148,r);
       }
-      ball(o,dark,0,.515,.523,.108,.096,.034);T.bakeScenery(o);
+      ball(o,dark,0,.515,.523,.108,.096,.034);T.bakeOutside(o);
     }
     zone(P.scent,o=>{
       flowers(node(o),gold,9);flowers(node(o,.85,0,.61),cream);
@@ -94,7 +94,7 @@
       box(o,i?red:gold,0,1.318,0,1,.105,.73);
       for(let j=-1;j<=1;j++)ball(o,i?red:gold,j*.091,1.059,.326,.077,.16,.031).rotation.z=-.58*j;
       const letter=prop(o,'PropLetter',0,1.23,.316,1);
-      T.bakeScenery(o);
+      T.bakeOutside(o);
       return ()=>{letter.visible=!!i&&step(1)>=3;};
     }));
     zone(P.reply,o=>{
@@ -103,7 +103,7 @@
       box(post,red,0,1.147,0,.672,.482,.477);
       box(post,dark,0,1.172,.241,.447,.085,.024);
       box(post,oak,0,1.427,0,.81,.11,.566);
-      T.bakeScenery(post);
+      T.bakeOutside(post);
       const letter=prop(post,'PropLetter',0,1.11,.287,.83);
       return t=>{
         o.visible=step(1)>=3;letter.visible=step(1)===3;
@@ -121,7 +121,7 @@
       const shoal=node(o);
       ball(shoal,0xb99763,.175,-.056,-.19,.836,.222,1.34);
       for(let i=0;i<6;i++)ball(shoal,0x887d6a,.8*sin(1.5*i),.043,cos(1.5*i),.178,.132,.202);
-      T.bakeScenery(shoal);
+      T.bakeOutside(shoal);
       return t=>{
         const ride=v.voyage,aboard=ride&&(ride.age<1.44?ride.from:ride.to)===q;
         const wet=game.nature.level(q.x,q.z)??floor(q);
@@ -146,7 +146,7 @@
       return prop(o,'Bell',0,1.32,.27,1.25);
     }
     for(const q of [P.lead,P.flag])zone(q,o=>{
-      const a=bell(o);T.bakeScenery(o);
+      const a=bell(o);T.bakeOutside(o);
       return t=>{a.rotation.x=(nearby(q)&&g.honk?.78:.086)*sin(t*6);};
     });
     function nearby(q){return dist(g,q)<6;}
@@ -157,7 +157,7 @@
         for(let j=-1;j<=1;j++)pole(gate,wood,j,.468,0,.093,1.07);
         for(const y of [.39,.78])box(gate,oak,0,y,0,2.24,.137,.131);
       }
-      T.bakeScenery(o);
+      T.bakeOutside(o);
       return t=>{o.visible=step(3)>0;animals.forEach((paint,i)=>paint(v.sheep[i],t));};
     });
     zone(P.load,o=>{
@@ -181,7 +181,7 @@
       for(let i=1;i<=3;i++)box(frame,cream,1.33,2.04-i*.19,.108,.254,.066,.072);
       const latch=box(o,teal,1.33,2.04,-.55,.181,.126,.147);
       for(const x of [-1.04,1.04])cord(beam,[x,0,0],[x,-.974,.372],.029,dark);
-      T.bakeScenery(beam);T.bakeScenery(frame);
+      T.bakeOutside(beam);T.bakeOutside(frame);
       return t=>{
         const visible=step(4)===0,failed=v.jam&&!s.weight;
         frame.visible=beam.visible=truck.visible=latch.visible=visible;
@@ -225,13 +225,13 @@
       cord(fixed,[offset,.151,0],[-.82,.148,0],.092,ink);
       for(const z of [.686,1.324])box(fixed,ink,-4.01,.088,z,9.34,.076,.085);
       for(let i=0;i<13;i++)box(fixed,wood,.48-i*.715,.031,1,.161,.069,.95);
-      T.bakeScenery(fixed);
+      T.bakeOutside(fixed);
       const handle=node(o,offset,.46,0);
       pole(handle,ink,0,.362,0,.063,.76);ball(handle,red,0,.76,0,.139);
       const cart=node(o);
       prop(cart,'Crate',0,.24,0,.98);
       for(const x of [-.34,.34])for(const z of [-.34,.34])pole(cart,ink,x,.18,z,.164,.087).rotation.x=PI/2;
-      T.bakeScenery(cart);
+      T.bakeOutside(cart);
       return t=>{
         const lit=step(4)>=2||v.embers>0,temp=v.embers>0?.61:v.done(4)?.31:v.heat;
         heat.visible=lit;handle.rotation.z=v.done(4)?1.03:-.47;
@@ -274,11 +274,11 @@
         const y=floor({x:P.rail.x,z:P.rail.z-n})-floor(P.rail);
         box(o,n%3?ice:cream,1.53*d,y+.06,-n,.14,.164,.94);
       }
-      T.bakeScenery(o);return ()=>{o.visible=s.melt;};
+      T.bakeOutside(o);return ()=>{o.visible=s.melt;};
     });
     zone(P.seal,o=>{
       for(let i=-2;i<=2;i++)ball(o,i%2?ice:0xe6f9ff,.47*i,.26,0,.37,.86-.16*abs(i),.35);
-      T.bakeScenery(o);return ()=>{o.visible=step(6)<2;};
+      T.bakeOutside(o);return ()=>{o.visible=step(6)<2;};
     });
     zone(P.scope,o=>{
       for(let j=0;j<3;j++)cord(o,[0,1.29,0],[.6*sin(2.09*j),0,.6*cos(2.09*j)],.064,wood);
@@ -304,7 +304,7 @@
       ball(disc,ice,0,0,0,.58,.58,.073);
       const beam=node(o,0,1.39,0);
       for(let a=0;a<10;a++)ball(beam,cream,0,-a*.072,.34*a,.05);
-      T.bakeScenery(beam);
+      T.bakeOutside(beam);
       return ()=>{
         const d=i?s.right-1:s.left-2;
         beam.rotation.y=T.angle(p,P.star)+d*.67;disc.rotation.y=beam.rotation.y;
@@ -380,9 +380,9 @@
       mesh(crown,ring,gold,0,3.63,-.88,.618,.618,.618);
       for(let i=0;i<8;i++)box(crown,cream,0,3.63,-.886,.067,1.098,.116).rotation.z=i*PI/8;
       ball(crown,teal,0,3.63,-.789,.263,.26,.149);
-      for(const wing of [planters,arcade,crown])T.bakeScenery(wing);
+      for(const wing of [planters,arcade,crown])T.bakeOutside(wing);
       let check=-1;
-      T.bakeScenery(fixed);T.bakeScenery(old);
+      T.bakeOutside(fixed);T.bakeOutside(old);
       return t=>{
         if(t>=check||t<check-1){
           check=t+.83;
@@ -429,7 +429,7 @@
         box(stand,teal,0,.514,.29,.68,.282,.097);
         ball(stand,gold,0,.513,.35,.097,.096,.036);
         pole(stand,gold,0,.854,0,.317,.081);
-        T.bakeScenery(stand);
+        T.bakeOutside(stand);
         if(i===1)live(b,id,1.04).position.y=1.21;
         else prop(b,id,0,i===3?1.36:.96,0,i===3?.83:.89);
         return b;
@@ -513,7 +513,7 @@
       for(let i=-3;i<=3;i++){
         pole(goods,[red,green,gold,cream,iris,teal,pink][i+3],.212*i,.82,0,.11,.676).rotation.x=PI/2;
       }
-      T.bakeScenery(cart);T.bakeScenery(goods);
+      T.bakeOutside(cart);T.bakeOutside(goods);
       return t=>{
         o.visible=year.shop===p;if(!o.visible)return;
         goods.visible=year.sold!==year.day;

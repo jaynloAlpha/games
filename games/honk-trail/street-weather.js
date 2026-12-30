@@ -3,14 +3,11 @@
 (function(T,G){
   'use strict';
   const {sin,cos,abs,min,max,exp}=Math;
-  const edges=[[3.36,2.99],[3.39,3.02],[3.52,3.17],[3.31,2.91],
-    [3.31,3.14],[3.46,2.61],[3.56,3.04],[3.28,3.05]];
   function house(b){
     const [crown,sign]=b.parts.find(([name])=>name.startsWith('Crown'))||[];
-    const region=b.parts[0][0].startsWith('Hall')?T.wild.styles.indexOf(b.parts[0][0].slice(4)):-1;
-    const cafe=b.model==='Cafe',cottage=b.model==='Cottage',barn=b.model==='Barn';
-    if(!cafe&&!cottage&&!barn&&region<0)return;
-    const [w,h]=region>=0?edges[region]:barn?[3.18,2.85]:[3.298,cafe?3.18:3.43];
+    if(!b.eaves)return;
+    const {w,h,region}=b.eaves;
+    const cafe=b.model==='Cafe',cottage=b.model==='Cottage';
     const y=T.floor(b.base.x,b.base.z);
     function point(u,v,up){
       return {x:b.x+(u*b.c+v*b.s)*b.size,z:b.z+(v*b.c-u*b.s)*b.size,y:y+b.sy*up};
@@ -41,20 +38,25 @@
       const x=d*w;
       piece(box,copper,x,h-.04,0,.151,.141,4.896);
       for(const z of [-2.2,-.68,.68,2.2])piece(box,iron,x,h-.046,z,.18,.157,.062);
-      piece(cylinder,copper,x,(h+1.24)*.5,-1.87,.077,h-1.24,.077);
-      piece(cylinder,iron,x,1.25,-1.87,.102,.085,.102);
-      piece(cylinder,oak,x,.47,-1.87,.463,.97,.463);
-      for(const level of [.184,.722,.937])piece(cylinder,iron,x,level,-1.87,.485,.067,.485);
-      piece(cylinder,0x568e97,x,.981,-1.87,.411,.025,.411);
+      // Water butts sit outside the boundary wall. The tightly spaced
+      // mountain refuges share a gutter without obstructing the alleys.
+      if(!b.eaves.barrel)continue;
+      const u=d*b.eaves.barrel,z=b.eaves.back;
+      piece(box,copper,(x+u)*.5,h-.044,z,abs(u-x)+.096,.13,.128);
+      piece(cylinder,copper,u,(h+1.24)*.5,z,.077,h-1.24,.077);
+      piece(cylinder,iron,u,1.25,z,.102,.085,.102);
+      piece(cylinder,oak,u,.47,z,.463,.97,.463);
+      for(const level of [.184,.722,.937])piece(cylinder,iron,u,level,z,.485,.067,.485);
+      piece(cylinder,0x568e97,u,.981,z,.411,.025,.411);
     }
-    if(a.cafe||b.model==='Cottage'||a.region===6){
+    if(b.eaves.logs){
       for(let j=0;j<3;j++)for(let i=0;i<3-j;i++){
-        const x=-w-.37+.262*(i+.5*j),z=-.18+.081*sin(i*7+j),y=.143+j*.221;
+        const x=b.eaves.logs+.262*(i+.5*j-1),z=-.18+.081*sin(i*7+j),y=.143+j*.221;
         piece(cylinder,i%2?0x683925:0x794633,x,y,z,.14,1.314,.14).rotation.x=Math.PI/2;
         piece(cylinder,0xe5b575,x,y,z+.66,.112,.024,.112).rotation.x=Math.PI/2;
       }
     }
-    T.bakeScenery(root);
+    T.bakeOutside(root);
     root.name='Rain barrels';root.traverse(m=>{m.castShadow=false;m.layers.set(2);});
     return root;
   }
@@ -64,7 +66,7 @@
     // Identical roofing profiles share their baked geometry across the valley.
     const kits=new Map();
     function place(a){
-      const {b}=a,key=a.region<0?b.model:a.region;
+      const {b}=a,key=a.region<0?b.model:a.region+(!b.eaves.barrel?8:0);
       if(!kits.has(key))kits.set(key,furniture(a));
       const root=kits.get(key).clone();
       root.position.set(b.x,a.y,b.z);root.rotation.y=Math.atan2(b.s,b.c);

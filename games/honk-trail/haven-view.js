@@ -332,8 +332,6 @@
       m.frustumCulled=false;m.count=0;m.instanceMatrix.setUsage(G.DynamicDrawUsage);scene.add(m);return m;
     }
     const panes=pool(new G.BoxGeometry(1,1,1),0xffbc53,capacity*6);
-    const smoke=pool(new G.SphereGeometry(1,9,6),0xf2ebe5,4*capacity);
-    const rain=pool(new G.SphereGeometry(1,5,4),0xbbeaff,capacity*10);
     const local=T.pads.filter(p=>['Cottage','Cafe','Barn'].includes(p.model));
     const props=k.node(scene);
     for(const p of local){
@@ -364,23 +362,22 @@
     const rim=new G.DirectionalLight(0xffab6b,0);rim.position.set(-16,6,-14);scene.add(rim);
     function put(m,p,x,y,z,w,h,d){
       const s=p.size;
-      dummy.position.set(p.x+s*(p.c*x+p.s*z),(p.level??p.y)+s*y,p.z+s*(p.c*z-p.s*x));
+      dummy.position.set(p.x+s*(p.c*x+p.s*z),(p.paneBase??=T.floor(p.x,p.z))+s*y,p.z+s*(p.c*z-p.s*x));
       dummy.rotation.y=p.yaw;dummy.scale.set(s*w,s*h,s*d);dummy.updateMatrix();
       m.setMatrixAt(m.count++,dummy.matrix);
     }
-    const pools=[panes,smoke,rain];
+    const pools=[panes];
     return t=>{
       for(const m of pools)m.count=0;
       const wet=l.rain,dusk=smooth(296,339,l.clock)*(1-smooth(350,389,l.clock));
       rim.intensity=.48*dusk*(1-wet);
       panes.material.opacity=.78*smooth(293,354,l.clock)*(1-smooth(452,478,l.clock));
-      smoke.material.opacity=.124-.049*wet;rain.material.opacity=.62*wet;
       const town=T.wild.inTown(g.x,g.z,35);
       let count=0;
       for(const p of town?town.houses:local){
         if(p.model.startsWith('Watch')||dist(g,p)>30)continue;
         if(count++>=capacity)break;
-        const i=town?.i,cafe=p.model==='Cafe',barn=p.model==='Barn',log=p.model==='PorchLog';
+        const cafe=p.model==='Cafe',barn=p.model==='Barn';
         if(panes.material.opacity>.02){
           if(town){
             for(const d of [-1,1]){
@@ -388,18 +385,6 @@
               for(const q of [-1,1])put(panes,p,d*3.052,1.764,q*.903,.012,1.25,1.01);
             }
           }else put(panes,p,barn?0:cafe?-1.02:1.22,barn?4.05:cafe?1.57:1.706,2.251,barn?1.25:cafe?2.36:1.38,barn?1.10:1.24,.009);
-        }
-        if((!town&&!barn||town&&(p.model==='Workshop'||log)&&[0,4,5,6].includes(i))&&l.clock<423){
-          const sign=log?-1:1,x=town?sign*(i===4?1.61:-1.944):-1.794;
-          const z=town?sign*(i===4?-.848:-.628):-1.013,top=town?(i===4?6.87:i===0?6.16:6.4):6;
-          for(let j=0;j<4;j++){
-            const a=(t*.42+j*.25+abs(p.x))%1,r=(.15+.36*a)*smooth(1,.71,a)*smooth(0,.09,a);
-            put(smoke,p,x+a*a*(.87+game.nature.gale)+.072*sin(t*3+j),top+2.37*a,z+.14*a*sin(t),r,r*.9,r);
-          }
-        }
-        if(wet>.27)for(let j=0;j<10;j++){
-          const a=(t*1.51+j*.417+abs(p.z))%1;
-          put(rain,p,(j%2?1:-1)*(town?3.27:3.31),2.84*(1-a*a),.43*(j-4.5),.019,.041+a*.092,.019);
         }
       }
       for(const m of pools){m.visible=!!m.count;if(m.visible)m.instanceMatrix.needsUpdate=true;}

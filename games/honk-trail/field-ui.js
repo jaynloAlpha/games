@@ -26,7 +26,7 @@
   }
   function action(game,near,hit){
     const {trip:e,life:l,goose:g,cave}=game;
-    if(game.rooms?.active||game.rooms?.ride||near?.saga||near?.roomAct||near?.localLife)return near?{word:near.word,object:near}:{};
+    if(near?.yardAction||near?.wonderAct||game.rooms?.active||game.rooms?.ride||near?.saga||near?.roomAct||near?.localLife)return near?{word:near.word,object:near}:{};
     const road=e.road.current,local=e.towns.active;
     // Mirror the order in simulation.use(). Only offer an extra peck when
     // it actually does something different from the main action.
@@ -93,7 +93,7 @@
     function move(e){
       const p=points.get(e.pointerId);
       if(!p)return;
-      const turn=p.x-e.clientX;
+      const turn=p.x-e.clientX,tilt=e.clientY-p.y;
       p.x=e.clientX;p.y=e.clientY;
       if(zoom!==null){
         if(points.size===2){
@@ -105,7 +105,7 @@
       }
       const dx=p.x-p.x0,dy=p.y-p.y0,d=Math.hypot(dx,dy);
       if(!p.role&&d>(e.pointerType==='mouse'?5:9))p.role=p.left?'walk':'turn';
-      if(p.role==='turn')return {turn};
+      if(p.role==='turn')return {turn,tilt};
       if(p.role==='walk'){
         walk=e.pointerId;
         return {dx,dy,x:p.x0,y:p.y0};

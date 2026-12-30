@@ -39,7 +39,7 @@
         }
       }
     }
-    T.bakeScenery(o);return o;
+    T.bakeOutside(o);return o;
   };
   T.court=function(k,game,p,o,root,steps,y){
     const {node,mesh,box,cord,ball,pole,prop,ring}=k;
@@ -117,7 +117,7 @@
       const cable=pole(root,iron,6.21,3,-3.34,.044,4);
       for(let n=0;n<4;n++)pole(skip,n===1?iron:wood,0,.162*n,0,.538+.026*n,.173);
       for(let n=0;n<7;n++)ball(skip,slate,.331*sin(n*3),.57,.262*cos(n*3),.221);
-      T.bakeScenery(skip);
+      T.bakeOutside(skip);
       const sparks=node(root,3,7.1,-6);
       const embers=Array.from({length:9},(_,i)=>ball(sparks,i%2?brass:0xffda83,0,0,0,.062));
       steps.push(t=>{
@@ -235,7 +235,7 @@
       ball(glassWork,pale,1.411*sin(a),1.411*cos(a),.05,.08);
     }
     ball(glassWork,brass,0,0,0,.442,.442,.138);
-    T.bakeScenery(glassWork);
+    T.bakeOutside(glassWork);
     const tower=node(o,-4.76,0,-11.41);
     box(tower,stone,0,4.97,0,3.12,11.18,3.51);
     for(const d of [-1,1])for(const sign of [-1,1])
@@ -256,7 +256,7 @@
       const a=i*PI/4;
       ball(rays,glass[i%4],sin(a)*1.196,.073,cos(a)*1.19,.267,.024,.631).rotation.y=a;
     }
-    T.bakeScenery(rays);
+    T.bakeOutside(rays);
     steps.push(t=>{
       const v=game.journeys,awake=v.done(5);
       const ringing=awake?Math.max(0,sin(.47*t))*.334:v.answer>0?.82:v.heard>0?.319:0;

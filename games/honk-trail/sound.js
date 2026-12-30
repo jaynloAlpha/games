@@ -398,6 +398,8 @@
         return true;
       }
       if(source(home.built('bell'),8,false)||source(home.repaired&&home.wheel,7,true))return;
+      const spring=T.wild.trailAt(g.x,g.z,14,true);
+      if(spring?.kind==='spring'&&source(spring,14,true))return;
       source(falls,32,true)||source(village,23,false);
     },
     reflection(pan,{distance,hollow}){
@@ -426,6 +428,19 @@
     hiss: function(){noiseBurst({dur:.56,f0:4200,f1:1800,vol:.115,attack:.055});},
     wings: function(){noiseBurst({dur:.32,f0:860,f1:190,vol:.14});},
     clatter: function(){[990,586,1340].forEach((f,i)=>tone({f0:f,vol:.09,dur:.22,delay:.085*i}));},
+    starRush(){
+      noiseBurst({bus:'world',dur:.66,f0:3800,f1:720,attack:.29,vol:.078,delay:.84});
+    },
+    starImpact(){
+      noiseBurst({bus:'world',f0:790,f1:105,dur:.38,vol:.19});
+      tone({bus:'world',type:'triangle',f0:227,f1:54,vol:.15,dur:.34});
+      noiseBurst({bus:'world',f0:3700,f1:1530,vol:.073,delay:.13,dur:.39});
+    },
+    starEcho({level,pan}){
+      if(!level)return;
+      for(const h of [1,2.56,4.19])tone({bus:'world',pan,f0:937*h,f1:929*h,
+        delay:.42,dur:1.11/h,vol:.118*level/h});
+    },
     slack(){
       for(let i=0;i<3;i++)noiseBurst({f0:2120-i*340,f1:860,dur:.077,delay:i*.105,vol:.117});
     },

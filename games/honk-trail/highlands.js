@@ -133,12 +133,12 @@
       const rand=W.random(a.x,a.z,935),lists=[[],[]];
       for(let n=0;n<(mobile?47:88);n++){
         const u=a.x+rand()*32,v=a.z+rand()*32;
-        if(W.riddles.some(p=>hypot(u-p.x,v-p.z)<4.45)||T.land(u,v)<0||abs(u-10)<1.2&&abs(v)<80||abs(v-3)<1.25&&abs(u)<85)continue;
+        if(W.riddles.some(p=>hypot(u-p.x,v-p.z)<4.45)||T.land(u,v)<0||W.roadNet.on(u,v,.58))continue;
         for(let j=0;j<4;j++){
-          const x=u+sin(j*2.4)*rand(),z=v+cos(j*2.4)*rand(),h=T.land(x,z);
-          if(W.passAt(x,z)&&W.reserve(x,z,0))continue;
+          const x=u+sin(j*2.4)*rand(),z=v+cos(j*2.4)*rand(),h=kit.groundAt(x,z);
+          if(W.reserve(x,z,.2))continue;
           const b=W.inTown(x,z);
-          if(h<-.13||W.onArch(x,z)||W.refuge(x,z,-4.28)||b&&(W.road(b,x,z)<1.62||b.stops.some(o=>T.dist(o,{x,z})<4)))continue;
+          if(h<-.13||W.onArch(x,z)||W.refuge(x,z,-4.28)||b&&(b.buildings.some(q=>T.inside(q,x,z,1.18))||W.road(b,x,z)<1.62||b.stops.some(o=>T.dist(o,{x,z})<4)))continue;
           tmp.position.set(x,h-.03,z);tmp.rotation.y=rand()*6.28;tmp.scale.setScalar(.74+rand()*1.41);tmp.updateMatrix();
           lists[n%5===1&&j<2?1:0].push(tmp.matrix.clone());
         }
@@ -152,6 +152,8 @@
       rushes.seed(a);
     }
     function inlet(x,z){
+      if(W.yards.at(x+16,z+16,19)?.wet)return true;
+      if(W.front.at(x+16,z+16,39)?.water)return true;
       if(W.trailLocal(x+16,z+16).some(p=>p.kind==='spring'&&abs(p.x-x-16)<22&&abs(p.z-z-16)<24))return true;
       const p=W.passAt(x+16,z+16);
       return p?.water&&abs(x+16-p.x)<=32&&abs(z+23-p.z)<=32;
@@ -188,8 +190,19 @@
       if(low<-.27){
         water=new G.Mesh(plane,lake);water.position.set(x+16,-.27,z+16);water.receiveShadow=true;scene.add(water);
       }
-      return {x,z,ground,water};
+      return {x,z,ground,water,size};
     }
+    // Interpolate the triangle actually rendered under an anchor. A sample
+    // of the analytic terrain can be well above a coarse triangle on a ridge.
+    kit.groundAt=(x,z)=>{
+      const a=chunks.get(W.code(W.ix(x),W.iz(z)));
+      if(!a)return T.land(x,z);
+      const u=(x-a.x)*a.size/32,v=(z-a.z)*a.size/32,i=Math.floor(u),j=Math.floor(v);
+      const w=a.size+1,k=j*w+i,dx=u-i,dz=v-j,h=a.ground.geometry.attributes.position;
+      const b=h.getY(k+1),c=h.getY(k+w);
+      return dx+dz<=1?h.getY(k)*(1-dx-dz)+b*dx+c*dz:
+        h.getY(k+w+1)*(dx+dz-1)+b*(1-dz)+c*(1-dx);
+    };
     let lastX,lastZ,lastRadius;
     const pending=[],quality=game.quality;
     return (p,t)=>{
@@ -555,6 +568,10 @@
   T.highlands=function(scene,game,spawn,mobile,surface,part){
     const kit=workshop(spawn,game),draw=landTiles(scene,mobile,surface,game,kit),{build,tie}=kit;
     kit.canopy=canopy;
+    const outposts=T.outpostView(scene,kit,game,mobile);
+    const roadside=T.roadside(scene,kit,mobile);
+    const horizon=T.horizon(scene,kit,game,mobile);
+    const wonders=T.wonderView(scene,kit,game,mobile);
     const drawRoad=T.roadView(scene,game,kit,part);
     const ruins=T.exploreView(scene,game,kit,mobile,part);
     const passes=T.wayView(scene,game,kit,mobile);
@@ -582,7 +599,10 @@
         scene.add(obj);pool.list.push({obj,base:obj.scale.clone()});
       }
       const {obj,base}=pool.list[n];
-      if(obj.position.x!==x||obj.position.z!==z||obj.userData.level==null)obj.userData.level=T.floor(x,z);
+      if(obj.position.x!==x||obj.position.z!==z||obj.userData.level==null){
+        obj.userData.level=/^(Tree|Hedge|rock|Hay|Lantern|Crate|Posy|Verge|Mushroom|Rush|Basket)/.test(kind)?
+          kit.groundAt(x,z):T.floor(x,z);
+      }
       obj.visible=true;obj.position.set(x,obj.userData.level+y,z);
       obj.rotation.set(0,yaw,0);obj.scale.copy(base).multiplyScalar(size);
       if(tall){
@@ -713,6 +733,9 @@
           T.animalPose(bird,k+.26*sign,1,0,0,T.smooth(1.44,2,k));
         }
       }
+      horizon(p,time);
+      veil=max(veil,wonders(p,time));
+      roadside(p);outposts(p,time);
       drawRoad(p,time);
       veil=max(veil,ruins(p,time));
       veil=max(veil,passes(p,time));

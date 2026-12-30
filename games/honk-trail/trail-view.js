@@ -13,6 +13,7 @@
       const oval=(b,c,x,y,z,w,h=w,d=w)=>mesh(b,bead,c,x,y,z,w,h,d);
       const rock=(b,c,x,y,z,w,h,d)=>mesh(b,stone,c,x,y,z,w,h,d);
       const moss=winter?0xdbeffa:0x83aa40;
+      const bank=T.crags(root,winter,variant);
       function rosette(b,x,y,z,s,tint=moss,count=7){
         for(let j=0;j<count;j++){
           const t=j*2.4,h=s*(.23+rand()*.37);
@@ -29,15 +30,14 @@
         oval(b,honey,x,y+.052*s,z,.093*s,.066*s,.093*s);
       }
       function outcrop(x,y,z,w,h,d){
-        rock(o,winter?0x6b788e:0x8d8170,x,y,z,w,h,d).rotation.y=rand()*.35;
-        rock(o,moss,x,y+h*.67,z,w*.91,h*.41,d*.93);
+        bank(x,y,z,w,h,d,winter?0x687b95:0x867b75,moss);
       }
       const arch=['echo','perch','ice'].includes(kind);
       if(arch){
         for(const s of [-1,1]){
           for(let i=0;i<4;i++){
             const r=1.03-i*.076,x=s*(2.92-i**2*.041);
-            rock(o,[slate,0x978777,0x837774,0x918678][i],x,.38+i*.91,0,r,.82,r).rotation.y=.37*i;
+            bank(x,.38+i*.91,0,r,.82,r,[slate,0x978777,0x837774,0x918678][i]);
           }
           outcrop(s*3.6,.21,.24,.88,.77,.93);
           for(let i=0;i<4;i++)rosette(o,s*(2.43+.34*i),.02,.92+rand()*.18,.47+rand()*.4);
@@ -45,8 +45,7 @@
         for(let j=-3;j<=3;j++){
           const x=j*.876,y=4.74-.078*x*x;
           const k=node(o,x,y-.6,0);k.rotation.z=-.16*x;
-          rock(k,j%2?0xa7947a:0x968578,0,-.1,0,.89,.74,.97);
-          rock(k,moss,0,.424,0,.86,.25,.93);
+          bank(x,y-.62,0,.77,.63,.96,j%2?0xa7947a:0x968578,moss);
           if(j!==0)rosette(k,.26,.54,.34,.61);
           if((j+3)%2===0)for(let t=0;t<7;t++){
             const v=.64+.18*abs(j),f=t/7;
@@ -89,53 +88,11 @@
           }
         }
       }else if(kind==='spring'){
-        for(let i=0;i<13;i++){
-          const t=i*2.4,u=sin(t)*3.16,v=cos(t)*2.46-.35;
-          if(v>1.23||abs(u)<1.26)continue;
-          outcrop(u,-.16,v,.58+rand()*.42,.36+rand()*.49,.63);
-          rosette(o,u*1.12,.03,v*1.11,.7);
-        }
-        for(let j=-2;j<=2;j++){
-          const y=3.24-.29*abs(j);
-          outcrop(j*1.05,y*.46,-3.62-.29*abs(j),1.24,y*.65,1.17);
-          rosette(o,j*1.04,y+.23,-3.58,.87);
-        }
-        for(const s of [-1,1]){
-          outcrop(s*1.89,.54,-2.79,1.11,1.37,.95);
-          rosette(o,s*1.87,1.76,-2.56,.88);
-        }
+        T.cascade(root,kit,mobile,winter,variant,bank,(...args)=>rosette(o,...args),motion,game,o);
         const body=mesh(root,water,0x4cb7b4,0,-.31,-.32,3.82,3.23,1);
         body.rotation.x=-PI/2;body.castShadow=false;
         body.material=kit.lake;
-        for(let i=0;i<7;i++){
-          const u=(i-3)*.304,h=3.42-abs(u)*.23;
-          const geo=new G.PlaneGeometry(.323,1,1,14),v=geo.attributes.position;
-          for(let j=0;j<v.count;j++){
-            const k=.5-v.getY(j);
-            v.setXYZ(j,v.getX(j)*(1+k*.19),h-(h+.37)*k*k,1.89*k+.11*sin(k*PI));
-          }
-          geo.computeVertexNormals();
-          const m=mesh(root,geo,[0x85d5d2,0x6cbccc,0x9fe5de][i%3],u,0,-3.28+.15*sin(i),1,1,1);
-          m.castShadow=false;
-          const streak=oval(root,foam,u,0,0,.029,.24,.028);
-          motion.push(t=>{
-            const k=(t*.97+i*.391)%1;
-            streak.position.set(u,h+.03-(h+.32)*k*k,m.position.z+1.94*k+.134*sin(k*PI));
-            streak.rotation.x=-Math.atan2(1.92,7.41*k);streak.scale.y=.042+.34*sin(k*PI);
-          });
-        }
-        for(let j=0;j<17;j++){
-          const x=rand()*2.45-1.2;
-          oval(o,j%2?foam:0xa2e9da,x,-.278,-1.37+rand()*.52,.21+rand()*.33,.091+rand()*.1,.26);
-        }
         for(let j=0;j<3;j++){
-          const m=mesh(root,ring,foam,0,-.283,-.99,1,1,1);
-          m.rotation.x=-PI/2;m.castShadow=false;
-          m.material=m.material.clone();m.material.transparent=true;m.material.depthWrite=false;
-          motion.push(t=>{
-            const k=(j/3+t*.56)%1;
-            m.scale.set(.41+k*1.76,.19+k*.95,.061);m.material.opacity=.62*sin(k*PI);
-          });
           rosette(o,(j-1)*.47,.03,3.12,.68);
           flower(bud,(j-1)*.47,.38,3.12,0xff9c9f,.94);
         }
@@ -221,7 +178,8 @@
           }
         }
       }
-      T.bakeScenery(o);T.bakeScenery(bud);root.traverse(m=>m.layers.set(2));
+      bank.finish();
+      T.bakeOutside(o);T.bakeOutside(bud);root.traverse(m=>m.layers.set(2));
       return {root,update(t,p){
         root.position.set(p.x,p.base,p.z);
         const done=a.done.has(p.id),grow=kind==='lotus'||kind==='bloom'||kind==='spring';
@@ -239,7 +197,7 @@
       for(const p of W.trailLocal(g.x,g.z)){
         const far=p.small?17:mobile?35:45;
         if(abs(p.x-g.x)>far||abs(p.z-g.z)>far||T.dist(p,g)>far)continue;
-        const key=p.kind+(p.i===6?'snow':'')+(p.small?p.variant:'');
+        const key=p.kind+(p.i===6?'snow':'')+(p.small||p.kind==='spring'?p.variant:'');
         if(!pool.has(key))pool.set(key,{used:0,list:[]});
         const group=pool.get(key),n=group.used++,item=group.list[n]??=build(p.kind,p.i===6,p.variant);
         item.root.visible=true;item.update(t,p);

@@ -198,7 +198,7 @@
         for(let j=0;j<12;j++)ball(o,cream,3.86*sin(j*.524),5.12+3.86*cos(j*.524),0,.207);
       }
       if(k===8){cord(o,[-1.62,4.67,-.62],[1.62,4.67,-.62],.054,bark);pennant(o,1.62,4.26,-.64,red);}
-      T.bakeScenery(o);
+      T.bakeOutside(o);
     }
     function statue(p,n){
       const key=p.style;
@@ -245,7 +245,7 @@
         }else{
           bead(0,.036,.171,.211);bead(0,-.122,.242,.066);bead(0,-.203,.048,.05,0,gold);
         }
-        T.bakeScenery(p);pins[j]=p;
+        T.bakeOutside(p);pins[j]=p;
       }
       const item=pins[j].clone();parent.add(item);return item;
     }
@@ -276,7 +276,7 @@
       const lock=node(base,0,.447,.524);
       rim(lock,light,0,.102,0,.115,.23);box(lock,gold,0,-.054,0,.325,.242,.114);
       box(lock,bark,0,-.045,.067,.044,.122,.028);
-      T.bakeScenery(trunk);T.bakeScenery(lid);T.bakeScenery(lock);
+      T.bakeOutside(trunk);T.bakeOutside(lid);T.bakeOutside(lock);
       const reward=pin(base,a.j);
       const twinkles=[];
       for(let j=0;j<5;j++)twinkles.push(oval(base,light,0,0,0,.054,.09,.049));
@@ -352,14 +352,14 @@
           const r=node(wheel);r.rotation.z=i*PI/5;
           box(r,wood,0,.637,0,.112,1.26,.18);box(r,oak,0,1.144,0,.32,.171,.997);
         }
-        T.bakeScenery(wheel);
+        T.bakeOutside(wheel);
         const gates=a.steps.slice(1).map(q=>{
           const m=node(o,q.x-p.x,.472,-.84);
           pole(m,bark,0,.036,0,.715,.17);pole(m,gold,0,.144,0,.665,.094);
           pole(m,teal,0,.21,0,.589,.077);
           box(m,0x81e3ec,0,.26,0,.283,.061,1.22);
           for(const d of [-1,1])box(m,cream,d*.114,.31,.302,.108,.055,.43).rotation.y=-d*.74;
-          T.bakeScenery(m);return m;
+          T.bakeOutside(m);return m;
         });
         const flow=[0,1,2,3].map((_,i)=>box(o,0x4dd7ee,[-3.91,-1.34,1.34,3.65][i],.446,-.84,i===0||i===3?1.24:1.33,.071,.31));
         draw.push((t,dt)=>{
@@ -432,7 +432,7 @@
         for(const h of [1.99,2.13])pole(bell,gold,0,-h,0,.819,.091);
         ball(bell,gold,0,-2.19,0,.179);
         box(bell,light,0,-1.559,.655,.346,.346,.085).rotation.z=.785;
-        T.bakeScenery(bell);draw.push(()=>bell.rotation.z=a.swing);
+        T.bakeOutside(bell);draw.push(()=>bell.rotation.z=a.swing);
       }else if(j===15){
         // A grounded stern and wet bow, tied to pilings below the broken ferry.
         for(let i=0;i<10;i++){
@@ -453,7 +453,7 @@
           for(const d of [-1,1])box(hull,wood,i*.569,.238,d*(.664-.028*i*i),.584,.493,.091);
         }
         pole(hull,bark,.76,1.4,0,.101,3.41);pennant(hull,.76,2.88,0,red);
-        T.bakeScenery(hull);
+        T.bakeOutside(hull);
         for(let i=0;i<2;i++){
           const x=i?1.92:-1.92,b=node(o,x,0,-1.43);
           oval(b,red,0,0,0,.26,.39,.26);pole(b,cream,0,0,0,.272,.121);
@@ -462,7 +462,7 @@
         }
         for(const d of [-1,1])for(let i=0;i<4;i++)prop(fixed,'Rush',d*(3.97+.24*sin(i*3)),0,-3.61+i*1.16,1.38);
       }
-      T.bakeScenery(fixed);root.traverse(m=>m.layers.set(2));
+      T.bakeOutside(fixed);root.traverse(m=>m.layers.set(2));
       return {root,update(t,dt){for(const fn of draw)fn(t,dt);}};
     }
     function habitat(q){
@@ -520,7 +520,7 @@
             }
         }
       }
-      T.bakeScenery(bed);T.bakeScenery(mark);
+      T.bakeOutside(bed);T.bakeOutside(mark);
       o.traverse(m=>m.layers.set(2));return o;
     }
     const shine=new G.Mesh(lowPoly);
@@ -565,7 +565,7 @@
           const x=q.x+.82,z=q.z-.84,post=node(scene,x,T.floor(x,z),z);
           for(let i=0;i<4;i++)rock(post,i%2?0x9d8a76:0x7e746c,0,.174*i,0,.69-.078*i,.217,.54-.058*i);
           pennant(post,0,.492,0,dyes[q.i],1.78);
-          T.bakeScenery(post);post.traverse(m=>m.layers.set(2));markers.set(q,post);
+          T.bakeOutside(post);post.traverse(m=>m.layers.set(2));markers.set(q,post);
         }
         if(!markers.get(q).parent)scene.add(markers.get(q));
         markers.get(q).scale.setScalar(1-smooth(49,61,d));

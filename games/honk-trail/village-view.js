@@ -132,7 +132,7 @@
     const renderer=new G.WebGLRenderer({canvas,antialias:!low,alpha:false,powerPreference:'high-performance'});
     renderer.outputEncoding=G.sRGBEncoding;
     renderer.shadowMap.enabled=true;renderer.shadowMap.type=G.PCFSoftShadowMap;
-    const scene=new G.Scene(),cam=new G.PerspectiveCamera(36,1,low?.42:.1,230);
+    const scene=new G.Scene(),cam=new G.PerspectiveCamera(36,1,low?.42:.1,470);
     cam.layers.enable(2);
     scene.background=new G.Color(0xc6e2e4);
     scene.fog=new G.Fog(0xc6e2e4,14,43);
@@ -158,7 +158,7 @@
     });
     T.roofs.load(library);T.palette(library);
     const roof=game.trip.roof,cave=game.cave;
-    if(roof.checkpoint){roof.restore(roof.checkpoint.x,roof.checkpoint.z);delete roof.checkpoint;}
+    if(roof.checkpoint){roof.restore(roof.checkpoint.x,roof.checkpoint.z,roof.checkpoint.level);delete roof.checkpoint;}
     const models=new Map();
     library.traverse(node=>{if(node.name&&!models.has(node.name))models.set(node.name,node);});
     const keepsakePaint=new G.MeshLambertMaterial({vertexColors:true,side:G.DoubleSide});
@@ -634,7 +634,8 @@
       }
       return welcomeAngle;
     }
-    let peekX=0,peekZ=0,altitude=0,forest=0,crest=0,manualFor=0,previousYaw=T.bearing,previousZoom=zoom;
+    let tilt=0,inspect=0,boom=1;
+    let clearance=0,peekX=0,peekZ=0,altitude=0,forest=0,crest=0,manualFor=0,previousYaw=T.bearing,previousZoom=zoom;
     let autoFrame=1,pursuit=0,leadX=0,leadZ=0,kilnFrame=0,hallFrame=0,gorge=0,summitView=0;
     function camera(dt,intro,cover){
       const aspect=width/height,narrow=aspect<.92;
@@ -655,8 +656,8 @@
       if(open<1)for(const tree of grove)weight+=1-T.smooth(3,10,T.dist(g,tree));
       const guide=intro||roof.on?0:autoFrame;
       forest+=(T.smooth(1.42,4.87,weight)*guide*(1-altitude)-forest)*blend;
-      crest+=(T.smooth(.58,.91,ridge)*guide-crest)*blend;
-      altitude+=((game.trip.flight?1-.45*game.trip.air.low:0)-altitude)*(dt?1-Math.exp(-dt*4.3):1);
+      crest+=(T.smooth(.58,.91,ridge)*guide*(1-altitude)-crest)*blend;
+      altitude+=((game.trip.flight&&!roof.shelter?1-.45*game.trip.air.low:0)-altitude)*(dt?1-Math.exp(-dt*4.3):1);
       const summit=T.wild.summits[T.wild.sector(g.x,g.z)];
       const relic=T.wild.relics.find(q=>T.dist(g,q)<13);
       const clearing=relic||game.trip.near.find(q=>q.kind==='riddle'&&T.dist(g,q)<10);
@@ -752,6 +753,20 @@
         target+=(Math.max(target,7.18/aspect,4.65)-target)*k;
         x+=(9-x)*k*.67;z+=(5.26-z)*k*.68;
       }
+      // Keep a pedestrian scale inside. Let the skyline extend beyond the frame.
+      const sightline=!intro&&T.wild.front.at(g.x,g.z,127);
+      let skyline=0;
+      if(sightline){
+        const d=Math.hypot(g.x-sightline.x,g.z-sightline.z+21);
+        skyline=(1-T.smooth(65,103,d));
+        const walk=(narrow?5.26:4.56)*zoom;
+        target+=(walk+(target-walk)*altitude-target)*skyline;
+      }
+      cam.fov=36+skyline*(1-altitude)*(narrow?25:24);
+      cam.userData.monument=skyline;
+      if(!skyline||intro||game.trip.flight)tilt=0;
+      else if(g.speed>.45)tilt*=Math.exp(-dt*4);
+      inspect+=(tilt*skyline-inspect)*(dt?1-Math.exp(-dt*15):1);
       // On portrait screens show both ends of the railway or walkway.
       // Ease back to the normal chase view as soon as the goose leaves it.
       if(narrow&&vistaWeight>0&&!intro){
@@ -768,19 +783,57 @@
       // A rising bank and the bell gate can both obscure a swimmer after draining.
       const basin=game.stories.basin;
       const deepStreet=(1-T.smooth(6.8,13,T.dist(g,basin.jam)))*basin.drain*(1-altitude);
-      const elev=intro?(narrow?.692:.475):(narrow?.69:.567)+deepStreet*(narrow?.22:.34)+.14*(zoom-1)+.044*forest-.123*crest-.133*gorge-.162*hallFrame-.126*summitView+.087*altitude+.111*plaza+(relic?.047:.298)*survey-.167*reveal-(narrow?.33:.253)*overlook;
+      const elev=intro?(narrow?.692:.475):(narrow?.69:.567)+deepStreet*(narrow?.22:.34)+.14*(zoom-1)+.044*forest-.123*crest-.133*gorge-(narrow?.492:.467)*skyline*(1-altitude)-.162*hallFrame-.126*summitView-(narrow?.407:.334)*altitude+.111*plaza+(relic?.047:.298)*survey-.167*reveal-(narrow?.33:.253)*overlook;
+      if(!intro&&game.trip.flight&&game.trip.pin&&g.route.length&&!manualFor&&dt){
+        const delta=g.yaw+Math.PI-T.bearing;
+        T.bearing+=Math.atan2(sin(delta),cos(delta))*(1-Math.exp(-dt*1.6))*altitude;
+        previousYaw=T.bearing;
+      }
       const yaw=intro?entrance:T.bearing+overlook*(3.2-panorama)*.364;
       lookY+=((intro?game.map.floor(g.x,g.z)+1.04:(roof.y??game.map.floor(g.x,g.z))+.75+market*.82+5.06*hallFrame+.56*kilnFrame+.91*summitView+vistaWeight*(1.57-1.46*deepStreet)-altitude*.45+(relic?2.21*survey*(1-reveal):0)+vista*(summit.i===6?3.71:2.92))-lookY)*k;
-      const y=lookY;
+      if(roof.lift)lookY=roof.y+.75;
+      const y=lookY+skyline*(1.38+.62*altitude);
       const distance=half/Math.tan(cam.fov*Math.PI/360);
-      const r=distance*cos(elev);
+      // An oblique view must not put the camera inside the far rim of a
+      // caldera. Rise quickly on approach, relax slowly after the crest.
+      const lead=altitude*half*.46;
+      x-=lead*sin(yaw);z-=lead*cos(yaw);
+      let desiredPitch=elev;
+      if(altitude>.02||open>.6){
+        const flat=distance*cos(elev);
+        for(let n=1;n<=12;n++){
+          const t=lead+(flat-lead)*n/12;
+          const h=T.land(x+t*sin(yaw),z+t*cos(yaw));
+          const clear=(h+Math.min(3.72,t*.23)-y)/t;
+          if(clear>0)desiredPitch=Math.max(desiredPitch,Math.atan(clear));
+        }
+      }
+      desiredPitch=Math.min(1.24,desiredPitch);
+      const raise=Math.max(0,desiredPitch-elev);
+      clearance=dt?Math.max(raise,clearance*Math.exp(-dt*2.86)):raise;
+      const angle=elev+clearance;
+      const r=distance*cos(angle);
       cam.aspect=aspect;cam.updateProjectionMatrix();
-      cam.position.set(x+r*sin(yaw),y+distance*sin(elev),z+r*cos(yaw));
-      cam.lookAt(x,y,z);cam.updateMatrixWorld();
+      cam.position.set(x+r*sin(yaw),y+distance*sin(angle),z+r*cos(yaw));
+      let lift=y;
+      if(skyline>.12&&altitude<.22){
+        const c=cam.position,b=sightline;
+        const anchor=(roof.y??game.map.floor(g.x,g.z))+1.29;
+        const fraction=T.wild.monuments.clearance(b,g.x-b.x,anchor-b.base,g.z-b.z,c.x-g.x,c.y-anchor,c.z-g.z);
+        const limit=Math.min(1,Math.max(2.19/distance,fraction<1?fraction-.028:1));
+        boom=dt?Math.min(limit,boom+(limit-boom)*(1-Math.exp(-dt*5.5))):limit;
+        if(boom<1){
+          c.set(g.x+(c.x-g.x)*boom,anchor+(c.y-anchor)*boom,g.z+(c.z-g.z)*boom);
+          lift=anchor+(y-anchor)*boom;
+        }
+      }else boom=1;
+      cam.lookAt(x,lift,z);
+      if(inspect)cam.rotateX(inspect);
+      cam.updateMatrixWorld();
       const dawn=1-T.smooth(11,84,l.clock);
       const haze=(game.street.rain*.51+game.nature.mist*.74)*T.smooth(2,18,lookY);
-      scene.fog.near=distance+5.2+open*6-2.9*dawn-2.4*haze;
-      scene.fog.far=distance+36-18*game.nature.mist+open*(low?14:32)+crest*15-dawn*7-haze*6;
+      scene.fog.near=distance+5.2+open*6+altitude*25-2.9*dawn-2.4*haze;
+      scene.fog.far=distance+36+skyline*36*(1-altitude)-18*game.nature.mist+open*(low?37:53)+altitude*(low?197:239)*(1-.23*haze)+crest*15-dawn*7-haze*6;
       // Snap the light in its own texel grid. Moving one metre at a time
       // made high-contrast leaf shadows crawl each time the camera followed.
       const span=half*aspect>20?72:half*aspect>11?46:low&&half<8?21:28;
@@ -795,7 +848,7 @@
       const sx=(10*u+15*v)/Math.sqrt(325),sz=(10*v-15*u)/Math.sqrt(325);
       const high=Math.round(open*lookY/pitch)*pitch;
       sun.position.set(sx-15,21+high,sz-10);sun.target.position.set(sx,high,sz);
-      veil=land({x:g.x,z:g.z,yaw,elev},game.time+idle,Math.max(22,half*aspect+10));
+      veil=land({x:g.x,z:g.z,yaw,elev:angle},game.time+idle,Math.max(22,half*aspect+10));
     }
     function screen(p,h=0){
       // A destination beyond the far plane is still ahead. Project a
@@ -820,7 +873,8 @@
         }
         return T.pos(g.x,g.z);
       }
-      const surface=p=>roof.y!==null?T.roofs.at(p.x,p.z)??game.map.floor(p.x,p.z):game.map.floor(p.x,p.z);
+      if(b.y>=0&&inspect>.05)return T.pos(g.x,g.z);
+      const surface=p=>roof.y!==null?roof.support(p.x,p.z)??game.map.floor(p.x,p.z):game.map.floor(p.x,p.z);
       let p;
       // March to the first intersection, then bisect. Fixed point iteration
       // oscillates if a slope is steeper than the camera ray.
@@ -996,7 +1050,7 @@
       return stamps.get(id);
     }
     function scale(f){zoom=T.clamp(zoom*f,.71,1.83);}
-    return {render,screen,ground,burst,move,warm:grotto.warm,scale,postcard,hint,stamp,redraw(){if(needsDraw)render(0,false,false);},resetCamera(){zoom=1;T.bearing=0;}};
+    return {tilt(d){if(cam.userData.monument>.1&&!game.trip.flight&&!cave.active&&!game.rooms.active)tilt=T.clamp(tilt+d,-.32,1.12);},render,screen,ground,burst,move,warm:grotto.warm,scale,postcard,hint,stamp,redraw(){if(needsDraw)render(0,false,false);},resetCamera(){tilt=0;zoom=1;T.bearing=0;}};
   }
   T.view=view;
 })(globalThis.Trail);

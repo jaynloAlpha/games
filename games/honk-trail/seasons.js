@@ -32,22 +32,23 @@
     const nearby=(p,x,z,r)=>abs(x-p.x)<r&&abs(z-p.z)<r;
     const frozen=(x,z)=>a.ice>=.84&&nearby(ice,x,z,4)&&hypot((x-ice.x)/3.83,(z-ice.z)/2.57)<1;
     function level(x,z){
+      if(l.encounters&&nearby(l.encounters.wharf,x,z,12))return l.encounters.level();
       if(nearby(basin,x,z,28))return -.27-4.65*smooth(0,1,l.stories.basin.drain);
       if(nearby(marsh,x,z,26))return -.27+a.rise*.39+(l.journeys?.level||0)*.42;
       if(nearby(ice,x,z,4.4)&&hypot((x-ice.x)/3.83,(z-ice.z)/2.57)<1.08)return W.ways[19].base-.14;
       return W.trailPool(x,z);
     }
     function wet(x,z){
-      if(l.legacy?.deck(x,z)!=null)return false;
+      if(l.encounters?.deck(x,z)!=null||l.legacy?.deck(x,z)!=null)return false;
       const y=level(x,z);
       return y===null?T.wet(x,z):!frozen(x,z)&&T.land(x,z)<y;
     }
     function floor(x,z){
-      const deck=l.legacy?.deck(x,z);if(deck!=null)return deck;
+      const deck=l.encounters?.deck(x,z)??l.legacy?.deck(x,z);if(deck!=null)return deck;
       const y=level(x,z);
       return y===null?T.floor(x,z):max(T.land(x,z),y+.005);
     }
-    function footing(x,z){return l.legacy?.deck(x,z)??(level(x,z)===null?W.footing(x,z):floor(x,z));}
+    function footing(x,z){return l.encounters?.deck(x,z)??l.legacy?.deck(x,z)??(level(x,z)===null?W.footing(x,z):floor(x,z));}
     function track(p,target,v,dt){
       const dx=target.x-p.x,dz=target.z-p.z,d=hypot(dx,dz),k=min(d,v*dt)/max(.001,d);
       const x=p.x+dx*k,z=p.z+dz*k;

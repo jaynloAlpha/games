@@ -13,7 +13,7 @@
     function build(p){
       const key=p.i*3+p.j,rand=W.random(p.x,p.z,8293);
       const root=node(scene,p.x,p.base,p.z),o=node(root),steps=[],play=game.trip.outing;
-      const y=(x,z)=>T.land(p.x+x,p.z+z)-p.base;
+      const y=(x,z)=>kit.groundAt(p.x+x,p.z+z)-p.base;
       const oval=(g,c,x,h,z,w,b=w,d=w)=>mesh(g,sphere,c,x,h,z,w,b,d);
       const rock=(g,c,x,h,z,w,b=w,d=w)=>mesh(g,kit.stone,c,x,h,z,w,b,d);
       const link=(a,b,r,c=oak,g=o)=>cord(g,a,b,r,c);
@@ -23,10 +23,10 @@
         if(name.startsWith('Tree'))kit.canopy(m,p.i);
         return m;
       };
+      const ledge=T.crags(root,p.i===6,key);
       function boulder(x,z,r,color=stone,cap=0){
-        const h=y(x,z);
-        rock(o,color,x,h+.13*r,z,r,.71*r,r*.89).rotation.y=rand()*6;
-        if(cap)oval(o,cap,x,h+.57*r,z,.8*r,.24*r,.67*r);
+        const h=y(x,z);rand(); // Preserve the seeded positions of neighbouring plants.
+        ledge(x,h+.13*r,z,r,.71*r,r*.89,color,cap);
       }
       function fence(x,z,dx,dz,n){
         let last;
@@ -280,7 +280,7 @@
             // gate. Fade its upper assembly while looking under the roof.
             const paints=[];
             for(const group of [canopy,bell,grate]){
-              T.bakeScenery(group);
+              T.bakeOutside(group);
               group.traverse(m=>{if(m.isMesh)paints.push(m.material);});
             }
             steps.push(t=>{
@@ -580,7 +580,8 @@
         for(let j=-1;j<=1;j++)rock(body,stone,j*.52,1.26,0,.48,.44,.55);
         return body;
       }
-      T.bakeScenery(o);
+      ledge.finish();
+      T.bakeOutside(o);
       root.traverse(m=>m.layers.set(2));
       return {root,steps};
     }

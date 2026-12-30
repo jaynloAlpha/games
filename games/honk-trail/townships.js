@@ -175,6 +175,27 @@
     for(const q of b.props)if(approach(q)&&q.model.startsWith('Tree')){
       q.model=i===6?'rock':'Hedge';q.size*=.68;
     }
+    // Check final oriented footprints after planting. Side beds must clear
+    // the low walls, door swing, downpipes and the full spread of nearby trees.
+    const kept=[];
+    for(const q of b.props){
+      const tree=q.model.startsWith('Tree'),bush=q.model==='Hedge';
+      const r=q.size*(tree?1.66:bush?.76:q.model==='Lantern'?.21:.36);
+      if(b.buildings.some(h=>{
+        const dx=q.x-h.x,dz=q.z-h.z;
+        if(abs(dx)>7||abs(dz)>7)return false;
+        const u=(dx*h.c-dz*h.s)/h.size,v=(dx*h.s+dz*h.c)/h.size,m=r/h.size;
+        const tower=h.model.startsWith('Watch');
+        if(abs(u)<(tower?2.17:3.21)+m&&abs(v)<2.22+m)return true;
+        if(!tower&&abs(abs(u)-3.86)<.52+m&&abs(v+1.87)<.52+m)return true;
+        return v>1.95&&v<4.01+m&&abs(u-(h.model==='Workshop'?1.59:0))<.81+m;
+      }))continue;
+      if(b.stops.some(p=>abs(q.x-p.x)<3.33+r&&abs(q.z-p.z+1.39)<2.46+r))continue;
+      if(kept.some(o=>(q.x-o.x)**2+(q.z-o.z)**2<(.82*(r+o.r))**2))continue;
+      kept.push({x:q.x,z:q.z,r,item:q});
+    }
+    b.props=kept.map(o=>o.item);
+    b.trees=b.props.filter(q=>q.model.startsWith('Tree'));
     b.flat=[...b.buildings,...b.stops,...nearby.filter(q=>!q.haven&&!q.stop&&q.kind!=='pond'&&abs(q.x-p.x)<w/2+7&&abs(q.z-p.z)<h/2+7)];
     return b;
   }
@@ -193,8 +214,10 @@
     let y=rolling(u,v);
     let amount=0,sum=0;
     for(const q of b.flat){
-      if(abs(x-q.x)>9||abs(z-q.z)>9)continue;
-      const d=length2(x-q.x,z-q.z);
+      if(abs(x-q.x)>9||abs(z-q.z)>11)continue;
+      // The stalls and mills sit behind their interaction points. Grade
+      // the whole plot with the same feathered outer margin as a house.
+      const d=length2(x-q.x,z-q.z+(q.stop?T.clamp(q.z-z,0,1.95):0));
       if(d>81)continue;
       if(q.level===undefined)q.level=rolling(q.x-b.p.x,q.z-b.p.z);
       if(d<=26){y=q.level;amount=0;break;}

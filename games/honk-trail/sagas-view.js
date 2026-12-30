@@ -17,7 +17,7 @@
         if(!near){if(root)root.visible=false;return;}
         if(!root){
           root=node(scene,q.x,game.map.floor(q.x,q.z),q.z);
-          const f=node(root);run=fn(f,root);T.bakeScenery(f);
+          const f=node(root);run=fn(f,root);T.bakeOutside(f);
         }
         root.visible=true;run?.(t);
       });
@@ -31,7 +31,7 @@
         for(const j of [-1,1])box(w,oak,j*r*cos(b),j*r*sin(b),0,.124,.24,.495).rotation.z=b;
       }
       pole(w,brass,0,0,0,.174,.694).rotation.x=PI/2;
-      T.bakeScenery(w);return w;
+      T.bakeOutside(w);return w;
     }
     function stream(f,o,x,z,n){
       const wet=node(o,x,.078,z);
@@ -42,7 +42,7 @@
         box(wet,water,u,.063,0,1.01,.049,1.274);
         for(let j=0;j<2;j++)ball(wet,foam,u+.19*cos(i+j),.092,.37*cos(i*4+j),.17,.013,.034);
       }
-      T.bakeScenery(wet);return wet;
+      T.bakeOutside(wet);return wet;
     }
     zone(p.bed,(f,o)=>{
       const wet=stream(f,o,0,-.68,6),crops=node(o),jam=node(o);
@@ -56,7 +56,7 @@
         }
         ball(jam,wood,x*.27,.27+.071*cos(i),-.71+.24*sin(i),.31,.27,.35);
       }
-      T.bakeScenery(crops);T.bakeScenery(jam);
+      T.bakeOutside(crops);T.bakeOutside(jam);
       return ()=>{jam.visible=!(a.river&1);wet.visible=ready(0);crops.scale.y=ready(0)?1:.38;};
     });
     zone(p.mill,(f,o)=>{
@@ -79,7 +79,7 @@
       }
       box(swivel,oak,0,0,-.45,.683,.111,1.68);
       for(const s of [-1,1])box(swivel,bark,s*.34,.145,-.45,.092,.267,1.71);
-      pole(swivel,brass,0,.124,.136,.168,.23);T.bakeScenery(swivel);
+      pole(swivel,brass,0,.124,.136,.168,.23);T.bakeOutside(swivel);
       return ()=>swivel.rotation.y=(1-a.channel)*1.17;
     });
     zone(p.head,(f,o)=>{
@@ -103,7 +103,7 @@
         ball(lines,brass,s*.941,1.39,-1.52,.109);
         box(lines,teal,s*.941,1.16,-1.447,.253,.335,.074);
       }
-      T.bakeScenery(lines);
+      T.bakeOutside(lines);
       return t=>{
         lines.visible=fish.visible=ready(0);
         fish.position.x=.945*sin(t*1.8);fish.position.y=.116+.21*sin(t*4);
@@ -130,7 +130,7 @@
         box(car,brass,0,.433,u*.792,2.462,.092,.101);
       }
       box(car,iron,-1.04,2.373,0,1.737,.18,1.735);
-      T.bakeScenery(car);return car;
+      T.bakeOutside(car);return car;
     }
     for(const [n,q] of a.stations.entries())zone(q,(f,o)=>{
       const dye=[teal,iron,0xab623d,red][n];
@@ -184,7 +184,7 @@
       }
       const vines=node(o),car=engine(o);
       for(let i=0;i<19;i++)ball(vines,leaf,-1.61+i*.177,.281+.21*cos(i*3),-1.14+.58*sin(i),.199,.253,.463).rotation.y=i;
-      T.bakeScenery(vines);
+      T.bakeOutside(vines);
       const rider=a.riders[n],passenger=prop(o,rider,1.83,.172,.053,.849);
       const legs=['L','R'].map(side=>passenger.getObjectByName(rider+'Leg'+side));
       return t=>{
@@ -219,7 +219,7 @@
       for(const y of [-.27,.27])box(weight,brass,0,y,0,.674,.085,.586);
       const rope=pole(o,wood,-.57,2.31,-.77,.038,1);
       const w=wheel(o,0,1.131,-.46,.418,iron);
-      pole(f,wood,0,.73,-.712,.159,1.536);T.bakeScenery(deck);
+      pole(f,wood,0,.73,-.712,.159,1.536);T.bakeOutside(deck);
       const sheep=prop(o,'Sheep',0,.243,0,.768);
       return t=>{
         const lift=a.bridge?(a.focus===p.plate?max(0,a.pulse-.9)*1.13:0):(3-a.weight)*.36;
@@ -238,7 +238,7 @@
       const w=node(o,0,.48,0);
       box(w,night,.56,0,0,1.11,.028,.093);const wings=node(o);
       for(const d of [-1,1])for(let i=0;i<4;i++)ball(wings,brass,(.28+.17*i)*d,.497,.12*i,.128,.043,.255);
-      T.bakeScenery(wings);return ()=>{w.rotation.y=l.clock*.0131;wings.visible=!!(a.stars&1);};
+      T.bakeOutside(wings);return ()=>{w.rotation.y=l.clock*.0131;wings.visible=!!(a.stars&1);};
     });
     zone(p.chime,(f,o)=>{
       for(const s of [-1,1])box(f,stone,.701*s,1.12,0,.326,2.29,.385);
@@ -266,7 +266,7 @@
       const stars=[-1,0,1].map(i=>ball(o,cream,i*.746,2.89-i*i*.175,-.287,.155));
       const dust=node(o);
       for(let i=0;i<9;i++)ball(dust,i%2?brass:cream,cos(i*2.4),i*.291,-.46,.034,.139,.041);
-      T.bakeScenery(dust);
+      T.bakeOutside(dust);
       return t=>{stars.forEach((s,i)=>s.visible=!!(a.stars&1<<i));dust.visible=ready(2)||a.meteor();dust.position.y=.281*sin(3*t);};
     });
     return t=>{for(const v of views)v(t);};

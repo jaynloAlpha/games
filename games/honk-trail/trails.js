@@ -96,17 +96,56 @@
     const p=near(x,z,4.2);
     return p?.kind==='spring'?p.base-.31:null;
   };
+  // Walkers, descending birds and the cliff mesh all use these shelves.
+  // Generate once per silhouette, independently of plant and spray detail.
+  W.springRocks=[0,1,2].map(variant=>{
+    const random=W.random(672+variant,431),rocks=[];
+    function slab(x,y,z,w,h,d,kind,side=0,tier=0){
+      rocks.push({x,y,z,w,h,d,kind,side,tier});
+    }
+    for(let i=0;i<13;i++){
+      const t=i*2.4,x=sin(t)*3.16,z=cos(t)*2.46-.35;
+      if(z>1.23||abs(x)<1.26)continue;
+      slab(x,-.16,z,.58+random()*.42,.36+random()*.49,.63,'rim');
+    }
+    slab(0,1.27,-3.88,2.22,1.98,1.21,'wall');
+    slab(.08,3.39,-5.44,1.77,.49,.64,'wall');
+    slab(-.33,3.89,-5.62,1.17,.24,.61,'crest');
+    for(const side of [-1,1]){
+      const high=side===(variant===1?-1:1);
+      for(let j=0;j<(high?5:4);j++){
+        const x=side*(1.83+.33*sin(j*2.1+side)+.17*variant),z=-2.31-j*.39;
+        const y=.12+.65*j+.15*cos(j+side);
+        slab(x,y,z,1.07+.39*random()-.086*j,.62,1.13,'shelf',side,j);
+      }
+      slab(1.5*side,3.31,-4.59,.61,.42,.86,'lip');
+    }
+    return rocks;
+  });
+  function ledge(p,x,z,m){
+    const u=x-p.x,v=z-p.z;
+    let y=-Infinity;
+    for(const a of W.springRocks[p.variant]){
+      const dx=abs(u-a.x),dz=abs(v-a.z);
+      if(dx>a.w+m||dz>a.d+m)continue;
+      // Rounded corners leave a route around the pool and under the spray.
+      if((dx/(.87*a.w+m))**3+(dz/(.87*a.d+m))**3<1)y=max(y,a.y+a.h);
+    }
+    if(abs(u)<1.26+m&&v< -2.84+m&&v> -5.25-m)y=max(y,3.59);
+    return p.base+y;
+  }
   W.trailBlocked=function(x,z,m){
-    const p=near(x,z,5);
+    const p=near(x,z,7);
     if(!p)return false;
     const u=abs(x-p.x),v=z-p.z;
     if(p.arch)return hypot(u-2.88,v)<.89+m;
-    if(p.kind==='spring')return u<2.08+m&&abs(v+3.22)<.73+m;
+    if(p.kind==='spring')return ledge(p,x,z,m)>-Infinity;
     if(p.kind==='vine')return hypot(u,v+1.29)<.68+m;
     return false;
   };
   W.trailRoof=function(x,z){
-    const p=near(x,z,4.4);
+    const p=near(x,z,7);
+    if(p?.kind==='spring')return ledge(p,x,z,0);
     if(!p?.arch)return -Infinity;
     const u=abs(x-p.x);
     return u<3.56&&abs(z-p.z)<.79?p.base+4.74-.078*u*u:-Infinity;

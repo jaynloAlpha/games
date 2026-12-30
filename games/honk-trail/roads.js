@@ -554,6 +554,6 @@
         }
       }
     }
-    return Object.assign(r,{snapshot,restore,splash,cool,hearths,request,help,tap(q){if(!r.lock)strike(q);},tick,state,actions,skill,use,hint,replay});
+    return Object.assign(r,{snapshot,restore,splash,cool,ignite,hearths,request,help,tap(q){if(!r.lock)strike(q);},tick,state,actions,skill,use,hint,replay});
   };
 })(globalThis.Trail);

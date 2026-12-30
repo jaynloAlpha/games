@@ -87,7 +87,7 @@
     road([[-15.4,-18.12],[-15.4,-16.8],[-15,-13.82]],1.22);
     road([[-18.9,-5.2],[-18,-3],[-17,1.8]],1.52);
     road([[37,4],[44,3],[49,3]],1.91);road([[-37,1],[-42,3],[-49,3]],1.91);
-    road([[9,-15],[9,-23],[10,-33]],1.65);road([[10,17],[13,24],[10,33]],1.65);
+    road([[9,-15],[9,-23],[10,-33]],1.65);road([[10,17],[13,24],[14,29],[14,33]],1.65);
     // Match the one-metre border samples of the surrounding hills.
     const geom=new G.PlaneGeometry(96,68,384,272);geom.rotateX(-Math.PI/2);
     const p=geom.attributes.position;

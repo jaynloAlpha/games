@@ -7,7 +7,25 @@
     pine=0x256761,red=0xdc4234,blue=0x3885bb,iris=0x7762bc,pink=0xe97f92,ice=0x9cdeef,leaf=0x6c9938;
   const dyes=[honey,red,0x399692,pink,0xc27a39,pine,blue,iris];
   const critters=['Bee','Bird','Duck','Dog','Lizard','Squirrel','Rabbit','Butterfly'];
-  function bake(root){
+  // Local coordinates keep the grain attached to carts, bells and shutters.
+  // The same two pigment samples cover an entire batch, with no extra draws.
+  function weathered(shader){
+    shader.uniforms.yardInk={value:T.pigment()};
+    shader.vertexShader='varying vec3 timber;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\ntimber=position;');
+    shader.fragmentShader='uniform sampler2D yardInk;varying vec3 timber;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 plank=vec2(timber.x+.76*timber.z,timber.y+.067*timber.x-.113*timber.z);
+      vec3 glaze=texture2D(yardInk,plank*.317).rgb;
+      vec3 fibres=texture2D(yardInk,plank*vec2(.28,2.11)+.061*glaze.rg).rgb;
+      vec3 tone=diffuseColor.rgb;
+      float warm=smoothstep(.035,.165,tone.r-tone.b)*(1.-smoothstep(.56,.89,tone.g));
+      float grain=sin(plank.y*116.+5.6*glaze.g+1.92*fibres.r);
+      float rough=(glaze.g-.5)*.32+(glaze.r-.5)*.15+(fibres.r-.5)*.18;
+      diffuseColor.rgb*=1.+rough+warm*(.05*grain+.33*(fibres.g-.5));
+    `);
+  }
+  function bake(root,outdoor=true){
     const fixed=[],verts=[],norms=[],col=[],index=[];
     const pt=new G.Vector3(),nm=new G.Matrix3();
     root.updateWorldMatrix(true,true);
@@ -31,10 +49,12 @@
     for(const [key,list] of [['position',verts],['color',col],['normal',norms]])geo.setAttribute(key,new G.Float32BufferAttribute(list,3));
     geo.setIndex(index);
     const mesh=new G.Mesh(geo,new G.MeshLambertMaterial({vertexColors:true}));
+    if(outdoor)mesh.material.onBeforeCompile=weathered;
     mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);
     for(const o of fixed)o.removeFromParent();
   }
-  T.bakeScenery=bake;
+  T.bakeScenery=root=>bake(root,false);
+  T.bakeOutside=root=>bake(root,true);
   T.districtView=function(scene,game,kit,mobile){
     const {ball,box,node,prop,pole,hoop,cord,mesh,taper,stone}=kit;
     const e=game.trip,d=e.towns,g=game.goose;

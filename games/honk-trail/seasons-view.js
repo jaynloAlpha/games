@@ -380,22 +380,14 @@
       };
     });
     const glow=new G.MeshBasicMaterial({color:0xfff49c});
-    const stars=node(scene),trails=[];
-    for(let i=0;i<(mobile?3:6);i++){
-      const streak=cord(stars,[0,0,0],[1.5,.44,-.51],.032,cream);streak.material=glow;trails.push(streak);
-    }
+    const shooting=T.starView(scene,game,kit,mobile);
     const fire=node(scene),swarm=[];
     for(let i=0;i<18;i++){
       const m=ball(fire,cream,0,0,0,.034);m.castShadow=false;m.material=glow;swarm.push(m);
     }
     return t=>{
       for(const patch of patches)patch(t);
-      stars.visible=a.shower>.1&&l.rain<.2;
-      if(stars.visible)trails.forEach((m,i)=>{
-        const k=(t*.29+i*.39)%1;
-        m.position.set(g.x+17-k*34,game.map.floor(g.x,g.z)+5-k*3,g.z-11+i*2.71);
-        m.scale.x=m.scale.z=.038*a.shower*sin(k*PI);
-      });
+      shooting(t);
       fire.visible=l.clock>340&&l.rain<.45;
       if(fire.visible){
         const plant=game.eco.beds.find(b=>dist(g,b)<9&&b.damage<.24&&(b.region===7||b.water>.37));

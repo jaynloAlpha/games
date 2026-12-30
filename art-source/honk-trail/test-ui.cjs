@@ -12,6 +12,7 @@ assert.equal(pad.move(touch(0,87)),undefined);
 assert.equal(pad.move(touch(0,100)).dx,20);
 assert.ok(pad.start(touch(1,290),380));
 assert.equal(pad.move(touch(1,320)).turn,-30);
+assert.equal(pad.move(touch(1,320,117)).tilt,27);
 assert.ok(!pad.start(touch(2,300),380));
 assert.ok(!pad.zooming);
 const turnEnd=pad.end(touch(1,320));

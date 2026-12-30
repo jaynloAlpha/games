@@ -153,7 +153,9 @@
     const lane=[[-20,-17.24],[-20,-15.6],[-19.21,-15.58],[-17.43,-11.4],[-14.94,-10.15],[-14.74,-6.34],[-15.43,-3.18],[-17.48,-2.93],[-17.5,1.67],[-16.5,2.5]].map(([x,z])=>pos(x,z));
     function along(a,home){
       let step=Math.max(0,min(lane.length-1,Math.floor(a===ewe?stray.step:stray.dogStep)));
-      if(home&&step>0&&map.clear(a,lane[step-1],true))step--;
+      // Approach the latch head-on. A diagonal shortcut can just graze its
+      // rounded corner between path samples and strand the ewe at the post.
+      if(home&&step>0&&(step>1||dist(a,lane[1])<.18)&&map.clear(a,lane[step-1],true))step--;
       if(!home&&step<lane.length-1&&dist(a,lane[step])<.21)step++;
       if(step!==(a===ewe?stray.step:stray.dogStep))a.plan=0;
       if(a===ewe)stray.step=step;else stray.dogStep=step;

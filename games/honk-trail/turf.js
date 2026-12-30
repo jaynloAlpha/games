@@ -110,15 +110,15 @@
     }
     const texture=new G.CanvasTexture(sheet);texture.flipY=false;return texture;
   }
-  function sod(mask,brush,decor,plot,weather){
+  function sod(mask,brush,decor,plot,weather,highway){
     const streets=streetAtlas();
     const lamps=decor.filter(o=>o.model==='Lantern').map(o=>new G.Vector2(o.x,o.z));
     const mat=new G.MeshLambertMaterial();
     mat.onBeforeCompile=s=>{
       T.softLight(s);
-      Object.assign(s.uniforms,{weather,roadPlot:plot,streets:{value:streets},hamlets:{value:T.wild.towns.map(b=>new G.Vector4(b.p.x,b.p.z,b.w/2,b.h/2))},wildGrass:{value:T.wild.regions.map(r=>new G.Color(r.grass).convertSRGBToLinear())},lanterns:{value:lamps},lampTime:T.night,paint:{value:mask},nap:{value:brush},fibers:{value:T.pigment()}});
+      Object.assign(s.uniforms,{weather,roadPlot:plot,laneAtlas:{value:highway.tex},roadOrigin:{value:highway.centre},streets:{value:streets},hamlets:{value:T.wild.towns.map(b=>new G.Vector4(b.p.x,b.p.z,b.w/2,b.h/2))},wildGrass:{value:T.wild.regions.map(r=>new G.Color(r.grass).convertSRGBToLinear())},lanterns:{value:lamps},lampTime:T.night,paint:{value:mask},nap:{value:brush},fibers:{value:T.pigment()}});
       s.vertexShader='varying vec2 hillside;varying vec2 patchXZ;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n patchXZ=position.xz;hillside=vec2(position.y,normal.y);');
-      s.fragmentShader='uniform vec3 weather;uniform vec3 roadPlot;uniform sampler2D streets;uniform vec4 hamlets[8];uniform vec3 wildGrass[8];uniform sampler2D paint,nap,fibers; uniform float lampTime;uniform vec2 lanterns['+lamps.length+'];varying vec2 hillside;varying vec2 patchXZ;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+      s.fragmentShader='uniform vec3 weather;uniform vec3 roadPlot;uniform sampler2D laneAtlas;uniform vec2 roadOrigin;uniform sampler2D streets;uniform vec4 hamlets[8];uniform vec3 wildGrass[8];uniform sampler2D paint,nap,fibers; uniform float lampTime;uniform vec2 lanterns['+lamps.length+'];varying vec2 hillside;varying vec2 patchXZ;\n'+s.fragmentShader.replace('#include <map_fragment>',`
         vec2 p=patchXZ;
         vec4 field=texture2D(fibers,p*.064)-.5;
         vec4 tufts=texture2D(fibers,p*.43)-.5;
@@ -132,6 +132,7 @@
         grass=mix(grass,grass*vec3(.34,.77,1.61),forest);
         grass*=mix(vec3(1.),vec3(1.37,.91,.91),smoothstep(9.,18.,-p.x)*smoothstep(6.,17.,-p.y));
         float openLand=smoothstep(-2.,5.,max(abs(p.x)-48.,abs(p.y)-32.));
+        vec3 rbed=vec3(0.);
         if(openLand>0.){
           float weight=smoothstep(35.,780.,length(p));
           vec2 warped=p+weight*vec2(142.*sin(p.y*.0062)+62.*cos(p.x*.015-p.y*.022),
@@ -147,36 +148,9 @@
             pasture+=wildGrass[i]*(1.-smoothstep(.5-band,.5+band,sectorGap));
           }
           grass=mix(grass,pasture*(.61+v*.48),openLand);
-          vec2 lane=p-vec2(10.,3.);
-          lane+=smoothstep(51.,115.,length(p))*vec2(sin(p.y*.083)*5.+cos(p.y*.031)*12.,sin(p.x*.071)*6.+cos(p.x*.044)*11.);
-          vec2 gap=abs(mod(lane+55.,110.)-55.);
-          float track=(1.-smoothstep(.23,1.49,min(gap.x,gap.y)+.46*broad));
-          // Keep survey-grid roads out of courtyards and open water.
-          vec2 local=p-roadPlot.xy;
-          if(roadPlot.z>=20. && dot(local,local)<676.){
-            float k=roadPlot.z-20.;
-            float lane=abs(local.x+.62*sin(local.y*.46)+.4*broad);
-            float road=(1.-smoothstep(.36,1.53,lane))*smoothstep(-4.,1.,local.y);
-            if(abs(k-4.)<.4)road=(1.-smoothstep(.49,1.4,abs(local.y+5.)+.086*broad))*smoothstep(7.,10.,abs(local.x));
-            if(abs(k-6.)<.4)road=1.-smoothstep(.11,.88,abs(local.x-3.4*sin(local.y*.25)));
-            if(abs(k-3.)<.4||abs(k-9.)<.4||abs(k-11.)<.4)
-              road=max(road,(1.-smoothstep(.65,2.4,abs(local.y+.84)+broad))*(1.-smoothstep(5.,10.,abs(local.x))));
-            if(abs(k-18.)<1.6||k>20.5||abs(k-12.)<1.6)road=0.;
-            track=mix(road*.72,track,smoothstep(11.,24.,length(local)));
-          }
-          // The cart lane and the pilgrims' path turn into the nearest north-south road.
-          // Use world coordinates so the junction stays put as plots stream out.
-          vec2 kiln=p-vec2(-1566.,-95.),choir=p-vec2(-1179.,-1147.);
-          if(dot(kiln,kiln)<3600.||dot(choir,choir)<900.){
-            bool mill=abs(kiln.x)<60.;
-            vec2 yard=mill?kiln:choir;
-            float turn=smoothstep(5.,mill?38.:19.,yard.y);
-            float joinX=lane.x+(mill?1540.:1210.);
-            float verge=abs(mix(yard.x,joinX,turn)+.53*sin(yard.y*.46)*(1.-turn)+.21*broad);
-            float spur=(1.-smoothstep(mill?.88:.57,mill?2.15:1.61,verge))*smoothstep(2.,4.,yard.y);
-            track=max(track,spur*(1.-smoothstep(mill?38.:19.,mill?42.:22.,yard.y)));
-          }
-          vec3 paths=vec3(track,0.,0.);
+          vec2 roadUv=(p-roadOrigin+tufts.rg*.17)/240.+.5;
+          rbed=texture2D(laneAtlas,clamp(roadUv,0.,1.)).rgb*(1.-smoothstep(.46,.5,max(abs(roadUv.x-.5),abs(roadUv.y-.5))));
+          vec3 paths=vec3(rbed.r,0.,0.);
           for(int i=0;i<8;i++){
             vec2 delta=p-hamlets[i].xy;
             vec2 edge=abs(delta)-hamlets[i].zw;
@@ -187,6 +161,7 @@
               vec3 town=texture2D(streets,coord).rgb;
               float plaza=1.-smoothstep(6.,12.,length(delta+vec2(0.,3.6)));
               town.r=mix(town.r,.14+.23*smoothstep(-.2,.24,broad),plaza);
+              town.r=max(town.r,paths.r);
               paths=mix(paths,town,street);
               grass=mix(grass,wildGrass[i]*(.61+v*.48),street*.91);
             }
@@ -221,13 +196,15 @@
         earth=mix(earth,reflection,puddle*.83);
         earth+=vec3(.077,.112,.16)*mud*smoothstep(.09,.19,dirt.g+.21*field.b);
         earth+=vec3(.17,.112,.048)*smoothstep(.21,.37,dirt.b);
+        earth=mix(earth,vec3(.31,.206,.14)*(1.+.5*broad+.4*dirt.b),rbed.g*.85);
+        earth*=1.-.38*rbed.b;
         vec3 ground=mix(grass,earth,trail)*(1.-fringe*.086*worn);
         float bluff=(1.-smoothstep(.65,.886,hillside.y+.094*broad))*openLand*smoothstep(1.,5.,hillside.x);
         vec3 cliff=mix(vec3(.198,.15,.133),vec3(.42,.339,.249),v);
         cliff*=.86+.13*sin(hillside.x*3.4+field.r*4.+p.y*.25)+.28*dirt.r;
         ground=mix(ground,cliff,bluff*(1.-trail*.74));
         float frost=smoothstep(37.,52.,hillside.x+5.*broad)*smoothstep(.62,.93,hillside.y);
-        ground=mix(ground,vec3(.71,.818,.853)*(1.+field.g*.164),frost*openLand);
+        ground=mix(ground,vec3(.71,.818,.853)*(1.+field.g*.164),frost*openLand*(1.-trail*.52));
         // Paint a worn approach and an irregular verge under each small
         // work site. The snowy track compresses to blue instead of brown.
         vec2 q=p-roadPlot.xy;
@@ -464,11 +441,13 @@
     const map=groundMask(mobile);
     flagstones(scene,rand);
     const weather={value:new G.Vector3()};
+    const highway=T.roadPaint(mobile);
     const plot={value:new G.Vector3(1e4,1e4,-1)};
-    return {road:map.road,material:()=>sod(map.finish(game.map),nap(rand),game.map.decor,plot,weather),
+    return {road:map.road,material:()=>sod(map.finish(game.map),nap(rand),game.map.decor,plot,weather,highway),
       seed:(...args)=>{
         const paint=verges(scene,game,mobile,rand,...args);
         return (p,t)=>{
+          highway.roll(p);
           weather.value.set(Math.max(game.street?.rain??game.life.rain,game.life.damp||0),t,game.almanac.yearPhase);
           const site=game.trip.near.find(q=>(q.kind==='riddle'||q.pass)&&T.dist(q,p)<64);
           if(site)plot.value.set(site.x,site.z,site.pass?20+site.i*3+site.j:site.riddle);

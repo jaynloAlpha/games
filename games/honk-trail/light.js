@@ -58,7 +58,7 @@
       birdDepth:{value:cut.depthTexture},birdColor:{value:cut.texture},crop:{value:new G.Vector4()},
       worldY:{value:new G.Vector4()},stroke:{value:2},ambient:{value:shadow.texture},texel:{value:new G.Vector2()},plate:{value:buffer.texture},distanceMap:{value:buffer.depthTexture},
       lens:{value:lens},clip:{value:new G.Vector2(cam.near,cam.far)},pixel:{value:new G.Vector2()},
-      intensity:{value:1},detail:{value:1},focus:{value:10}};
+      monument:{value:0},intensity:{value:1},detail:{value:1},focus:{value:10}};
     const vertexShader=`varying vec2 vTex;
         void main(){
           vTex=uv;
@@ -70,7 +70,7 @@
         // steps. Reconstruct normals and compare depths at full precision.
         uniform highp sampler2D distanceMap;
         uniform vec2 lens,clip,pixel;
-        uniform float intensity,detail,focus;
+        uniform float intensity,detail,focus,monument;
         varying vec2 vTex;
         float eyeZ(vec2 u){
           float depth=texture2D(distanceMap,u).x;
@@ -189,7 +189,7 @@
           vec3 color=texture2D(plate,vTex).rgb;
           float ao=filtered(-p.z);
           float dist=length((vTex-.5)*vec2(1.,.91));
-          float lensBlur=smoothstep(.56,1.31,abs(-p.z-focus)/focus)*.55;
+          float lensBlur=smoothstep(.56,1.31,abs(-p.z-focus)/focus)*(.55-.49*monument);
           vec2 blur=pixel*(1.04+1.59*lensBlur);
           vec3 halo=texture2D(plate,vTex+blur).rgb+texture2D(plate,vTex-blur).rgb
                    +texture2D(plate,vTex+vec2(-blur.x,blur.y)).rgb+texture2D(plate,vTex+vec2(blur.x,-blur.y)).rgb;
@@ -228,6 +228,7 @@
       uniforms.intensity.value=sun.intensity;
       uniforms.detail.value=quality?low?7:14:6;
       uniforms.focus.value=focus;
+      uniforms.monument.value=cam.userData.monument||0;
       renderer.setRenderTarget(buffer);renderer.render(scene,cam);
       subject(item);
       portrait.copy(cam);portrait.layers.set(1);

@@ -21,7 +21,7 @@
     return Math.min(throat,pond);
   }
   function wet(x,z){
-    if(Math.abs(z)>32||Math.abs(x)>48)return !root.Trail.wild.onArch?.(x,z)&&land(x,z)<-.27;
+    if(Math.abs(z)>32||Math.abs(x)>48)return !root.Trail.wild.onArch?.(x,z)&&land(x,z)<-.27&&root.Trail.wild.roadNet?.deck(x,z)==null;
     if(x>5||x< -13)return false;
     if(Math.abs(z)>24&&Math.abs(x-stream(z))<6.2)return land(x,z)<-.27;
     return !dock(x,z)&&!bridge(x,z)&&(Math.abs(x-stream(z))<1.91||lake(x,z)<1);
@@ -69,11 +69,16 @@
   }
   function land(x,z){
     const w=root.Trail.wild,edge=w.edge(x,z);
-    if(edge>=6)return shoulder(x,z,w.height(x,z));
     if(edge>0){
-      const base=natural(x,z);
-      const rim=base+(w.height(x,z)-base)*smooth(0,6,edge);
-      return shoulder(x,z,rim);
+      let rim=w.height(x,z);
+      if(edge<6){
+        const base=natural(x,z);
+        rim=base+(rim-base)*smooth(0,6,edge);
+      }
+      const raw=shoulder(x,z,rim);
+      const y=w.roadNet?w.roadNet.grade(x,z,raw):raw;
+      const bed=w.plotGrade?w.plotGrade(x,z,y):y;
+      return w.yards?w.yards.grade(x,z,bed):bed;
     }
     const raw=shoulder(x,z,natural(x,z));
     for(const o of pads){
@@ -91,7 +96,7 @@
       const deck=root.Trail.wild.crossing?.(x,z);
       if(deck!=null)return deck;
       const h=land(x,z);
-      return h<-.27?-.265:h;
+      return h<-.085?(root.Trail.wild.roadNet?.deck(x,z)??Math.max(h,-.265)):h;
     }
     if(dock(x,z))return .14;
     if(bridge(x,z)) return .062+.19*Math.max(0,1-Math.pow((x-stream(crossings.find(v=>Math.abs(z-v)<1.33)))/3.65,2));
@@ -222,8 +227,10 @@
       return W.cell(W.ix(p.x),W.iz(p.z)).props.some(o=>o.model==='Hedge'&&dist(o,p)<.89*o.size);
     }
     function blocked(x,z,human=false,margin=.31){
-      if(!W.inside(x,z)||(human&&state.wet(x,z))||state.blocks?.(x,z,margin))return true;
-      if(W.edge(x,z)>6)return root.Trail.caveWall(x,z,margin)||W.solid(x,z,margin);
+      if(!W.inside(x,z)||(human&&state.wet(x,z))||root.Trail.roofs?.yardBlocked(x,z,margin)||state.blocks?.(x,z,margin))return true;
+      const edge=W.edge(x,z);
+      if(edge>6)return root.Trail.caveWall(x,z,margin)||W.solid(x,z,margin);
+      if(edge>0&&W.ruinWall?.(x,z,margin))return true;
       const list=cells.get(Math.floor(x)*128+Math.floor(z));
       if(!list)return false;
       return list.some(o=>!o.open && inside(o,x,z,margin));
@@ -232,7 +239,9 @@
       const n=Math.ceil(dist(a,b)/.18);
       for(let i=1;i<n;i++){
         const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n;
-        if(W.edge(x,z)>6){if(state.blocks?.(x,z,0)||W.solid(x,z,0))return false;continue;}
+        const edge=W.edge(x,z);
+        if(edge>6){if(state.blocks?.(x,z,0)||W.solid(x,z,0))return false;continue;}
+        if(edge>0&&W.ruinWall?.(x,z,0))return false;
         const list=cells.get(Math.floor(x)*128+Math.floor(z));
         if(list&&list.some(o=>o.opaque&&!(o.kind==='basin'&&b.target==='spring')&&inside(o,x,z)))return false;
       }

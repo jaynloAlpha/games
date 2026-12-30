@@ -181,6 +181,7 @@
       l.windup=0;
       if(on){
         const e=l.trip;
+        if(l.wonders?.fan())return;
         if(g.quiet&&!e.flight&&!e.road.current&&!e.road.heat&&!wet(g.x,g.z)&&!l.ride)flap();
         else ability();
       }
@@ -493,7 +494,7 @@
       g.x-=1.19*Math.cos(yaw);g.z+=1.19*Math.sin(yaw);
     }
     function ability(){
-      if(l.sagas?.fan())return;
+      if(l.wonders?.fan()||l.sagas?.fan())return;
       if(l.rooms?.active){l.rooms.fan();return;}
       if(l.rooms?.ride)return;
       if(l.ride){brace(true);return;}
