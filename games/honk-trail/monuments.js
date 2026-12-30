@@ -27,6 +27,16 @@ if(typeof module==='object'&&module.exports)require('./heritage.js');
   function plan(p){
     const [name,x,r,h,z,y,style,towers]=sites[p.j];
     const hall={name,x,r,h,z,y,style,towers,front:-39,back:-65};
+    // Outward shelves of the valley, in walkable terrain metres. Their
+    // centre lines also place the exposed rock and scree in landscape-view.
+    hall.banks=({
+      1:[[-21,-6,8,10,5.1],[18,-8,6,9,3.4]],
+      6:[[-21,-5,9,13,6.8],[21,-8,9,11,7.4],[-16,12,6,10,2.8],[16,16,6,9,1.9]],
+      9:[[-20,-8,9,10,3.1],[19,-7,8,9,4.2]],
+      11:[[-19,-6,6,13,4.6],[22,-7,9,12,5.9],[-14,8,5,9,2.1],[15,8,5,9,2.4]],
+      12:[[-20,0,6,12,3.9],[19,0,5,11,3.1]],
+      13:[[-20,-6,6,12,3.3],[19,-5,5,13,2.4]]
+    })[p.j]||[];
     // The upper route branches off the bridge and continues *inside* the
     // vault, above one side of the nave. It shares XY with two other floors.
     const side=[-1,1,1,-1,-1,-1,1,1,-1,1,-1,-1,1,1,-1,-1][p.j];
@@ -87,11 +97,26 @@ if(typeof module==='object'&&module.exports)require('./heritage.js');
   function court(p,u,v){
     const low=p.j===5||p.j===8;
     let h=0;
+    for(const [x,z,w,d,rise] of p.hall.banks){
+      if(abs(u-x)>=w||abs(v-z)>=d)continue;
+      const radius=hypot((u-x)/w,(v-z)/d);
+      const t=1-T.smooth(.08,.98,radius);
+      h+=rise*t*(.89+.11*Math.cos(.57*v+.32*u))+rise*.13*T.smooth(.52,.76,t);
+    }
+    // Keep the full width of an approach free, including half a coarse
+    // terrain cell beyond the deck. Ease the cut back into the hillside.
+    if(h>0)for(const route of p.hall.walks)for(const a of route.steps){
+      if(a.y>0&&a.b>0)continue;
+      const dx=u-a.x,dz=v-a.z,t=max(0,min(a.d,a.c*dx+a.s*dz));
+      const gap=hypot(dx-a.c*t,dz-a.s*t);
+      h*=T.smooth(a.w+1.12,a.w+4.8,gap);
+    }
     if(p.water){
       let k=p.j===13?hypot(u/6.6,(v-1)/6.9):hypot(u/15,(v+2)/13);
       if(p.j===5)k=min(k,hypot(u/19.2,(v+6)/9.9));
       if(p.j===4||p.j===15)k=min(k,hypot((u+15)/8,(v+10)/11));
-      h-=2.43*(1-T.smooth(.7,1.04,k+.034*Math.cos(u*.79)));
+      const bay=p.j===13?0:.041*Math.sin(u*.36+.29*v)+.037*Math.cos(.21*u-.55*v);
+      h-=2.43*(1-T.smooth(.7,1.04,k+.034*Math.cos(u*.79)+bay));
     }
     if(low)h-=(p.base+1.8)*(1-T.smooth(3.2,8,hypot(u-11,v+(p.j===5?35:44))));
     if(p.j===3)h-=(p.base+1.8)*(1-T.smooth(3,6,hypot(u-48,v+57)));

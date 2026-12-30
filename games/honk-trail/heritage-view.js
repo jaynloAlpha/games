@@ -16,6 +16,7 @@
       const obj=new G.Group();obj.position.set(x,y,z);parent.add(obj);
       const kit=batch(obj,mat);draw(kit);kit.flush();
       animations.push((r,done,t)=>update(obj,r,done,t));
+      return obj;
     }
     function ivy(x,y,z,n,span=1){
       if(!near)return;
@@ -49,7 +50,13 @@
       const left=i===2,offset=left?0:L;
       const y=offset+1.57,d=r-.74;
       B(wood,0,y-.31,d,2.48,.16,.68);
-      for(const s of [-1,1])rod(bark,[s*.78,y-.94,d+.36],[s*.78,y-.39,d-.33],.101);
+      const lanterns=j===3||j===13;
+      for(const s of [-1,1]){
+        const top=lanterns?4.4:1.27;
+        B(bark,s*.88,offset+top*.5,d+.26,.19,top+.12,.2);
+        rod(bark,[s*.88,y-.94,d+.26],[s*.88,y-.39,d-.33],.101);
+      }
+      if(lanterns)B(wood,0,offset+4.31,d+.11,2.47,.18,.39);
       switch(j){
         case 0:
           for(let k=0;k<6;k++){
@@ -148,10 +155,13 @@
       const hue=tree?wood:frame?bark:wall,cap=L+5.42,w=r*.82843;
       const rustic=tree||kind==='shed'||kind==='pagoda'||frame||kind==='manor';
       const worn=rock||j===4||j===5||j===15;
-      const profile=(c,y,a,d,b=a)=>turn(c,x,z,[[a,y],[a,y+d*.16],[b,y+d],[b-.26,y+d],[a-.28,y],[a,y]],8);
+      const profile=(c,y,a,d,b=a)=>{
+        const inside=min(a-.16,r*1.052);
+        turn(c,x,z,[[inside,y],[a,y],[a,y+d*.16],[b,y+d],[inside,y+d],[inside,y]],8);
+      };
       // A continuous hollow shaft. Opposing openings remain clear at ground
       // level. Broken traceries above the waist frame the view from the lift.
-      drum(hue,x,z,r*1.08,-.42,.46,r*1.08,8);
+      drum(hue,x,z,r*1.08,-.42,.426,r*1.08,8);
       for(let i=0;i<8;i++){
         space(x,z,i*PI/4);
         const face=i%4===0,open=frame||worn&&i===((t.i+1)%3+1);
@@ -199,7 +209,7 @@
             if((k+i+t.i)%3===0||kind==='spire'){
               for(const s of [-1,1])B(hue,s*w*.348,y+.5*dy,r,w*.31,dy,.58);
               B(trim,0,y+.55,r,w,.99,.74);
-              if(near)for(const s of [-1,1])rod(trim,[s*w*.19,y+dy*.66,r],[0,y+dy,r],.13);
+              if(near)T.towerView.windowFrame(t,tools,y,dy,w,r);
             }else{
               B(hue,0,y+dy*.5,r,w,dy,.59,1,.83+rng()*.25);
               if(near&&rng()<.43)B(roof,-.17,y+dy*.47,r+.34,w*.57,.28,.16);
@@ -213,14 +223,8 @@
             if(y===5.49&&cold)ivy(a,y,r+.54,3);
           }
           if(rock||tree)rod(hue,[a,-.2,r+1.3],[a,7,r],.92,.3,6);
-          if(!worn||i%3)arch(0,L+3.2,r,w*.41,1.42,.34,.46,trim,false,8);
         }
-        B(roof,0,L+.81,r+.08,w,.23,.19);
-        B(trim,0,L+.41,r+.07,.17,.81,.16);
-        if(near&&(i+t.i)%2===0){
-          B(iron,-a+.47,L+1.68,r,.15,3.3,.16);
-          orb(glow,-a+.47,L+3.06,r,.19,.47,.2,6);
-        }
+        T.towerView.bay(t,p,i,near,mobile,tools);
         space();
       }
       profile(trim,5.38,r*1.21,.37,r*1.13);
@@ -230,93 +234,55 @@
       // Annular gallery floor, hoisting ropes, guide rails and winch.
       turn(hue,x,z,[[1.98,L-.39],[r*1.31,L-.39],[r*1.31,L],[1.98,L],[1.98,L-.39]],16);
       drum(roof,x,z,r*1.15,cap-.1,.51,r*1.16,8);
-      for(const d of [-1,1]){
-        rod(iron,[x+d*1.79,.05,z],[x+d*1.79,cap,z],.067);
-        if(near)wheel(gold,x+d*1.79,cap-.58,z,.49,.13,10);
-      }
-      if(near){
-        for(let k=0;k<20;k++){
-          const a=k*tau/20;
-          rod(trim,[x+sin(a)*2.02,L+.012,z+cos(a)*2.02],[x+sin(a)*r,L+.012,z+cos(a)*r],.036,.024,4);
-        }
-        // Walkable opening is suggested by the brass target even when the
-        // moving deck is above the visitor.
-        for(const y of [.06,L+.028])turn(gold,x,z,[[1.96,y],[2.14,y]],20);
-        moving(x,.07,z,({drum,block,rod})=>{
-          drum(iron,0,0,2,-.28,.26,2,16);drum(gold,0,0,2,-.04,.065,2,16);
-          drum(wood,0,0,1.85,.025,.031,1.85,16);
-          for(let d=-1;d<=1;d+=2){
-            block(iron,d*1.79,.57,0,.21,1.23,1.24);
-            block(gold,d*1.79,1.14,0,.27,.19,1.42);
-            rod(glow,[0,.067,.7],[d*.75,.067,-.33],.083);
-          }
-        },o=>{
-          const a=game.trip.roof;
-          const aboard=a.lift?.t===t,up=a.on&&abs(a.y-p.base-L)<.48&&hypot(game.goose.x-x-p.x,game.goose.z-z-p.z)<r+1;
-          o.position.y=aboard?a.y-p.base:up?L+.014:.041;
-        });
-      }
+      if(near)T.towerView.rig(t,p,game,{...tools,moving});
       const top=max(cap+.5,H);
       // District-specific crowns, deliberately off-axis or missing bays.
+      if(T.towerView.crown(t,p,near,mobile,tools)){flush();return;}
       if(tree){
         for(let i=0;i<11;i++){
-          const a=i*2.4,u=x+sin(a)*r*1.14,v=z+cos(a)*r*1.14,y=cap+2+(top-cap)*(.44+.24*sin(i*8));
-          curve(bark,[[x,cap,z],[u,y-2,v],[u+2,y,v]],r*.23,.42);
-          orb(i%3?green:moss,u,y,v,r*1.13,r*.85,r*1.03,8);
+          const a=i*2.4,u=x+sin(a)*r*1.14,v=z+cos(a)*r*1.14,y=cap+max(r*.96,2+(top-cap)*(.44+.24*sin(i*8)));
+          curve(bark,[[x,cap+.37,z],[x+(u-x)*.49,cap+r*.65,z+(v-z)*.49],[u,y-.43,v]],r*.156,.42);
+          T.grove.crown(panel,u,y,v,r*1.13,r*.85,r*1.03,near&&!mobile?1:0,i);
           if(near&&i<5)ivy(u,y-2,v+r*.86,4,3);
         }
         B(wall,x,cap+2,z+r*.8,r,4.23,4);roofPeak(x,z+r*.8,r*.64,cap+4,4,'pagoda');
-      }else if(kind==='comb'||kind==='crag'){
-        for(let i=0;i<12;i++){
-          const a=i*2.4,u=x+r*.74*sin(a),v=z+r*.71*cos(a),y=(top-cap)*(.45+rng()*.63);
-          drum(i%3?hue:trim,u,v,r*.41,cap,y,r*.36,6);
-          drum(kind==='comb'?gold:moss,u,v,r*.39,cap+y-.06,.54,r*.28,6);
-        }
-      }else if(kind==='mill'){
-        turn(wall,x,z,[[r,cap],[r*.66,cap+2],[r*.48,H-1],[r*.6,H],[r*.31,H],[r*.27,H-2]],12);
-        for(let k=1;k<5;k++)profile(iron,cap+(H-cap)*k/5,r*(.78-k*.04),.59);
-      }else if(frame){
-        if(kind==='derrick'){
-          for(const d of [-1,1])for(const f of [-1,1])rod(iron,[x+d*r,cap,z+f*r*.7],[x+d*1.84,H-2,z+f*1.4],.48,.31);
-          wheel(copper,x,H-1,z,2.56,.51);
-          B(wood,x,H-2,z,7,.73,4.83);
-          rod(iron,[x,H,z],[x+7,L+1,z],.12);
-        }else{
-          rod(bark,[x,cap,z],[x-1,H,z],.48,.12);
-          rod(wood,[x-r*1.23,H-3,z],[x+r*1.23,H-4,z],.27);
-          for(let n=0;n<7;n++){
-            const u=x-r+n*r*2/7;
-            B(n%2?trim:roof,u,H-5.2-rng(),z+.27,r*.28,3.3+rng(),.27);
-          }
-        }
-      }else if(kind==='idol'){
-        B(wall,x,(cap+top)/2,z,r*1.69,top-cap,r*1.73,.84);
-        for(const s of [-1,1]){
-          B(ink,x+s*r*.37,top-4,z+r*.81,r*.49,1,.77);
-          B(gold,x+s*r*.37,top-4,z+r*.87,.53,.71,.33);
-        }
-        B(trim,x,top-5,z+r*.84,1.3,4,1.26,.77);drum(moss,x,z,r*1.21,top-.23,.83);
-      }else if(kind==='dome'){
-        turn(roof,x,z,[[r*1.15,cap],[r*1.18,cap+3],[r*.84,H-4],[r*.43,H-1],[0,H]],16);
-        for(let i=0;i<10;i++)curve(gold,[[1.16,cap],[1.2,cap+3],[.87,H-4],[.47,H-1],[0,H]].map(([b,y])=>[x+r*b*cos(i*.628),y,z+r*b*sin(i*.628)]),.14);
-        wheel(gold,x,H+1,z,.91,.16);
       }else{
-        if(kind==='bell'){drum(gold,x,z,1.35,L+2.8,2,.69);orb(iron,x,L+2.65,z,.36);}
+        if(kind==='bell'){
+          // A bell in a seaward bay leaves both the ropes and the hatch free.
+          const v=z-r+.49;
+          B(wood,x,L+4.29,v,r*.88,.29,1.21);
+          for(const s of [-1,1]){
+            const u=x+s*r*.361;
+            rod(wood,[u,L+3.25,z-r],[x+s*r*.214,L+4.26,v],.117);
+            B(gold,u,L+4.29,v,.146,.34,1.26);
+          }
+          rod(iron,[x,L+1.96,v],[x,L+4.51,v],.081);
+          turn(gold,x,v,[[.49,L+2.19],[.91,L+2.01],[.94,L+2.13],[.71,L+2.36],[.54,L+3.43],[.24,L+3.67],[0,L+3.69]],12);
+          orb(iron,x,L+1.96,v,.221);
+        }
         if(kind==='pagoda'){
-          for(const y of [L-4.05,cap])pavilion(x,z,r*1.37,r*1.37,y,roof);
+          // An open skirt around the shaft. A full second roof crosses the car.
+          turn(roof,x,z,[[r*1.05,L-1.11],[r*1.51,L-2.58],[r*1.54,L-2.34],[r*1.29,L-2.07],[r*1.06,L-.69]],8);
+          for(let i=0;i<8;i++){
+            const a=(i+.5)*PI/4;
+            curve(cold?snow:trim,[1.53,1.29,1.06].map((u,k)=>[x+r*u*cos(a),L-[2.34,2.07,.69][k],z+r*u*sin(a)]),.123,.081,5);
+          }
+          pavilion(x,z,r*1.37,r*1.37,cap,roof);
         }
         roofPeak(x,z,r*1.18,cap+.26,max(2,top-cap),rustic?'pagoda':kind);
         if(kind==='spire')for(let k=0;k<4;k++){
           const u=x+r*cos(k*PI/2),v=z+r*sin(k*PI/2);
-          drum(wall,u,v,.99,cap-2,4.37);roofPeak(u,v,1.16,cap+2,6,'spire');
+          drum(wall,u,v,.69,cap-.24,2.62);roofPeak(u,v,1.16,cap+2,6,'spire');
         }
       }
       flush();
     }
+    const decks=h.walks.flatMap(route=>route.steps);
+    const pads=new Set();
     function span(a,index){
       const {x,z,y,u,v,b,c,s,w,d}=a;
-      const wooden=[0,2,3,5,7,8,10,13].includes(j),hinge=j===8||j===2;
-      const base=wooden?wood:wall,k=hinge?iron:roof;
+      const wooden=[0,2,3,5,7,8,10,13].includes(j),works=[2,8,9].includes(j),rope=wooden&&!works;
+      const base=wooden?wood:wall,k=works?iron:roof;
       const pt=(t,e,dy=0)=>[x+(u-x)*t+e*s,y+(b-y)*t+dy,z+(v-z)*t-e*c];
       const n=near?ceil(d/(wooden?.71:1.25)):1;
       for(let i=0;i<n;i++){
@@ -324,36 +290,87 @@
         panel(paint,pt(left,-w),pt(left,w),pt(right,w),pt(right,-w),.72+.42*rng());
         if(near)rod(k,pt(left,-w,.008),pt(left,w,.008),.024,.024,4);
       }
-      for(const f of [-1,1]){
-        const side=w*f;
-        panel(base,pt(0,side,-.69),pt(0,side),pt(1,side),pt(1,side,-.69),.7);
+      for(const end of [0,1]){
+        panel(base,pt(end,-w),pt(end,w),pt(end,w,-.65),pt(end,-w,-.65),.71);
+        const q=end?b:y;
+        if(q>0)continue;
+        // Anchor the ramp where it reaches grade. Never extend a thin
+        // floating slab past the last tread on a bank.
+        const foot=end?1-min(.5,2.32/d):min(.5,2.32/d);
+        for(const side of [-w,w]){
+          const [U,H,V]=pt(foot,side),floor=tools.sample(p.x+U,p.z+V)-p.base;
+          panel(base,pt(end,side),pt(foot,side),[U,floor-.19,V],pt(end,side,-.19),.81);
+          if(H-floor>.57)rod(base,[U,floor-.31,V],[U,H-.21,V],.24,.175,6);
+        }
+      }
+      for(const side of [-w,w]){
+        panel(base,pt(0,side,-.67),pt(0,side),pt(1,side),pt(1,side,-.67),.7);
         rod(k,pt(0,side,-.54),pt(1,side,-.54),.19);
-        if(near){
-          rod(trim,pt(0,side*.93,.021),pt(1,side*.93,.021),.042);
-          const count=ceil(d/2.72);
-          for(let i=0;i<count;i++){
-            const t=i/count,end=(i+1)/count;
-            if((i+index+j)%8===0&&f>0)continue;
-            const ht=.87+.17*rng();
-            rod(k,pt(t,side,-.43),pt(t,side,ht+.16),.13,.105);
-            curve(wooden?bark:trim,[pt(t,side,ht),pt(t+.5/count,side,ht-(wooden?.23:0)),pt(end,side,.86)],wooden?.065:.13);
-            if(i%3===0)orb(glow,...pt(t,side,ht+.28),.139,.22,.14,5);
+        if(!near)continue;
+        rod(trim,pt(0,side*.93,.021),pt(1,side*.93,.021),.042);
+        // Test both ends and the midpoint of every rail. At a fork either
+        // span may be the one that terminates, including a branch halfway
+        // along another span. A crossing on a different floor stays closed.
+        const clear=t=>{
+          const [U,H,V]=pt(t,side);
+          for(const z of decks){
+            if(a===z)continue;
+            const dx=U-z.x,dz=V-z.z,along=max(0,min(z.d,dx*z.c+dz*z.s));
+            if(abs(H-z.y-(z.b-z.y)*along/z.d)>1.41)continue;
+            if(hypot(dx-z.c*along,dz-z.s*along)<z.w-.04)return false;
+          }
+          return true;
+        };
+        const count=ceil(d/2.61),openings=[];
+        for(let i=0;i<=count;i++){
+          const t=i/count;
+          openings.push(clear(t));
+        }
+        for(let i=0;i<=count;i++){
+          if(!openings[i])continue;
+          const t=i/count,ht=.94+.064*sin(2.4*i+index);
+          rod(k,pt(t,side,-.43),pt(t,side,ht+.14),.131,.099,6);
+          rod(trim,pt(t,side,ht+.08),pt(t,side,ht+.18),.149,.147,5);
+          if(works||!wooden)rod(trim,pt(t,side,-.14),pt(t,side,.125),.184,.158,5);
+          if((i+index)%4===0){
+            rod(glow,pt(t,side,ht+.163),pt(t,side,ht+.491),.117,.129,6);
+            rod(k,pt(t,side,ht+.482),pt(t,side,ht+.62),.194,.06,6);
+          }
+          if(i===count||!openings[i+1]||!clear((i+.5)/count))continue;
+          const end=(i+1)/count,last=.94+.064*sin(2.4*(i+1)+index);
+          if(rope){
+            const sag=r=>ht+(last-ht)*r-.76*r*(1-r);
+            curve(bark,[0,.33,.67,1].map(q=>pt((i+q)/count,side,sag(q))),.066,.066,5);
+          }else{
+            rod(trim,pt(t,side,ht),pt(end,side,last),.099,.099,5);
+            if(works)rod(iron,pt(t,side,.18),pt(end,side,last-.12),.046,.046,4);
+            else rod(k,pt(t,side,.44),pt(end,side,.44),.053,.053,4);
           }
         }
       }
       panel(k,pt(0,-w,-.66),pt(1,-w,-.66),pt(1,w,-.66),pt(0,w,-.66));
-      if(b>.3){
-        drum(k,u,v,w+.17,b-.79,.72,w+.23,12);
-        drum(base,u,v,w+.2,b-.07,.046,w+.19,12);
+      const key=u+','+v+','+b;
+      if(b>.3&&!pads.has(key)){
+        pads.add(key);
+        turn(k,u,v,[[0,b-.86],[w-.12,b-.86],[w+.13,b-.57],[w+.13,b-.102],[0,b-.102]],16);
+        drum(base,u,v,w+.12,b-.103,.079,w+.09,16);
+        // Plank ends and socket rings follow the bend. Clear the centre of
+        // the junction for a turning player.
+        if(near)turn(trim,u,v,[[w+.135,b-.43],[w+.135,b-.32]],16);
       }
       for(const {t,x,z,y,r} of a.braces){
-        const ground=T.land(x+p.x,z+p.z)-p.base;
+        const ground=tools.sample(x+p.x,z+p.z)-p.base;
         rod(k,[x,ground-.47,z],[x,y-.5,z],r*1.21,r*.86,8);
         drum(wooden?iron:wall,x,z,r*1.56,ground-.21,.76,r*1.32,8);
         drum(trim,x,z,r*1.26,ground+.55,.116,r*1.25,8);
-        rod(base,[x,y-2.52,z],pt(t-1.61/d,0,-.68),.185);
-        rod(base,[x,y-2.51,z],pt(t,-w*.76,-.53),.18);
-        rod(base,[x,y-2.51,z],pt(t,w*.76,-.53),.18);
+        // Each beam is supported underneath both sides. Keep the lower
+        // bearing inside the pier even on the first short sloping section.
+        const start=[x,max(ground+.26,y-2.51),z];
+        rod(base,start,pt(max(0,t-1.61/d),0,-.66),.185);
+        rod(base,start,pt(t,-w*.76,-.53),.18);
+        rod(base,start,pt(t,w*.76,-.53),.18);
+        rod(k,pt(t,-w,-.68),pt(t,w,-.68),.19,.19,6);
+        if(near)drum(trim,x,z,r*1.11,y-1.16,.32,r*1.32,7);
       }
     }
     function barrier(b){
@@ -409,7 +426,7 @@
           const a=i*tau/7;
           curve(bark,[[x+cos(a)*r*2.1,.06,z+sin(a)*r*2],[x+cos(a)*r,2+rng()*2,z+sin(a)*r],[x+cos(a)*r*.66,H,z+sin(a)*r*.66]],.63,.21);
         }
-        if(k==='root')for(let i=0;i<6;i++)orb(i%2?green:moss,x+5*sin(i),H+2*cos(i),z+4*cos(i),5.6,3.83,5.61,7);
+        if(k==='root')for(let i=0;i<6;i++)T.grove.crown(panel,x+5*sin(i),H+2*cos(i),z+4*cos(i),5.6,3.83,5.61,near&&!mobile?1:0,i,true);
         return;
       }
       if(k==='rib'||k==='bone'){
@@ -445,6 +462,7 @@
         panel(i%4?k:trim,pt(t,0),pt(t+.1,0),pt(t+.1,-width),pt(t,-width));
         if(near)rod(bark,pt(t,0),pt(t+.1,0),.087);
       }
+      return pt;
     }
     function pavilion(x,z,w,d,y,color){
       // Swept tiles rise at the hips, with shadowed purlins below the eave.
@@ -466,6 +484,51 @@
         B(wood,x,y-.5,z+s*d*.71,w*1.88,.68,.44);
       }
       B(trim,x,y+3.77,z,1.53*w,.42,.51);
+    }
+    // Follow the two alleys between the bathhouse and the side cottages.
+    // Stations are at different heights. Both courses fall all the way to
+    // the pool, with a timber bent under each bend instead of a free pipe.
+    function flume(q){
+      const {u:x,v:z,y}=q,d=Math.sign(x),hot=q.kind==='hot';
+      const channel=hot?0x9fded6:0x65bfd3,reed=0x979148;
+      const path=[[x,y-.53,z+.32],[x,y-.89,z+2.55],[6.2*d,hot?5.32:3.77,-26],
+        [6.2*d,hot?3.73:3,-18],[6.2*d,2.16,-9],[5.48*d,1.08,-3.35],[4.58*d,.61,-1.25]];
+      rod(copper,[x,y+.99,z-.23],[x,y-.58,z-.23],.21);
+      rod(copper,[x,y-.53,z-.23],path[0],.22);
+      for(let i=1;i<path.length;i++){
+        const [u,h,v]=path[i],a=path[i-1];
+        const edge=(pt,s,dy)=>[pt[0]+s,pt[1]+dy,pt[2]];
+        for(const s of [-1,1]){
+          rod(reed,edge(a,s*.31,0),[u+s*.31,h,v],.122,.122,7);
+          if(near)rod(bark,[u+s*.31,h,v],[u+s*.31,h-.07,v+.17],.141,.141,7);
+        }
+        panel(wood,edge(a,-.31,-.09),edge(a,.31,-.09),[u+.31,h-.09,v],[u-.31,h-.09,v]);
+        panel(channel,edge(a,-.24,.022),edge(a,.24,.022),[u+.24,h+.022,v],[u-.24,h+.022,v]);
+        if(i===path.length-1)break;
+        B(wood,u,h-.18,v,1.22,.19,.39);
+        for(const s of [-1,1]){
+          const f=u+s*.413,base=tools.sample(p.x+f,p.z+v)-p.base-.26;
+          rod(bark,[f,base,v],[f,h-.2,v],.121,.105,6);
+          if(h>2.5){
+            rod(wood,[f,h-1.87,v],[u-s*.41,h-.23,v],.072);
+            rod(wood,[f,h-1.21,v],[u+(path[i+1][0]-u)*.18,h-.35,v+1],.082);
+          }
+        }
+      }
+      const [u,h,v]=path.at(-1);
+      if(!near){
+        rod(channel,[u,h,v],[u,-.65,v+.32],.162,.119,5);
+        return;
+      }
+      const flow=moving(u,h,v,({rod,orb})=>{
+        rod(channel,[0,.02,0],[0,-.25,.24],.243,.204,7);
+        rod(channel,[0,-.23,.23],[0,-1.34,.39],.205,.161,7);
+        orb(0xc4eee6,0,-1.23,.39,.49,.156,.47,8);
+      },(o,r,done,t)=>{
+        const balance=done?4:r.bits;
+        o.scale.x=o.scale.z=.43+.123*(hot?balance:8-balance)+.023*sin(t*5+d);
+      });
+      flow.name='spring-'+q.kind;
     }
     function identity(){
       switch(j){
@@ -508,14 +571,28 @@
           }break;
         case 3:
           pavilion(0,-54,17,11,15,roof);
-          for(let k=0;k<4;k++){
-            const z=-29-k*6;
-            ribbon([-16,12+k,z],[16,14+k,z],red,.17,3);
-            for(let i=-6;i<=6;i++){
-              const y=10+k+i*i/12+i*.166;
-              rod(bark,[i*2.4,y,z+.51],[i*2.4,y-1.1,z+.51],.045);
-              orb(i%3?red:glow,i*2.4,y-1.42,z+.5,.53,.74,.52,7);
-              drum(gold,i*2.4,z+.5,.22,y-2.51,.51);
+          // The first two poles stand inside the outer benches. Each lamp
+          // hangs from the same curve as the cable across the audience.
+          {
+            const cables=[[-10.6,12,-27.88],[15.9,14,-26.48]];
+            for(const [x,H,z] of cables){
+              rod(red,[x,.45,z],[x,H+.55,z],.21,.133);
+              drum(gold,x,z,.24,H,.22,.22);
+            }
+            const side=cables.map(([x,H,z],i)=>{
+              const end=[i?15:-16,15.74,-46];
+              rod(bark,[x,H,z],end,.114);
+              return t=>[x+(end[0]-x)*t,H+(end[1]-H)*t,z+(end[2]-z)*t];
+            });
+            for(let k=0;k<4;k++){
+              const t=k/3,path=ribbon(side[0](t),side[1](t),red,.17,2.76);
+              for(let i=1;i<10;i++){
+                const [x,y,z]=path(i/10,0);
+                rod(bark,[x,y,z],[x,y-.73,z],.045);
+                turn(i%3?red:glow,x,z,[[.18,y-1.91],[.46,y-1.68],[.51,y-1.13],[.35,y-.74],[.15,y-.68]],8);
+                for(const d of [.77,1.99])drum(gold,x,z,.23,y-d,.13,.21,6);
+                rod(red,[x,y-1.94,z],[x+.08,y-2.46,z],.044,.079,4);
+              }
             }
           }break;
         case 4:
@@ -528,10 +605,17 @@
             space();
           }
           for(let i=0;i<3;i++)arch(-9+i*8,3,-33,3.35,3.81,.71,2.37);
-          for(let i=0;i<7;i++){
-            const a=i*.47;
-            curve(trim,[[14+12*cos(a),15,-53+12*sin(a)],[14+10*cos(a),21,-53+10*sin(a)],[14+5*cos(a),24,-53+5*sin(a)]],.57,.22);
-          }break;
+          // The ruined roof springs only from existing pillars. Different
+          // fracture lengths retain the break in the seaward side.
+          for(const b of h.pillars){
+            if(b.v> -39)continue;
+            const dx=b.u-14,dz=b.v+53,H=b.h-.42;
+            const q=[14+dx*.81,H+4.1,-53+dz*.81];
+            const broken=dx<0&&dz>0;
+            const end=broken?[14+dx*.65,H+5.1,-53+dz*.65]:[14,26.1,-53];
+            curve(trim,[[b.u,H,b.v],q,end],.54,broken?.32:.21,7);
+          }
+          turn(trim,14,-53,[[.21,25.54],[1.33,25.98],[1.12,26.39],[0,26.74]],10);break;
         case 5:
           for(const d of [-1,1]){
             for(let n=0;n<6;n++)for(let k=0;k<7;k++){
@@ -574,12 +658,24 @@
           for(const d of [-1,1])rod(iron,[-6,.14,-39+d*.44],[20,.14,-51+d*.44],.18);
           break;
         case 10:
+          // Hang the two unsupported bends from the living fork of the tree.
+          for(const [x,z,y,a,b,c] of [[9,-27,7,-8,-32,12],[-9,-60,15,-20,-48,15],[-24,-34,11,-20,-48,15]]){
+            for(const d of [-1,1]){
+              const tip=[a+(x-a)*.71,c+4.2,b+(z-b)*.67+d*1.58];
+              curve(wood,[[a,c,b],[a+(x-a)*.32,c+3.4,b+(z-b)*.3],tip],.61,.27,7);
+              const end=[x+d*1.66,y-.41,z];
+              rod(bark,tip,end,.098,.081,5);
+              rod(wood,end,[x,y-.52,z],.201);
+            }
+          }
           for(const [x,z,y] of [[-8,-32,12],[-20,-48,15],[9,-57,13]]){
             drum(bark,x,z,5.5,y-.62,.61,5.56,12);
             for(let i=0;i<8;i++){
               const a=i*PI/4,u=x+4.5*cos(a),v=z+4.5*sin(a);
               rod(wood,[x,y-5,z],[u,y-.65,v],.62,.25);
-              orb(i%2?moss:green,u,y+6+sin(i)*1.51,v,4.51,3,4.2,7);
+              const end=[u,y+6+sin(i)*1.51,v];
+              curve(bark,[[x,y,z],[x+1.7*cos(a),y+3,z+1.7*sin(a)],end],.63,.28,6);
+              T.grove.crown(panel,...end,4.51,3,4.2,near&&!mobile?1:0,i);
               if(near)ivy(u,y+6,v+3,3,4);
             }
           }break;
@@ -595,7 +691,8 @@
             turn(grey,x,z,[[3.31,.15],[3.84,.34],[3.65,.68],[3.12,.59],[3.11,.06]],14);
             drum(blue,x,z,3.11,.08,.19,3.11,14);
           }
-          for(const d of [-1,1])rod(0x929850,[10*d,6,-35],[0,1,-3],.3);break;
+          for(const q of h.stations)if(q.kind==='hot'||q.kind==='cold')flume(q);
+          break;
         case 14:
           for(const d of [-1,1]){
             space(0,-48,PI/4*d);
@@ -608,15 +705,18 @@
             space();
           }
           for(const d of [-1,1]){
-          const support=[d*8.49,19.5,-48+d*8.49];
-          rod(gold,[0,27,-48],support,.29);
-          rod(iron,[0,27,-48],[17*d,13.52,-48],.14);
-        }
-        for(const [x,z] of h.walks[0].pts.slice(-4)){
-          rod(gold,[0,27,-48],[x,13.78,z],.16);
-          orb(trim,x,13.4,z,.51);
-        }
-        wheel(gold,0,27,-48,3,.6);orb(glow,0,27,-48,1.45);break;
+            // At 45 degrees along the vault, and on the upper walk.
+            for(const side of [-1,1])rod(gold,[0,27,-48],[d*6,17.26,-48+side*6],.29);
+            const [u,v,y]=h.walks[0].pts[d>0?15:9];
+            rod(iron,[0,27,-48],[u-d*1.8,y-.2,v],.14);
+          }
+          for(const [x,z,y] of h.walks[0].pts.slice(-4)){
+            rod(gold,[0,27,-48],[x,y-.22,z],.16);
+            orb(trim,x,y-.6,z,.51);
+          }
+          wheel(gold,0,27,-48,3,.6);
+          for(let i=0;i<8;i++)rod(copper,[0,27,-48],[3.24*cos(i*PI/4),27+3.24*sin(i*PI/4),-48],.116);
+          orb(glow,0,27,-48,1.45);break;
         case 15:
           for(const d of [-1,1])for(let k=0;k<3;k++){
             const r=8+k*3.1,x=17*d,z=-66+k*1.31;
@@ -910,6 +1010,7 @@
             moving(x,y+.75,z,({rod,orb})=>{rod(iron,[0,0,0],[0,1.34,0],.116);orb(red,0,1.37,0,.29);},
               (o,r,done)=>o.rotation.z=done||(kind==='cog'?r.step:r.bits&(1<<k))?-.7:.7);
           }else if(kind==='hot'||kind==='cold'){
+            rod(iron,[x,y+1.1,z-.32],[x,y+1.1,z+.19],.137);
             wheel(kind==='hot'?red:blue,x,y+1.1,z,.61,.18);
             for(let i=0;i<4;i++)rod(gold,[x,y+1.1,z],[x+.67*sin(i*PI/2),y+1.1+.67*cos(i*PI/2),z],.081);
           }else if(kind==='bellows'){

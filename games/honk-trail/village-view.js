@@ -638,7 +638,7 @@
       }
       return welcomeAngle;
     }
-    let tilt=0,inspect=0,boom=1;
+    let tilt=0,inspect=0,boom=1,balcony=0;
     let clearance=0,peekX=0,peekZ=0,altitude=0,forest=0,crest=0,manualFor=0,previousYaw=T.bearing,previousZoom=zoom;
     let autoFrame=1,pursuit=0,leadX=0,leadZ=0,kilnFrame=0,hallFrame=0,gorge=0,summitView=0;
     function camera(dt,intro,cover){
@@ -800,13 +800,19 @@
       const yaw=intro?entrance:T.bearing+overlook*(3.2-panorama)*.364;
       lookY+=((intro?game.map.floor(g.x,g.z)+1.04:(roof.y??game.map.floor(g.x,g.z))+.75+market*.82+5.06*hallFrame+.56*kilnFrame+.91*summitView+vistaWeight*(1.57-1.46*deepStreet)-altitude*.45+(relic?2.21*survey*(1-reveal):0)+vista*(summit.i===6?3.71:2.92))-lookY)*k;
       if(roof.lift)lookY=roof.y+.75;
-      const y=lookY+skyline*(1.38+.62*altitude);
+      // Lower the gaze as the car reaches the lookout. The goose stays
+      // below centre and the landscape appears beneath the roof beam.
+      const shaft=skyline&&T.wild.heritage.towerAt(sightline,g.x-sightline.x,g.z-sightline.z,.42);
+      const onDeck=shaft&&roof.y!=null?T.smooth(-5,0,roof.y-sightline.base-shaft.level)*
+        (1-T.smooth(1.6,3.8,roof.y-sightline.base-shaft.level))*(1-altitude):0;
+      balcony+=(onDeck-balcony)*k;
+      const y=lookY+skyline*(1.38+.62*altitude)-.37*balcony;
       const distance=half/Math.tan(cam.fov*Math.PI/360);
       // An oblique view must not put the camera inside the far rim of a
       // caldera. Rise quickly on approach, relax slowly after the crest.
       const lead=altitude*half*.46;
       x-=lead*sin(yaw);z-=lead*cos(yaw);
-      let desiredPitch=elev;
+      let desiredPitch=elev+.207*balcony;
       if(altitude>.02||open>.6){
         const flat=distance*cos(elev);
         for(let n=1;n<=12;n++){
@@ -840,8 +846,8 @@
       cam.updateMatrixWorld();
       const dawn=1-T.smooth(11,84,l.clock);
       const haze=(game.street.rain*.51+game.nature.mist*.74)*T.smooth(2,18,lookY);
-      scene.fog.near=distance+5.2+open*6+altitude*25-2.9*dawn-2.4*haze;
-      scene.fog.far=distance+36+skyline*36*(1-altitude)-18*game.nature.mist+open*(low?37:53)+altitude*(low?197:239)*(1-.23*haze)+crest*15-dawn*7-haze*6;
+      scene.fog.near=distance+5.2+open*6+altitude*25+balcony*9-2.9*dawn-2.4*haze;
+      scene.fog.far=distance+36+balcony*(low?36:61)*(1-.6*haze)+skyline*36*(1-altitude)-18*game.nature.mist+open*(low?37:53)+altitude*(low?197:239)*(1-.23*haze)+crest*15-dawn*7-haze*6;
       // Snap the light in its own texel grid. Moving one metre at a time
       // made high-contrast leaf shadows crawl each time the camera followed.
       const span=half*aspect>20?72:skyline>.2||half*aspect>11?46:low&&half<8?21:28;

@@ -12,6 +12,7 @@
   finish(2,0xe4ae50,0xe3a755,0xb87b39,0xb96c3a,0xd48a3d,0xd59445,0x9d6746,0xb87239,0xc99054);
   finish(3,0x437747,0x7c963f,0x557c3d,0x8b9a3d,0xe0f2f6,0xe1effb,0xffdf90,0xffe9a2,0xe9cc93,0xe1c594,0xe9cc9a,0xffebbe,0x61bfc7,0x48abb3,0x385743,0x8caa44,0x597b38,0xffc254,0xffdc83,0xfcd998,0xb58248,0xfff2c9,0xd44935,0xe98d47,0x2e8591,0x91543a,0xb27641,0xc28049,0x9d5f3e,0x794127);
   finish(4,0x403e4a,0x343745,0x44454b,0x34454a,0x263e45);
+  finish(5,...T.wonderLandscape.rockTones);
   function rgb(hex){
     if(!ink.has(hex))ink.set(hex,new G.Color(hex).convertSRGBToLinear());
     return ink.get(hex);
@@ -93,7 +94,7 @@
       m.layers.set(2);m.castShadow=m.receiveShadow=true;parent.add(m);
       points.length=tones.length=faces.length=finishes.length=0;
     }
-    return {space,panel,block,turn,drum,rod,orb,curve,wheel,flush};
+    return {space,panel,block,turn,drum,rod,orb,curve,wheel,flush,count:()=>points.length/3};
   }
   function material(near,eye,p){
     const m=new G.MeshLambertMaterial({side:G.DoubleSide,vertexColors:true});
@@ -139,6 +140,13 @@
           float grain=texture2D(surfaceInk,uv*vec2(.82,.055)+.045*wear.rg).g;
           float grove=abs(fract(uv.x*1.88+.025*wear.r)-.5);
           paint*=1.+detail*(.53*(grain-.52)+.16*(stains.r-.5)-.22*smoothstep(.458,.499,grove)-.27*damp);
+        }else if(surfaceKind>4.5){
+          // Curved bedding follows the bluff around corners, without brick
+          // mortar crossing the stone or the roots of its moss.
+          float layers=objectPos.y*.88+.058*objectPos.x-.032*objectPos.z+.25*stains.g+.094*wear.g;
+          float grain=smoothstep(.03,.12,abs(fract(layers)-.49));
+          paint*=1.+.53*(wear.r-.5)+.36*(stains.g-.47)-.17*(1.-grain)*detail-.18*chip;
+          paint=mix(paint,siteStain,.35*damp*streak*detail);
         }else if(abs(surfaceKind-3.)>.5){
           float oxide=smoothstep(.54,.76,.74*stains.r+.41*wear.g+.15*damp);
           vec3 bloom=surfaceKind<2.5?vec3(.085,.27,.209):vec3(.31,.096,.043);
@@ -167,7 +175,7 @@
     [0x995731,0xf0ab63,0x374352],[0x934733,0xdb9653,0x363946],[0x74472c,0xeac18a,0x3b6955],[0x66726a,0xc7bba0,0x385450],
     [0x587497,0xbad6e3,0x263d62],[0x814333,0xffd294,0x992c28],[0x534876,0xebc796,0x33325a],[0x426e7f,0xcce8d5,0x295674]
   ];
-  function build(p,near,mobile,parent,eye,game){
+  function build(p,near,mobile,parent,eye,game,sample){
     const {j}=p,H=p.hall,{x:X,z:Z,y:Y,h:height,r:R,style}=H;
     const [wall,trim,roof]=paint[j],frost=j===12||j===13;
     const timber=['grove','hull','silk','rail','pagoda','bath','mine'].includes(style);
@@ -324,7 +332,7 @@
       for(const s of [-1,1]){
         B(trim,0,Y-.41,Z+s*3.15,66,.36,.44);
         const n=near?42:1;
-        if(near)for(let i=0;i<42;i++){
+        if(near&&s===1)for(let i=0;i<42;i++){
           B(i%7===0?trim:k,-32.19+i*1.57,Y-.074,Z,1.53,.139,6.24,1,.79+.28*rand());
         }
         for(let i=0;i<n;i++){
@@ -338,6 +346,15 @@
         for(const d of [-1,1]){
           const x=s*30+2.55*d;
           rod(k,[x,Y+.68,Z+3],[x,.68,Z+25],.129);
+          rod(trim,[x,Y+.34,Z+3],[x,.34,Z+25],.057);
+          if(d===s){
+            rod(trim,[x,Y+.87,Z+3],[x,Y+.87,Z-2.94],.139);
+            for(const v of [-2.94,0,2.96]){
+              B(k,x,Y+.41,Z+v,.52,1.17,.55);
+              B(snow,x,Y+1.01,Z+v,.6,.12,.62,.87);
+            }
+            rod(trim,[x,Y+.87,Z-2.94],[s*26,Y+.93,Z-2.94],.137);
+          }else rod(trim,[x,Y+.76,Z+3],[s*26,Y+.93,Z+2.94],.13);
           for(let i=0;i<8;i++){
             const y=Y*(1-i/7);
             B(trim,x,y+.23,Z+3+i*22/7,.31,1.47,.31);
@@ -505,8 +522,7 @@
         const u=(i%2?1:-1)*(36.1+rand()*7),v=rand()*74-51;
         const h=ground(u,v),r=.42+rand()*1.83;
         if(h<-.5)continue;
-        orb(i%3?stone:wall,u,h,v,r,r*.79,r*.88,7);
-        orb(frost?snow:moss,u,h+r*.56,v,r*.91,r*.34,r*.83,7);
+        T.wonderLandscape.ledge(panel,u,h-r,v,r,r*1.68,r*.87,i*.74,[stone,wall,stone,wall,stone],frost?snow:moss);
       }
       flush();
     }
@@ -711,12 +727,6 @@
           }
           orb(ivory,joint[0],joint[1],joint[2],.74,.85,.69,7);
           if(near){
-            const u=s*r*.976;
-            for(let m=0;m<6;m++){
-              const a=m*2.4,dx=u+1.13*cos(a),dz=z+.94*sin(a);
-              orb(m%2?0x968266:0x7b7467,dx,.096,dz,.79,.42+.39*rand(),.77,6);
-              if((m+i)%2===0)orb(moss,dx,.53,dz,.54,.21,.41,6);
-            }
             const contact=path[2];
             for(let m=0;m<4;m++){
               const a=path[m+1],b=path[m+2];
@@ -773,14 +783,15 @@
       }
       flush();
     }
-    T.heritageView(p,game,parent,near,mobile,{space,panel,block:B,turn,drum,rod,orb,curve,wheel,flush,arch,rose,roofPeak,lancet,wall,trim,roof,mat,batch});
+    T.heritageView(p,game,parent,near,mobile,{space,panel,block:B,turn,drum,rod,orb,curve,wheel,flush,arch,rose,roofPeak,lancet,wall,trim,roof,mat,batch,sample});
     space();flush();
+    T.wonderLandscape.landscape(p,near,mobile,(x,z)=>sample(x+p.x,z+p.z)-p.base,{panel,block:B,rod,flush});
     T.wonderCraft(p,game,parent,near,mobile,{space,panel,block:B,turn,drum,rod,orb,curve,wheel,flush,arch,mat,batch});
     if(j===12){crossing();gallery();citadel();apse();nave();walks();}
     if(j===6)skeleton();
     return mat;
   }
-  T.monumentView=function(scene,game,mobile){
+  T.monumentView=function(scene,game,mobile,sample=T.land){
     const cache=new Map(),eye={value:new G.Vector4()};
     function release(q){
       q.root.removeFromParent();
@@ -802,7 +813,7 @@
         if(!q||q.near!==near){
           if(q)release(q);
           const root=new G.Group();root.position.set(p.x,p.base,p.z);
-          scene.add(root);q={root,near,mat:build(p,near,mobile,root,eye,game)};
+          scene.add(root);q={root,near,mat:build(p,near,mobile,root,eye,game,sample)};
           cache.set(p,q);
         }
         q.root.visible=true;q.root.userData.step();

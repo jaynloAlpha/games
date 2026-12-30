@@ -11,8 +11,8 @@
   const roofs=[jade,red,red,0x903e33,0x377d7e,leaf,bone,red,iron,iron,leaf,ash,
     0x35567c,0xa63e32,0x37335c,jade];
   T.wonderView=function(scene,kit,game,mobile){
-    const {node,mesh,cord,stone}=kit,w=game.wonders,cache=new Map();
-    const monuments=T.monumentView(scene,game,mobile);
+    const {node,mesh,cord}=kit,w=game.wonders,cache=new Map();
+    const monuments=T.monumentView(scene,game,mobile,kit.groundAt);
     const cube=new G.BoxGeometry(),oval=new G.SphereGeometry(1,10,7),
       post=new G.CylinderGeometry(1,1,1,9),conic=new G.ConeGeometry(1,1,8),
       ring=new G.TorusGeometry(1,.077,6,36),tile=new G.CylinderGeometry(1,1,1,6);
@@ -20,16 +20,16 @@
     const gable=new G.CylinderGeometry(1,1,1,3).rotateX(-PI/2).scale(2/Math.sqrt(3),2/3,1).translate(0,1/3,0);
     function build(p,close){
       const {j,x,z}=p,root=node(scene,x,p.base,z),o=node(root),after=node(root),before=node(root);
-      const canopy=j===10&&!close?node(root):null;
+      const canopy=(j===0||j===10)&&!close?node(root):null;
+      const leaves=canopy&&T.grove.foliage(canopy,mobile);
       const updates=[],rand=W.random(x,z,668);
       const put=(geo,c,x,h,z,a,b,d=a,g=o)=>mesh(g,geo,c,x,h,z,a,b,d);
       const box=(...a)=>put(cube,...a),pole=(...a)=>put(post,...a);
       const egg=(c,x,h,z,a,b=a,d=a,g=o)=>put(oval,c,x,h,z,a,b,d,g);
-      const rock=(...a)=>put(stone,...a);
       const link=(a,b,r=.072,c=oak,g=o)=>cord(g,a,b,r,c);
       const hoop=(c,x,h,z,r,g=o)=>put(ring,c,x,h,z,r,r,r,g);
       const rot=(c,x,h,z,a,b,d,yaw,g=o)=>{const m=box(c,x,h,z,a,b,d,g);m.rotation.y=yaw;return m;};
-      const ground=(u,v)=>T.land(x+u,z+v)-p.base;
+      const ground=(u,v)=>kit.groundAt(x+u,z+v)-p.base;
       function chimney(x,h,z,r=1){
         pole(red,x,h,z,r,4);pole(dark,x,h+1.8,z,r*1.23,.41);
         if(close)for(let i=0;i<5;i++)pole(oak,x,h-1.6+i*.62,z,r*1.025,.06);
@@ -96,6 +96,21 @@
         box(dark,u,floor+1.11,v+d,1.46,2.29,.19);
         box(roof,u,floor+1.02,v+d+.12,1.19,1.97,.21);
         box(ash,u,floor+.089,v+d+.4,1.98,.22,.87);
+        box(dark,u,floor+2.27,v+d+.21,1.94,.18,.31);
+        for(const side of [-1,1]){
+          box(oak,u+side*.69,floor+1.17,v+d+.23,.134,2.07,.21);
+          box(oak,u,floor+1.13+side*.63,v+d+.248,1.17,.096,.064);
+        }
+        egg(brass,u+.37,floor+1.09,v+d+.29,.092);
+        if(profile.kind==='ridge'){
+          const pitch=Math.atan2(profile.rise,profile.w);
+          for(const s of [-1,1]){
+            box(dark,u+s*profile.w*.5,profile.crest-profile.rise*.5-.127,
+              v+profile.d,Math.hypot(profile.w,profile.rise),.239,.17).rotation.z=-pitch*s;
+            link([u+s*w*.68,h+.01,v+d+.089],[u,h+profile.rise*.83,v+d+.089],.081,oak);
+          }
+          box(oak,u,h+profile.rise*.45,v+d+.091,.146,profile.rise*.93,.14);
+        }
         if(j===12||j===14||j===4){
           pole(brass,u,h+e+.63,v,.06,1.51);egg(amber,u,h+e+1.38,v,.197);
           for(let k=0;k<3;k++)box(j===12?ice:brass,u,h-.46+k*.28,v,w*2.26,.09,d*2.26);
@@ -105,21 +120,45 @@
       function trunk(u,v,h,r){
         if(!close){
           pole(oak,u,h*.5-.62,v,r,h+1.31);
-          for(let i=0;i<7;i++){
-            const a=PI*i/3,k=i===6?0:r*1.89;
-            egg(i%2?leaf:moss,u+k*cos(a),h+1.44+(i===6?3:sin(i*3.4)),v+k*sin(a),r*2.26,r*1.54,r*2.16);
+          // A high back, low spreading arms and a clear arch over the doorway.
+          for(let k=0;k<9;k++){
+            const a=k*PI/4.5,t=1+.17*sin(2.4*k);
+            leaves.add(u+2.68*r*cos(a),h+1.2+1.32*cos(2*a)-sin(a),v+2.47*r*sin(a),
+              5.37*t,3.64*t,4.69*t,k+1,true);
+          }
+          for(let i=0;i<6;i++){
+            const a=i*2.4;
+            leaves.add(u+4.2*cos(a)-1.6,h+5.05+1.28*sin(a),v+4*sin(a)-1,6.17,4.16,5.97,i+8);
+          }
+          for(const s of [-1,1])for(let i=0;i<3;i++){
+            const x=s*(5.22+i*2.1);
+            for(let m=0;m<2;m++){
+              const a=x+s*(.51+1.68*m);
+              leaves.add(a,16.94+.67*m+.57*sin(x),-4.71,3.96,2.36,4.31,11+i*2+m+s,true);
+            }
           }
         }else for(let i=0;i<9;i++){
           const a=i*PI/4.5;
-          link([u+r*.85*cos(a),h*.81,v+r*.85*sin(a)],[u+r*1.44*cos(a),-.7,v+r*1.44*sin(a)],r*.17,i%2?oak:dark);
+          if(sin(a)>.74)continue;
+          if(abs(cos(a))<.66)link([u+r*.85*cos(a),h*.81,v+r*.85*sin(a)],[u+r*1.44*cos(a),-.7,v+r*1.44*sin(a)],r*.17,i%2?oak:dark);
           link([u,h*.68,v],[u+3.1*r*cos(a),h,v+3.1*r*sin(a)],r*.29,dark);
         }
       }
       function bell(x,h,z,r,g=o){
-        pole(brass,x,h,z,r,1.62*r,r,g);
-        egg(amber,x,h+r*.69,z,r,r*.82,r,g);
-        pole(amber,x,h-r*.81,z,r*1.24,r*.27,r*1.24,g);
-        egg(dark,x,h-r,z,r*.31,r*.4,r*.31,g);
+        // The bronze skirt rolls back into the hollow casting, including
+        // the underside visible to a swimming goose.
+        const profile=[[.03,-.48],[.52,-.48],[.78,-.72],[.94,-.83],[1.04,-.81],
+          [1.042,-.72],[.89,-.59],[.78,-.29],[.69,.51],[.58,.74],[.32,.86],[.02,.89]];
+        const shell=new G.LatheGeometry(profile.map(pt=>new G.Vector2(...pt)),mobile?16:24);
+        put(shell,brass,x,h,z,r,r,r,g);
+        for(const [height,radius] of [[-.69,1.012],[-.42,.848],[.47,.71],[.59,.68]]){
+          const rim=hoop(amber,x,h+height*r,z,r*radius,g);
+          rim.rotation.x=PI/2;rim.scale.z*=.45;
+        }
+        pole(dark,x,h-.67*r,z,r*.096,.63*r,r*.096,g);
+        egg(0x873e26,x,h-.99*r,z,r*.23,r*.25,r*.23,g);
+        pole(iron,x,h+1.065*r,z,.102*r,.57*r,.102*r,g);
+        hoop(amber,x,h+1.23*r,z,r*.235,g);
       }
       switch(j){
         case 0:
@@ -129,9 +168,32 @@
             egg(amber,0,2.9,-4.51,1.29,2.81,.61,after);
           }else{
             // Vines are attached to individual boughs in the masonry batch.
-            for(const s of [-1,1])pole(oak,2*s,2,4,.23,4.52);
-            link([-2,3.62,4],[2,3.62,4],.21,oak);
-            for(let i=0;i<8;i++)egg(leaf,i*.52-1.8,3.58+sin(i)*.3,4,.53,.32,.43,before);
+            for(const s of [-1,1]){
+              pole(oak,2*s,2,4,.23,4.52);
+              for(const h of [.41,3.64,4.11])pole(h===.41?ash:dark,2*s,h,4,h===.41?.36:.288,h===.41?.88:.19);
+              link([2*s,2.94,4],[1.23*s,3.79,4],.121,oak);
+              for(let k=0;k<3;k++){
+                const u=s*(2-.29*k);
+                link([u,3.81,4.22],[u,3.02-.46*k,4.27],.036,leaf,before);
+                for(let i=0;i<5;i++)egg(i%2?leaf:moss,u+.125*(i%2?1:-1),3.78-i*(.21+.106*k),
+                  4.26,.161,.256,.087,before).rotation.z=i%2?.81:-.82;
+              }
+            }
+            link([-2.53,3.82,4],[2.53,3.82,4],.223,oak);
+            link([-2,.91,4],[2,.91,4],.142,oak,before);
+            // A diamond lattice follows the curved amber window.
+            for(const s of [-1,1])for(let i=-2;i<=2;i++){
+              let last;
+              for(let k=-18;k<=18;k++){
+                const v=k*.151,u=s*v*.56+i*.84;
+                const t=1-(u/1.29)**2-(v/2.81)**2;
+                if(t<=0)continue;
+                const pt=[u,v+2.9,-4.51+.61*Math.sqrt(t)];
+                if(last)link(last,pt,.051,dark,after);
+                last=pt;
+              }
+            }
+            for(let i=-2;i<=2;i++)box(ash,i*.68,.04,-3.73+.11*cos(i),.65,.24,.87);
           }break;
         case 1:
           if(close)for(let i=0;i<20;i++){
@@ -157,10 +219,14 @@
             link([1,.34,-2],[-8,1.3,5],.036,iron);
           }break;
         case 3:
-          if(!close)bell(0,11.35,-6.8,1.52);
+          if(!close)bell(0,11.29,-5.23,1.31);
           else{
             for(const s of [-1,1]){
-              link([s*10,6,3],[0,3.87,5],.058,dark);link([0,3.87,5],[0,.69,5],.07,brass);
+              link([s*10,6,3],[0,3.87,5],.058,dark);
+              if(s===1){
+                link([0,3.87,5],[0,.89,5],.052,brass);
+                hoop(brass,0,.89,5,.257);
+              }
               for(let i=0;i<10;i++){
                 const u=(i+.38)*s;
                 egg(i%2?red:amber,u,3.38+.214*abs(u),5-abs(u)*.2,.31,.46,.31,after);
@@ -177,8 +243,8 @@
             for(let i=0;i<12;i++)egg(cream,sin(i*PI/6)*1.86,13.64+cos(i*PI/6)*1.86,-1.81,.102);
             link([0,13.64,-1.73],[0,15.36,-1.73],.093,brass);
             link([0,13.64,-1.73],[1.23,13.31,-1.73],.11,brass);
-            const b=node(root);bell(0,0,0,1.14,b);
-            const rope=pole(root,dark,0,3,2,.083,1);
+            const b=node(root);bell(0,0,0,1.14,b);T.bakeOutside(b);
+            const rope=pole(dark,0,3,2,.083,1,.083,root);rope.name='bell-cable';
             updates.push((t,on,rise)=>{
               b.rotation.z=on?.26*sin(t*2):0;
               b.position.set(1.66*sin(b.rotation.z),-1.74+rise*4.36,2);
@@ -281,14 +347,6 @@
         case 10:{
           // Sweep a taper along the bend, keeping the broad collar against
           // the trunk. The fine end disappears inside a spray of leaves.
-          const blade=new G.BufferGeometry();
-          blade.setAttribute('position',new G.Float32BufferAttribute([
-            0,0,0, -.23,-.13,.36, 0,-.02,.41, .23,-.13,.36, -.21,-.38,.72,
-            0,-.27,.76, .21,-.38,.72, 0,-.69,.96, 0,-.17,.41, 0,-.43,.76
-          ],3));
-          blade.setIndex([0,1,2,0,2,3,1,4,5,1,5,2,2,5,6,2,6,3,4,7,5,5,7,6,
-            0,8,1,0,3,8,1,9,4,1,8,9,8,6,9,8,3,6,4,9,7,9,6,7]);
-          blade.computeVertexNormals();
           function limb(points,r,color,group=o){
             const path=new G.CatmullRomCurve3(points.map(pt=>new G.Vector3(...pt)));
             const n=mobile?4:7,sides=mobile?5:7;
@@ -312,39 +370,26 @@
               const taper=new G.CylinderGeometry(.79,1.73,20.5,11);
               put(taper,oak,u,9.74,-6,1,1,1);
               for(let k=0;k<9;k++){
-                const a=k*2.4,r=2.65+.43*sin(k*1.77),x=u+r*cos(a),z=-6+r*sin(a);
+                const a=k*2.4+u*.16,r=2.65+.43*sin(k*1.77),x=u+r*cos(a),z=-6+r*sin(a);
                 const foot=ground(x,z)-.38;
                 limb([[u+1.04*cos(a),3.36,-6+1.04*sin(a)],
                   [u+1.76*cos(a),.89,-6+1.76*sin(a)],[x,foot,z]],.73,k%3?oak:0x77422d);
-                const edge=u+4.83*cos(a),far=-7.45+3.34*sin(a),bend=sin(k*3.4);
+                const edge=u+4.83*cos(a),far=-7.45+3.34*sin(a),bend=sin(k*3.4+u*.8)+.49*cos(u);
                 const first=canopy.children.length;
                 const fork=[u+2.1*cos(a+.24),18.85+.59*bend,-6.5+1.81*sin(a+.24)];
                 limb([[u,16.94+.72*bend,-6],fork,[edge,20.97+.65*bend,far]],.62,oak,canopy);
                 const tx=edge-1.19*sin(a),tz=far+1.08*cos(a);
                 limb([fork,[(fork[0]+tx)/2,19.23+.53*bend,(fork[2]+tz)/2],[tx,20.46+.65*bend,tz]],.24,0x7d422b,canopy);
-                // Cluster small hanging leaves at the fork below the canopy.
-                for(let m=0;m<(mobile?3:6);m++){
-                  const t=m*2.4+a;
-                  const spray=egg([0x708c36,0x709d48,0x96ac45][m%3],
-                    tx+.55*cos(t),19.94+.61*bend+.27*sin(t),tz+.51*sin(t),.72,.31,.44,canopy);
-                  spray.rotation.set(.51*sin(t),t,.62*cos(t));
-                }
                 const cy=21.19+.76*bend;
-                egg(k%3?leaf:moss,edge,cy,far,3.25,2.06,3.21,canopy);
-                if(!mobile||k%2===0)for(let j=0;j<13;j++){
-                  const theta=j*2.4+a,ax=sin(theta),az=cos(theta);
-                  const len=.7+.52*(.5+.5*sin(j*2.2+a));
-                  for(let i=-1;i<=1;i++){
-                    const m=put(blade,[0x78953a,0x99b34a,0x527734,0x7c9e47][(j+k+i+1)%4],
-                      edge+1.93*ax,cy-1.49,far+1.93*az,len,len,len,canopy);
-                    m.rotation.order='YXZ';m.rotation.set(.25+.35*sin(j+k),theta+i*.69,i*.34);
-                  }
-                }
-                egg(moss,edge+.51,22.44+.79*sin(k*3.4),far-.33,2.43,1.67,2.51,canopy);
+                leaves.add(edge,cy,far,3.37+.37*bend,2.41+.36*bend,3.31,k+u);
+                leaves.add(tx,20.48+.65*bend,tz,1.66,1.08,1.76,k+u+7,true);
                 const centre=new G.Vector3(edge,cy,far);
                 for(let m=first;m<canopy.children.length;m++)canopy.children[m].userData.bough=centre;
               }
-              egg(leaf,u,22.69,-7,4.26,2.58,5,canopy);
+              for(let m=0;m<3;m++){
+                leaves.add(u+2.73*cos(m*2.16+u),23.18+1.61*cos(.23*u+m),-7+2.1*sin(m*2.16+u),
+                  4.64,3.1,4.53,2+m+u);
+              }
               box(oak,u,10.73,-6,11.31,.53,11.26);
               for(const d of [-1,1])link([u,5,-5],[u+d*4,10,-2],.26,dark);
             }else for(let i=0;i<11;i++)box(oak,u-5+i,11,-6,.95,.059,11);
@@ -369,7 +414,7 @@
           if(!close){
             box(oak,0,10.69,-1,10,.62,4);
             link([3,12.61,0],[3,12.61,4],.19,dark);link([3,10.7,0],[3,12.6,0],.21,dark);
-            const tether=pole(root,brass,3,7,4,.061,1);
+            const tether=pole(brass,3,7,4,.061,1,.061,root);tether.name='basket-cable';
             const basket=node(root);
             for(let k=0;k<7;k++)pole(k%2?oak:brass,0,.19*k,0,1+.055*k,.2,1+.055*k,basket);
             for(const d of [-1,1])link([1.27*d,1.1,0],[0,2.5,0],.062,brass,basket);
@@ -397,13 +442,8 @@
           if(!close){
             for(const s of [-1,1]){
               chimney(11*s,7,-5,.61);smoke(11*s,-5,9);
-              link([s*7,1.37,3],[s*5,.53,3],.21,moss);
-              link([s*5,.53,3],[s*5,-.73,3],.116,ice,after);
             }
             smoke(0,0,-.64);
-          }else for(let n=0;n<45;n++){
-            const a=n*PI/22.5,u=6.48*cos(a),v=1+6.8*sin(a);
-            rock(n%3?ash:0x756352,u,-.41,v,.64,.39+rand()*.34,.67);
           }break;
         case 14:
           if(!close){
@@ -439,17 +479,6 @@
       if(close){
         // Foundations and local boundaries follow the actual banks. Leave the
         // main approach and the centre of every playable space clear.
-        if(p.water){
-          for(let i=0;i<68;i++){
-            const a=i*2.4,u=cos(a)*(j===13?6.94:j===5?17.4:14.67),v=(j===13?1:j===5?-3:-2)+sin(a)*(j===13?7.48:12.75);
-            const h=ground(u,v);
-            if(abs(u)<3||h< -1.49||i%7===1)continue;
-            const r=.37+rand()*.79;
-            rock(i%3?0x796b63:0x8c8779,u,h-.13,v,r,r*.76,r*.84);
-            if(i%3===0)rock(j===13?cream:moss,u,h+.29*r,v,r*.89,.43*r,r*.73);
-            if(i%2===0)for(let n=0;n<4;n++)egg(j===13?leaf:0x71a04f,u,h+.32,v,.091,.91*rand()+.25,.12).rotation.z=.42*rand()-.21;
-          }
-        }
         if([0,2,3,12,13,14].includes(j)){
           for(const s of [-1,1]){
             const z=j===13?11:9;
@@ -471,11 +500,7 @@
                 box(lit,u,h+1.93,v,.53,.62,.52);
                 put(conic,roofs[j],u,h+2.41,v,.59,.46);
               }
-              for(let n=0;n<3;n++){
-                const x=u+rand()*.88-.44;
-                egg(n%2?leaf:moss,x,h+.21,v+.37,.5,.32+rand()*.42,.56);
-                if(j===12)egg(ice,x,h+.63,v+.37,.49,.23,.47);
-              }
+
             }
           }
         }
@@ -548,23 +573,19 @@
       if(canopy){
         // Each leaf, branch and crown in a cluster gets the same opacity.
         // A per-pixel hole through the crown would expose clipped twigs.
-        const centres=[];
-        for(const m of canopy.children){
-          const q=m.userData.bough||m.position;
-          for(let i=0;i<m.geometry.attributes.position.count;i++)centres.push(q.x,q.y,q.z);
-        }
-        T.bakeScenery(canopy);
-        canopy.children[0].geometry.setAttribute('bough',new G.Float32BufferAttribute(centres,3));
-        const material=canopy.children[0].material;
-        material.transparent=true;
+        const material=leaves.finish(),time={value:0};
+        material.transparent=true;material.forceSinglePass=true;
         const focus={value:new G.Vector3()},weight={value:0};
         // Clear only the leaves on the segment from camera to goose.
         // Foliage beyond the player remains solid, including neighbouring trees.
         material.onBeforeCompile=s=>{
-          s.uniforms.treeFocus=focus;s.uniforms.treeFade=weight;
-          const vary='varying float veil;\n';
-          s.vertexShader=vary+'attribute vec3 bough;uniform vec3 treeFocus;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+          s.uniforms.leafInk={value:T.pigment()};s.uniforms.groveTime=time;s.uniforms.treeFocus=focus;s.uniforms.treeFade=weight;
+          const vary='varying float veil;varying vec2 leafUV;\n';
+          s.vertexShader=vary+'attribute float flutter;attribute vec3 bough;uniform float groveTime;uniform vec3 treeFocus;\n'+s.vertexShader.replace('#include <begin_vertex>',`
             #include <begin_vertex>
+            leafUV=(position.xz+position.y*vec2(.47,.85))*.31;
+            float wind=.082*sin(groveTime*1.66+dot(position.xz,vec2(.32,.21)))+.038*sin(groveTime*2.17+position.y);
+            transformed+=vec3(wind,wind*.34,wind*.48)*flutter;
             vec3 leafEye=(modelViewMatrix*vec4(bough,1.)).xyz;
             vec3 gooseEye=(viewMatrix*vec4(treeFocus,1.)).xyz;
             float t=dot(leafEye,gooseEye)/max(.01,dot(gooseEye,gooseEye));
@@ -572,13 +593,16 @@
             veil=(1.-smoothstep(3.55,4.95,gap))*(1.-smoothstep(.86,1.22,t));
             veil=max(veil,1.-smoothstep(3.6,5.25,length(leafEye)));
           `);
-          s.fragmentShader=vary+'uniform float treeFade;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+          s.fragmentShader=vary+'uniform float treeFade;uniform sampler2D leafInk;\n'+s.fragmentShader.replace('#include <color_fragment>',`
             #include <color_fragment>
+            vec2 sap=texture2D(leafInk,leafUV).rg-.5;
+            diffuseColor.rgb*=1.+.51*sap.r+.21*sap.g;
             diffuseColor.a*=1.-veil*treeFade;
             if(diffuseColor.a<.015)discard;
           `);
         };
-        updates.push(()=>{
+        updates.push(t=>{
+          time.value=t;
           const h=game.trip.roof.y??p.base;
           const range=hypot(max(0,abs(game.goose.x-p.x)-15),game.goose.z-p.z+6);
           const fade=(1-T.smooth(7,14,range))*T.smooth(7,13,h-p.base)*(1-T.smooth(23,28,h-p.base));

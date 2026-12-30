@@ -93,36 +93,64 @@
           i%2?.49:.71,.445,i%2?.68:.46,.98,.77+rng()*.35);
         const z=v+d+.29;
         if(bath||j===3){
-          const b=1.42*s+u;
-          rod(dark,[b,2.36,z-.38],[b,2.36,z+.46],.062);
-          drum(red,b,z+.35,.23,1.78,.47,.23,9);
-          for(const y of [1.76,2.26])drum(gold,b,z+.35,.153,y,.09);
+          const b=(w-.73)*s+u,H=min(3.69,h-.36);
+          rod(dark,[b,H,z-.38],[b,H,z+.46],.062);
+          rod(gold,[b,H,z+.35],[b,H-.25,z+.35],.027);
+          turn(red,b,z+.35,[[.113,H-.72],[.218,H-.62],[.245,H-.46],[.218,H-.32],[.113,H-.22]],9);
+          for(const y of [H-.75,H-.25])drum(gold,b,z+.35,.14,y,.072);
+          rod(red,[b,H-.75,z+.35],[b,H-.97,z+.35],.023,.044,5);
         }else if(!hot&&j!==14)vine(u+s*(w-.43),min(4.65,h-.28),z,1.8+rng());
+      }
+    }
+    // A continuous sweep carries bark around each bend. The old straight
+    // cylinders left gaps on the outside of a loaded root.
+    function root(color,points,radius,tip,n=7){
+      const path=new G.CatmullRomCurve3(points.map(v=>new G.Vector3(...v)));
+      const count=(points.length-1)*(fine?4:2);
+      const {normals,binormals}=path.computeFrenetFrames(count,false);
+      let last;
+      for(let k=0;k<=count;k++){
+        const t=k/count,c=path.getPointAt(t),ring=[],r=radius+(tip-radius)*t;
+        for(let i=0;i<n;i++){
+          const a=tau*i/n+.24*t,q=r*(1+.069*cos(3*a+4*t));
+          ring.push(c.clone().addScaledVector(normals[k],q*cos(a)).addScaledVector(binormals[k],q*sin(a)).toArray());
+        }
+        if(last)for(let i=0;i<n;i++){
+          const next=(i+1)%n;
+          panel(color,last[i],last[next],ring[next],ring[i],.98+.12*sin(i*2.72));
+        }
+        last=ring;
       }
     }
     function banyan(){
       for(let i=0;i<11;i++){
         const a=i*2.4,r=3.38,dx=cos(a),dz=sin(a);
         const x=dx*r,z=-8+dz*r;
-        if(dz>.79)continue;
-        curve(i%2?wood:oak,[[x*1.19,-.32,z+dz*.75],[x,2,z],[x*.87,8,z-.53*dz],[x,14,z],[x*1.42,18,z+dz*2]],.76,.23,7);
+        if(dz>.74||abs(dx)>.71)continue;
+        root(i%2?wood:oak,[[x*1.19,-.32,z+dz*.75],[x,2,z],[x*.87,8,z-.53*dz],[x,14,z],[x*1.42,18,z+dz*2]],.76,.23,7);
       }
       for(const s of pair)for(let i=0;i<3;i++){
         const x=s*(9.71+i*1.76),z=1.9-i*.41,y=base(x,z);
-        const path=[[s*2.53,14.8-i*.94,-7],[s*(5.22+i*2.1),11.84-i*1.34,-4.48],
-          [s*(8+i*2.09),7.15-i*1.41,-2.05],[x*.97,2.15,z-1],[x,y-.53,z]];
-        curve(i%2?oak:dark,path,1.36,.79,9);
-        curve(wood,[[x*.94,3.33,z-1.16],[x+.37*s,.62,z],[x+s*.79,base(x+s*.79,z+1)-.23,z+1]],.68,.11);
-        if(near)foliage(x,y+.22,z+.25,1.38);
+        // Spread above the ridge, then descend in front of the eave.
+        // The two cottages have different roof heights and front setbacks.
+        const path=[[s*2.53,15.68-i*.74,-7],[s*(5.22+i*2.1),13.47-i*.57,-4.48],
+          [s*(7.54+i*2.17),10.45-.31*i,-.45],[x*.94,6.26+.31*i,z-.71],
+          [x*.97,2.15,z-1],[x,y-.53,z]];
+        root(i%2?oak:dark,path,1.36,.79,9);
+        root(wood,[[x*.97,2.15,z-1],[x+.37*s,.62,z],[x+s*.79,base(x+s*.79,z+1)-.23,z+1]],.68,.11);
+        if(near){
+          foliage(x,y+.18,z+.31,1.38);
+          root(wood,[[x*.97,2.15,z-1],[x-.42*s,1.24,z-.23],[x-.53*s,.51,z+.93],[x-(1.16+.39*i)*s,base(x-(1.16+.39*i)*s,z+1.83+i*.26)-.24,z+1.83+i*.26]],.38,.09);
+        }
         for(let m=0;m<2;m++){
           const u=path[1][0]+s*1.68*m,v=path[1][2]-.47;
-          curve(oak,[path[1],[u,14,v],[u+s*.84,16.57,v+.31]],.71,.34,7);
-          orb(m%2?leaf:green,u,16.63+.82*m,v,3.88,2.26,3.97,9);
+          root(oak,[path[1],[u,14,v],[u+s*.84,16.57,v+.31]],.71,.34,7);
+          // The living crown is batched with the other moving leaves.
           if(near)vine(u+s*1.84,15.37,v+1.92,3.24+rng()*4);
         }
       }
       if(near){
-        for(const s of pair)curve(wood,[[s*1.92,0,-4.59],[s*2.14,3,-4.26],[s*1.72,5,-4.21],[0,6.71,-4.23]],.43,.24,8);
+        for(const s of pair)root(wood,[[s*1.92,0,-4.59],[s*2.14,3,-4.26],[s*1.72,5,-4.21],[0,6.71,-4.23]],.43,.24,8);
         ring(0,8.2,-4.41,1.09);wheel(gold,0,8.2,-4.39,.61,.11);
       }
     }
@@ -154,13 +182,7 @@
       },(o,t,on)=>{o.visible=on;});
       for(let k=-2;k<=2;k++){
         const x=5*k,z=-7+1.1*abs(k),h=20-2*abs(k);
-        // Sandstone ledges break at different heights and recede behind the comb.
-        for(let i=0;i<8;i++){
-          const t=h/8,y=i*t,r=2.71+.29*sin(i*2.36+k);
-          turn([0x91543a,0xb27641,0xc28049,0x9d5f3e][(i+2*k+4)%4],x,z-.49,
-            [[0,y-.59],[r+.22,y-.59],[r,y+.41],[r*.96,y+t-.26],[r-.32,y+t],[0,y+t]],8,k*.09,1.07);
-        }
-        orb(leaf,x,h-.04,z-.4,2.97,.61,3,8);
+        T.wonderLandscape.hive(panel,x,z,h,k);
         const R=1.02;
         for(let row=0;row<8;row++)for(let col=-1;col<=1;col++){
           if(row===0&&col!==0||col!==0&&rng()<.21)continue;
@@ -242,9 +264,15 @@
       const water=j===4;
       if(!water){
         // Deflected cord from the pulley to the bell above the lane.
-        B(wood,0,13.22,-6.94,4.78,.32,1.38);
-        for(const s of pair)rod(dark,[s*2,11.3,-7.21],[s*1.91,13.25,-6.32],.18);
-        curve(0xc99054,[[0,11.34,-5.18],[0,9.71,-4.7],[0,6.3,1.73],[0,3.83,5]],.041);
+        B(wood,0,13.22,-5.23,4.83,.32,.52);
+        for(const s of pair){
+          B(dark,s*1.94,13.24,-6.09,.33,.35,2.83);
+          rod(wood,[s*1.94,10.28,-7.38],[s*1.94,13.23,-5.06],.172);
+          panel(0x903e33,[0,14.33,-7.46],[s*2.53,13.41,-7.46],[s*2.53,13.41,-4.49],[0,14.33,-4.49]);
+          rod(bark,[0,14.33,-4.49],[s*2.53,13.41,-4.49],.115);
+          rod(brass,[s*1.94,13.22,-5.23],[s*1.94,13.1,-5.23],.114);
+        }
+        curve(0xc99054,[[0,10.03,-5.23],[0,9.61,-4.7],[0,6.3,1.73],[0,3.87,5]],.041);
         for(const s of pair)for(let k=0;k<3;k++){
           const x=s*(3.78+2.35*k),z=4.91-abs(x)*.2;
           rod(brass,[x,3.89+abs(x)*.21,z],[x,3.12+abs(x)*.21,z],.035);
@@ -505,17 +533,8 @@
       }
     }
     function baths(){
-      // Each pipe seats inside the next sleeve. Only its lip overhangs the pool.
+      // The two feeds and their outlets are built with the valve walk.
       for(const s of pair){
-        for(let i=0;i<4;i++){
-          const x=s*(7.99-.71*i),y=1.68-.31*i;
-          rod(leaf,[x,y,3],[x-s*.84,y-.37,3],.257);
-          band(x,y,3,.27,.1,brass,7);
-          if(i===0||i===2){
-            rod(wood,[x,base(x,3)-.23,3],[x,y,3],.146);
-            B(bark,x,y-.21,3,.47,.14,.76);
-          }
-        }
         for(const z of [-5,5]){
           // Warm blinds with offset, folded hems and a cedar lintel.
           const u=s*11;

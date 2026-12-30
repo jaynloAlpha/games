@@ -235,6 +235,7 @@
         float silt=(1.-smoothstep(-.24,.14,hillside.x+tufts.g*.15))*(1.-openLand);
         ground=mix(ground,vec3(.195,.134,.068)*(1.+.47*broad),silt*.84);
         ground*=1.-.095*mud;
+        ground*=1.-.33*rbed.b*(1.-trail);
         float leaves=sin(weather.y*.65+p.y*1.4+field.r*5.)*.04;
         float dapple=smoothstep(.01,.22,leaves+tufts.r+tufts.g+.46*field.g+.29*dirt.b);
         float glade=nearTree*(.32+.24*field.g-.49*dapple);

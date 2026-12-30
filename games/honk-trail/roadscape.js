@@ -58,18 +58,47 @@
       }
       for(const a of W.front.list){
         if(abs(a.x-x)>150||abs(a.z-z)>150)continue;
+        // Store contact shade in the existing rut channel. Off the road
+        // these soft feet darken turf, with no overlay plane on the hillside.
+        function shade(u,v,w,d){
+          c.save();c.translate(a.x+u,a.z+v);c.scale(w,d);
+          const ink=c.createRadialGradient(0,0,.29,0,0,1);
+          ink.addColorStop(0,'#0000fe');ink.addColorStop(.7,'#00008d');ink.addColorStop(1,'black');
+          c.fillStyle=ink;c.fillRect(-1,-1,2,2);c.restore();
+        }
+        for(const q of a.towers){
+          const {u,v,w,d}=q,entry=v+d;
+          shade(u,v,w*1.71,d*1.8);
+          if(a.j===3&&v<0)wear(a,[u,entry,u,entry+1.63,.94*u,1-.21*abs(u)],1.57,true);
+          if(a.j===8)wear(a,[u,entry,u-.22,entry+2.91,.67*u,-3,.39*u,2.81],1.61,true);
+          if(a.j===9)wear(a,[u,entry,u,entry+3,.69*u,1.45],1.61,true);
+        }
+        for(const t of a.hall.shafts)shade(t.u,t.v,t.r*1.52,t.r*1.52);
+        for(const [u,v,w,d] of a.hall.banks)shade(.91*u,v,.91*w,d);
+        if(a.j===0)for(const s of [-1,1])shade(s*11,1,5.11,3.81);
+        if(a.j===10)for(const u of [-11,0,11])shade(u,-6,5.81,5.27);
+        if(a.j===6)for(let i=0;i<9;i++)for(const s of [-1,1])shade(s*(8.4+sin(i*.38)*3),15-i*4.25,3,3.88);
+        if(a.j===11)for(let i=0;i<3;i++)for(const s of [-1,1])shade(s*(6.5+2.4*i),5-i*7,5.89,5.76);
         switch(a.j){
           case 0:wear(a,[0,16,1,11,0,4,0,0],2.61);wear(a,[-8,-1,-4,2,4,2,8,-1],2.14);break;
           case 2:wear(a,[0,16,-6,11,-10,9,-4,5,0,-2],2.57,true);break;
           case 3:case 12:
-            wear(a,[-13,-2,-8,0,0,1,9,0,13,-2],3.14,true);
+            wear(a,[-13,-1.86,-8,0,0,1,9,0,13,-2],3.14,true);
             wear(a,[0,-3,0,2,0,9],4.61,true);
             if(a.j===3)wear(a,[-10,5,-3,7,5,7,10,5],2.3);break;
           case 7:wear(a,[0,16,-1,10,-5,6,-8,5],1.66);break;
           case 8:case 9:wear(a,[0,16,-1,10,1,4,5,1],3.21,true);
             wear(a,[-6,0,-4,4,2,4,5,0],2,true);break;
-          case 10:wear(a,[0,16,3,9,3,4],1.82);break;
-          case 13:wear(a,[0,16,0,10,6,7,8,5,8,-1,11,-2],2.54);wear(a,[0,10,-6,7,-8,6,-8,-2],2.05);break;
+          case 10:wear(a,[0,16,3,9,3,4],1.82);
+            wear(a,[3,5,7,3,13,2,16.3,-.52],1.46);break;
+          case 13:
+            wear(a,[0,16,0,10],2.41);
+            for(const s of [-1,1]){
+              wear(a,[0,10,6*s,9,11*s,8],1.93);
+              wear(a,[6*s,9,7*s,5,7.39*s,0,11*s,-1.36],1.33);
+              wear(a,[7.39*s,0,6.48*s,-5.62,3.66*s,-8.28,0,-9.47],1.53,true);
+            }
+            break;
           case 14:wear(a,[0,16,0,4,0,1],3.11,true);
             wear(a,[-11,-3,-7,1,0,2,7,1,11,-3],2.22,true);break;
         }

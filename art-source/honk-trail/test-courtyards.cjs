@@ -4,7 +4,7 @@ const root='../../games/honk-trail/';
 globalThis.THREE=require(root+'vendor/three-0.149.0.min.js');
 const G=globalThis.THREE;
 for(const name of ['world','wild','townships','explore','wildlife','chapter','life','districts','roads',
-  'expedition','beak','roofs','caves','ecology','simulation','heritage-view','craft-view','monument-view'])require(root+name+'.js');
+  'expedition','beak','roofs','caves','ecology','simulation','landscape-view','grove-view','tower-view','heritage-view','craft-view','monument-view'])require(root+name+'.js');
 const T=globalThis.Trail,W=T.wild;
 function same(a,b,label){assert(Math.abs(a-b)<.001,label+' '+a+' / '+b);}
 {

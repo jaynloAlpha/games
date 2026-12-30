@@ -114,6 +114,49 @@
         diffuseColor.rgb+=vec3(.8,.87,.69)*glint+.33*(ripple.r-.48);
       `);
     };
+    // The flood plane uses the same diagonals as the terrain underneath it.
+    // Interpolate its signed depth, including dry vertices, so a thin band
+    // of foam meets the actual shoreline on both sides of every tile seam.
+    const shallows=lake.clone();
+    shallows.onBeforeCompile=s=>{
+      lake.onBeforeCompile(s);
+      s.vertexShader='attribute float bedDepth;varying float depthAtBank;\n'+s.vertexShader.replace(
+        '#include <begin_vertex>','#include <begin_vertex>\n depthAtBank=bedDepth;');
+      s.fragmentShader='varying float depthAtBank;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',`
+        #include <alphatest_fragment>
+        float shelf=1.-smoothstep(.02,1.47,depthAtBank+.27*(wave.g-.5));
+        float chop=depthAtBank+.13*(ripple.r-.52)+.04*sin(2.1*pondTime+7.*wave.g);
+        float foam=(1.-smoothstep(.014,.095,abs(chop-.093)))*smoothstep(.23,.49,wave.r);
+        float edge=(1.-smoothstep(.02,.11,abs(chop-.31)))*smoothstep(.42,.68,ripple.g);
+        vec3 eddy=texture2D(brush,pond*vec2(.078,.153)+.25*wave.gr+vec2(.014,-.017)*pondTime).rgb;
+        float net=1.-smoothstep(.008,.047,abs(eddy.g-.51+.14*(wave.r-.5)));
+        float pearl=smoothstep(.64,.76,ripple.b+.16*(eddy.b-.47));
+        diffuseColor.rgb*=mix(vec3(.49,.71,.91),vec3(.92,1.09,.84),shelf);
+        diffuseColor.rgb+=vec3(.171,.154,.052)*shelf+vec3(.037,.068,.073)*net*(.61+shelf);
+        diffuseColor.rgb+=vec3(.76,.82,.69)*(foam*.62+edge*.36+pearl*.53);
+      `);
+    };
+    function waterSheet(attr,index,x,z){
+      const points=[],normals=[],depths=[],faces=[],mapped=new Int32Array(attr.count).fill(-1);
+      for(let k=0;k<index.count;k+=3){
+        const a=index.getX(k),b=index.getX(k+1),c=index.getX(k+2);
+        if(min(attr.getY(a),attr.getY(b),attr.getY(c))>=-.27)continue;
+        for(const id of [a,b,c]){
+          if(mapped[id]===-1){
+            mapped[id]=depths.length;
+            points.push(attr.getX(id)-x-16,0,attr.getZ(id)-z-16);normals.push(0,1,0);
+            depths.push(-.27-attr.getY(id));
+          }
+          faces.push(mapped[id]);
+        }
+      }
+      const geo=new G.BufferGeometry();
+      geo.setIndex(faces);
+      geo.setAttribute('position',new G.Float32BufferAttribute(points,3));
+      geo.setAttribute('normal',new G.Float32BufferAttribute(normals,3));
+      geo.setAttribute('bedDepth',new G.Float32BufferAttribute(depths,1));
+      return new G.Mesh(geo,shallows);
+    }
     const herbs=new G.MeshLambertMaterial({vertexColors:true,side:G.DoubleSide});
     const leaves=[T.sprig(0),T.sprig(1)];
     const distant=[T.sprig(0,true),T.sprig(1,true)];
@@ -195,7 +238,8 @@
       const ground=new G.Mesh(geo,surface);ground.receiveShadow=true;scene.add(ground);
       let water;
       if(low<-.27){
-        water=new G.Mesh(plane,lake);water.position.set(x+16,-.27,z+16);water.receiveShadow=true;scene.add(water);
+        water=W.front.at(x+16,z+16,52)?.water?waterSheet(attr,geo.index,x,z):new G.Mesh(plane,lake);
+        water.position.set(x+16,-.27,z+16);water.receiveShadow=true;scene.add(water);
       }
       return {x,z,ground,water,size};
     }
@@ -252,7 +296,7 @@
         }
         for(const [key,a] of chunks)if(!keep.has(key)){
           scene.remove(a.ground);a.ground.geometry.dispose();
-          if(a.water)scene.remove(a.water);
+          if(a.water){scene.remove(a.water);if(a.water.geometry!==plane)a.water.geometry.dispose();}
           if(a.cover)for(const m of a.cover){scene.remove(m);m.dispose();}
           chunks.delete(key);
         }
