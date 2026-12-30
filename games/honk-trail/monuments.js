@@ -89,6 +89,7 @@ if(typeof module==='object'&&module.exports)require('./heritage.js');
     let h=0;
     if(p.water){
       let k=p.j===13?hypot(u/6.6,(v-1)/6.9):hypot(u/15,(v+2)/13);
+      if(p.j===5)k=min(k,hypot(u/19.2,(v+6)/9.9));
       if(p.j===4||p.j===15)k=min(k,hypot((u+15)/8,(v+10)/11));
       h-=2.43*(1-T.smooth(.7,1.04,k+.034*Math.cos(u*.79)));
     }

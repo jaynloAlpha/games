@@ -197,7 +197,7 @@
     }
     return templates.get(id).clone();
   }
-  function animate(m,t,air=0,peck=0,song=0,glide=0,bank=0){
+  function animate(m,t,air=0,peck=0,song=0,glide=0,bank=0,flare=0){
     let r=rigs.get(m);
     if(!r){
       r={};
@@ -217,13 +217,13 @@
       r.chest.rotation.x=-.29*air;
       r.face.scale.y=1+.068*sin(t*5.4)+.43*song;return;
     }
-    r.chest.rotation.set(.231*peck-.133*air-.169*song,.017*sin(t*1.9),bank,'YXZ');
+    r.chest.rotation.set(.231*peck-.133*air-.169*song-.21*flare,.017*sin(t*1.9),bank,'YXZ');
     r.face.rotation.set(.717*peck-.159*song+.051*sin(t*3),sin(t*(owl?.9:2.4))*(owl?1.19:.337)*(1-air),.139*cos(t*1.73)*(1-air));
     r.neck.rotation.x=tall?.89*peck+.53*air:.26*peck;
-    r.train.rotation.x=.155+.166*sin(t*3.85)*(1-air)+.289*peck-.32*air;
+    r.train.rotation.x=.155+.166*sin(t*3.85)*(1-air)+.289*peck-.32*air+.24*flare;
     r.crest.rotation.x=-.756+.87*peck+.536*song;
     r.bill.rotation.x=.48*song+.081*peck;
-    const lift=air*(.181+.877*flap*wave)-(1-air)*.237;
+    const lift=air*(.181+.877*flap*wave*(1-.82*flare)+.34*flare)-(1-air)*.237;
     for(const s of [-1,1]){
       const wing=s===1?r.wingR:r.wingL,tip=s===1?r.tipR:r.tipL;
       wing.rotation.set(1.49*(1-air)+.093*air,s*(1.46-1.38*air),s*lift,'YZX');
@@ -231,7 +231,7 @@
       tip.rotation.z=s*(.163*air*wave*sin(2*PI*t*species.get(id).hz-.81));
       tip.rotation.y=s*(.092*(1-air)+.145*air*wave*max(0,-flap));
       const foot=s===1?r.footR:r.footL;
-      foot.rotation.x=air*(tall?1.46:1.08);
+      foot.rotation.x=air*(tall?1.46:1.08)*(1-flare)-.24*flare;
     }
   }
   // The lake brood shares the original paddling skeleton. Recolour the down

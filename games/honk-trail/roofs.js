@@ -100,12 +100,14 @@
   const empty=[],near=(x,z)=>blocks.get(W.code(W.ix(x),W.iz(z)))||empty;
   const level=b=>b.levelY??(b.levelY=b.submerged?T.land(b.x,b.z):T.floor(b.base.x,b.base.z));
   function surface(x,z){
-    let y=max(W.yards?.roof(x,z)??-Infinity,W.trailRoof(x,z),W.front?.top(x,z)??-Infinity);
+    let y=max(W.skyRoutes?.structure(x,z)??-Infinity,W.yards?.roof(x,z)??-Infinity,W.trailRoof(x,z),W.front?.top(x,z)??-Infinity);
     const p=W.passAt(x,z);
     if(p){
       const u=abs(x-p.x),v=z-p.z,n=p.i*3+p.j;
+      if(p.beams)for(const [a,h,b,w,l,d] of p.beams)
+        if(abs(x-p.x-a)<=w*.5&&abs(v-b)<=d*.5)y=max(y,p.base+h+l*.5);
       if(n===16){
-        if(abs(v+5)<2&&abs(u-6)<2.04)y=p.base+8.12-.67*abs(u-6);
+        if(abs(v+5)<1.956&&abs(u-6)<1.947)y=p.base+8.21-.674*abs(u-6);
         else if(abs(v+5)<.87&&u<3.69||abs(v+4.72)<2.51&&abs(u-6)<2.44||
           abs(v+3.95)<1.74&&abs(u-3.13)<.94)y=p.base+4.53;
       }
@@ -143,7 +145,7 @@
     return Number.isFinite(y)?y+.018:null;
   }
   function sky(x,z,height=4.32){
-    let y=T.floor(x,z)+height;
+    let y=max(T.floor(x,z)+height,W.skyRoutes?.headroom(x,z)??-Infinity);
     const yard=W.yards?.at(x,z,4);
     if(yard&&!yard.buildings.length)y=max(y,yard.base+7.3*(1-T.smooth(6,12,hypot(x-yard.x,z-yard.z+4))));
     const wonder=W.front?.at(x,z,105);
@@ -195,7 +197,8 @@
           if(abs(local-p.hall.y)<.7&&W.monuments.gallery(p,u,v))return p.base+p.hall.y+.018;
         }
       }
-      const y=at(x,z);
+      const y=at(x,z),comb=a.combAt?.(x,z);
+      if(comb!=null)return max(y??-Infinity,comb);
       return y!==null&&y>map.floor(x,z)+.06?y:null;
     }
     // Manual take-off inside a nave uses the space below the vault. A
@@ -231,7 +234,17 @@
       }
       return a.y>p.base+p.hall.y-.1&&(W.monuments.gallery(p,u,v)||abs(v-p.hall.z)<3.12&&abs(u)<=33);
     }
+    const bridge=W.skyRoutes?.portals.find(p=>p.bridge),grove=W.front?.list[10];
+    function below(x,z){
+      if(!bridge||abs(x-bridge.x)>=bridge.r||abs(z-bridge.z)>2.12||a.on)return false;
+      // Enter the ravine from either bank, never from the deck above.
+      return a.under||(a.y??map.floor(g.x,g.z))<W.ways[4].base+2.35;
+    }
+    function underTrees(x,z){
+      return grove&&abs(x-grove.x)<16.91&&abs(z-grove.z+6)<5.83;
+    }
     function land(){
+      if(a.grove||a.belowComb){a.grove=a.belowComb=false;a.on=false;a.fall=0;return false;}
       if(a.room){
         const {p,deck}=a.room;
         a.on=deck>0;a.shelter=a.room=null;a.fall=0;
@@ -243,6 +256,13 @@
         const deck=upper(p);a.on=!!deck;a.shelter=null;a.fall=0;
         if(a.on)a.y=p.base+(p.j===12?p.hall.y:deck)+.018;
         return a.on;
+      }
+      const gate=W.skyRoutes?.portals.find(p=>abs(p.x-g.x)<p.r&&abs(p.z-g.z)<p.span);
+      if(gate&&a.y!==null&&a.y<(gate.bridge?W.ways[4].base:map.floor(g.x,g.z))+2.1){
+        // Folding under a lintel must not teleport the player on top of it.
+        a.on=false;a.fall=0;
+        if(gate.bridge)a.under=true;
+        return false;
       }
       const h=support(g.x,g.z);
       a.on=h!==null;
@@ -267,7 +287,7 @@
       if(down){a.on=false;a.y=null;}
       send('sound',down?'knock':'happy');send('save');
     }
-    function reset(){a.room=a.lift=null;a.shelter=null;a.on=false;a.y=null;a.fall=a.compression=0;}
+    function reset(){a.belowComb=a.grove=a.under=false;a.room=a.lift=null;a.shelter=null;a.on=false;a.y=null;a.fall=a.compression=0;}
     let priorX=g.x,priorZ=g.z;
     function tick(dt){
       // A relocation between distant peaks is not a vertical dive. Forget
@@ -275,9 +295,44 @@
       if(e.flight&&!a.lift&&hypot(g.x-priorX,g.z-priorZ)>48)reset();
       priorX=g.x;priorZ=g.z;
       a.compression=max(0,a.compression-dt);
+      if(e.aerial?.ride)return;
       if(a.lift){e.flight=false;carry(dt);return;}
-      const floor=map.footing(g.x,g.z);
+      const under=below(g.x,g.z);
+      const floor=under?T.land(g.x,g.z):map.footing(g.x,g.z);
+      if(!under)a.under=false;
       if(e.flight){
+        if(under&&(a.under||abs(g.z-bridge.z)<1.41)){
+          a.under=true;a.on=false;a.fall=0;
+          a.y=max(floor,(a.y??floor)+T.clamp(floor+min(1.42,e.air.height)-(a.y??floor),-dt*17,dt*12));
+          return;
+        }
+        const span=a.combAt?.(g.x,g.z);
+        if(span!=null&&!a.on&&(a.belowComb||a.y===null||a.y<span-2.8&&e.air.low>.6)){
+          a.belowComb=true;a.fall=0;
+          const target=min(span-3.08,floor+e.air.height);
+          a.y=max(floor,(a.y??floor)+T.clamp(target-(a.y??floor),-dt*11,dt*13));
+          return;
+        }
+        a.belowComb=false;
+        // A take-off beneath the treehouses stays in the lower storey.
+        // The basket at the open edge is a clear ascent to the upper deck.
+        if(underTrees(g.x,g.z)&&!a.on&&(a.grove||a.y===null&&g.z<grove.z-1.5||
+          a.y!==null&&a.y<grove.base+8.6&&e.air.low>.6)){
+          a.grove=true;a.fall=0;
+          const target=min(grove.base+8.3,floor+e.air.height);
+          a.y=max(floor,(a.y??floor)+T.clamp(target-(a.y??floor),-dt*11,dt*13));
+          return;
+        }
+        a.grove=false;
+        // A deliberate low approach enters the opening, including the
+        // ravine below the bridge. Through traffic clears the roof as usual.
+        const gate=e.aerial?.opening(g.x,g.z);
+        if(gate&&abs(g.x-gate.x)<gate.r&&(!gate.ice||e.air.low>.6)){
+          const ground=gate.bridge?W.ways[4].base:floor;
+          const target=ground+min(1.42,e.air.height);
+          a.y=max(ground,(a.y??ground)+T.clamp(target-(a.y??ground),-dt*17,dt*12));
+          a.on=false;a.fall=0;return;
+        }
         const local=towerRoom();
         if(local){
           const {p,t,deck}=local;
@@ -306,6 +361,10 @@
         a.y=max(floor,solid??-Infinity,(a.y??floor)+T.clamp(to-(a.y??floor),-dt*11,dt*23));
         return;
       }
+      if(under){
+        a.under=true;
+        if(a.y===null)a.y=floor;
+      }
       const site=W.front?.at(g.x,g.z,89);
       const incline=!site?null:site.j===12?W.monuments.stairs(site,g.x-site.x,g.z-site.z):
         W.heritage.level(site,g.x-site.x,g.z-site.z,a.on?a.y-site.base:0);
@@ -322,12 +381,21 @@
       if(a.y<=to+.009){
         if(a.fall>4)a.compression=.36;
         if(a.fall>6)send('sound',a.on?'knock':map.wet(g.x,g.z)?'splash':'drop');
-        a.fall=0;a.y=a.on?to:null;
+        a.fall=0;a.y=a.on||under?to:null;
       }
     }
     function pass(x,z){
       if(a.lift||!W.inside(x,z))return false;
+      if(a.under&&bridge&&abs(z-bridge.z)<1.78)return abs(x-bridge.x)<bridge.r;
       if(e.flight){
+        if(a.belowComb&&a.combAt(x,z)!=null)return !W.front.solid(x,z,.33);
+        if(a.grove&&underTrees(x,z))return !W.front.solid(x,z,.33);
+        const mill=W.skyRoutes?.regions[5];
+        if(mill&&abs(x-mill.x)<2.86&&z-mill.z< -3.24&&z-mill.z> -8.28&&
+           abs(g.z-mill.z)<3.31&&a.y<T.floor(mill.x,mill.z)+3)return false;
+        const gate=e.aerial?.opening(x,z);
+        if(gate&&abs(z-gate.z)<gate.span&&abs(x-gate.x)>=gate.r&&
+          abs(x-gate.x)<gate.r+1.4&&a.y<map.floor(x,z)+3)return false;
         const room=towerRoom();
         if(room){
           const {p,t,deck}=room;
@@ -343,6 +411,8 @@
         const u=x-p.x,v=z-p.z,h=(a.y??p.base)-p.base;
         return !p.blocks.some(b=>!b.stair&&b.h>h+.1&&b.bottom<h+1.29&&abs(b.u-u)<b.w+.28&&abs(b.v-v)<b.d+.28);
       }
+      if(!a.on&&a.y!==null&&a.y+2.7<(a.combAt?.(x,z)??-Infinity))return !map.blocked(x,z);
+      if(!a.on&&underTrees(x,z)&&a.y<grove.base+8.6)return !map.blocked(x,z);
       if(a.on){
         const p=W.front?.at(x,z,90);
         if(p){
@@ -363,7 +433,7 @@
       }
       return !map.blocked(x,z)&&(h===null||a.y>h);
     }
-    return Object.assign(a,{tick,land,reset,pass,support,board,restore(x,z,level=null){
+    return Object.assign(a,{tick,land,reset,pass,support,board,below,restore(x,z,level=null){
       const h=support(x,z,level);if(h===null)return false;
       Object.assign(g,{x,z});a.on=true;a.y=h;return true;
     }});

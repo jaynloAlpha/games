@@ -54,10 +54,28 @@ for(const b of T.roofs.buildings){
       assert(Math.abs(T.land(px,pz)-level)<.08);
     }
   }
+  // The two fishing houses rest on timber above an open channel. Check
+  // their full footprint on the boards and the supports down to the bed.
+  if(b.stilts){
+    const deck=b.stilts,bay=W.ways[8];
+    assert(bay.decks.includes(deck));
+    assert.equal(deck.rows.length,2);
+    for(const {u,posts,embed} of deck.rows){
+      assert.equal(posts.length,3);
+      for(const v of posts){
+        const px=bay.x+u,pz=bay.z+v,bed=T.land(px,pz);
+        assert(embed>=.3&&bed-embed<level-.156);
+        assert(Math.abs(u-deck.u)<deck.w&&Math.abs(v-deck.v)<deck.d);
+        assert(W.crossing(px,pz)>=level);
+      }
+    }
+  }
   const w=b.w||2.7*size,d=b.d||2*size;
   for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
     const u=w*i/4,v=d*j/4;
-    const h=T.land(x+u*c+v*s,z+v*c-u*s);
+    const px=x+u*c+v*s,pz=z+v*c-u*s;
+    const h=b.stilts?W.crossing(px,pz):T.land(px,pz);
+    assert(h!==null);
     assert(Math.abs(h-level)<.045,b.model+' at '+[x,z]+' gap '+(h-level));
   }
 }

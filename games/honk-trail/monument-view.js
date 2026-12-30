@@ -4,12 +4,20 @@
   'use strict';
   const {sin,cos,PI,abs,min,max,hypot,floor}=Math,TAU=PI*2;
   const W=T.wild,ink=new Map();
+  // Classification is per face. A metal hoop, a timber frame and stone
+  // foundations can share a draw without sharing their grain or mortar.
+  const surfaces=new Map();
+  function finish(kind,...tones){for(const c of tones)surfaces.set(c,kind);}
+  finish(1,0x87482d,0x51302b,0x875036,0x523329,0x995032,0x74472c,0x74432d,0x814333,0x945538,0xa7663e,0x603620,0x9a522d,0xca8854);
+  finish(2,0xe4ae50,0xe3a755,0xb87b39,0xb96c3a,0xd48a3d,0xd59445,0x9d6746,0xb87239,0xc99054);
+  finish(3,0x437747,0x7c963f,0x557c3d,0x8b9a3d,0xe0f2f6,0xe1effb,0xffdf90,0xffe9a2,0xe9cc93,0xe1c594,0xe9cc9a,0xffebbe,0x61bfc7,0x48abb3,0x385743,0x8caa44,0x597b38,0xffc254,0xffdc83,0xfcd998,0xb58248,0xfff2c9,0xd44935,0xe98d47,0x2e8591,0x91543a,0xb27641,0xc28049,0x9d5f3e,0x794127);
+  finish(4,0x403e4a,0x343745,0x44454b,0x34454a,0x263e45);
   function rgb(hex){
     if(!ink.has(hex))ink.set(hex,new G.Color(hex).convertSRGBToLinear());
     return ink.get(hex);
   }
   function batch(parent,material){
-    const points=[],tones=[],faces=[];
+    const points=[],tones=[],faces=[],finishes=[];
     let dx=0,dz=0,c=1,s=0;
     function space(x=0,z=0,a=0){dx=x;dz=z;c=cos(a);s=sin(a);}
     function vert(p,k,b){
@@ -20,6 +28,10 @@
     function panel(color,a,b,c,d,light=1){
       const k=rgb(color),i=points.length/3;
       vert(a,k,light);vert(b,k,light);vert(c,k,light);vert(d,k,light);
+      if(material.userData.lens){
+        const kind=surfaces.get(color)||0;
+        finishes.push(kind,kind,kind,kind);
+      }
       faces.push(i,i+1,i+2,i,i+2,i+3);
     }
     function block(color,x,y,z,w,h,d,bevel=1,light=1){
@@ -74,11 +86,12 @@
       const geo=new G.BufferGeometry();
       geo.setAttribute('position',new G.Float32BufferAttribute(points,3));
       geo.setAttribute('color',new G.Float32BufferAttribute(tones,3));
+      if(finishes.length)geo.setAttribute('craft',new G.Uint8BufferAttribute(finishes,1));
       geo.setIndex(faces);geo.computeVertexNormals();geo.computeBoundingSphere();
       const m=new G.Mesh(geo,material);
       if(material.userData.lens)m.onBeforeRender=(_r,_s,camera)=>material.userData.lens.value.copy(camera.position);
       m.layers.set(2);m.castShadow=m.receiveShadow=true;parent.add(m);
-      points.length=tones.length=faces.length=0;
+      points.length=tones.length=faces.length=finishes.length=0;
     }
     return {space,panel,block,turn,drum,rod,orb,curve,wheel,flush};
   }
@@ -87,41 +100,58 @@
     m.shadowSide=G.DoubleSide;
     if(near)m.userData.lens={value:new G.Vector3()};
     if(near)m.onBeforeCompile=s=>{
+      T.softLight(s);
       s.uniforms.lens= m.userData.lens;
       s.uniforms.surfaceInk={value:T.pigment()};s.uniforms.walkEye=eye;
-      s.uniforms.plank={value:[0,3,5,7,10,13].includes(p.j)?1:p.j===6?.53:0};
       s.uniforms.siteBase={value:p.base};
       s.uniforms.siteStain={value:rgb([2,8,9].includes(p.j)?0x954d2b:[12,13].includes(p.j)?0x94acbb:0x627541)};
-      s.vertexShader='varying vec3 workPos; varying float stoneWall;\n'+s.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nstoneWall=abs(normal.y);workPos=(modelMatrix*vec4(position,1.)).xyz;');
-      s.fragmentShader='uniform sampler2D surfaceInk;uniform vec4 walkEye;uniform float siteBase;uniform float plank;uniform vec3 siteStain;uniform vec3 lens;varying vec3 workPos; varying float stoneWall;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      const common='varying vec3 workPos;varying vec3 objectPos;varying vec3 facing;varying float surfaceKind;\n';
+      s.vertexShader=common+'attribute float craft;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        workPos=(modelMatrix*vec4(position,1.)).xyz;
+        objectPos=position;facing=normal;surfaceKind=craft;
+      `);
+      s.fragmentShader=common+'uniform sampler2D surfaceInk;uniform vec4 walkEye;uniform float siteBase;uniform vec3 siteStain;uniform vec3 lens;\n'+s.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
-        vec2 uvStone=vec2(workPos.x+workPos.z*.79,workPos.y+workPos.z*.13);
-        vec3 wear=texture2D(surfaceInk,uvStone*.21).rgb;
-        float layer=floor(workPos.y*1.65);
-        vec2 joint=abs(fract(vec2(uvStone.x*.64+.5*mod(layer,2.),workPos.y*1.65))-.5);
-        float mortar=smoothstep(.435,.496,max(joint.x,joint.y))*(1.-smoothstep(13.,44.,length(workPos-lens)));
-        float wall=1.-smoothstep(.08,.31,stoneWall);
-        float falloff=1.-smoothstep(12.,48.,length(workPos-lens));
-        float grain=texture2D(surfaceInk,uvStone*.064).r;
-        float stain=texture2D(surfaceInk,vec2(uvStone.x*.23,workPos.y*.043)).g;
-        float chip=smoothstep(.49,.79,wear.b*grain+.39*wear.g);
-        float damp=1.-smoothstep(.0,3.7,workPos.y-siteBase+2.*(grain-.46));
-        float timber=smoothstep(.433,.50,abs(fract(uvStone.x*1.53)-.5));
-        float seams=mix(mortar,timber*falloff,plank)*wall*(1.-.68*chip);
-        if(plank>.1)diffuseColor.rgb*=1.+plank*.47*(texture2D(surfaceInk,vec2(uvStone.x*.84,workPos.y*.043)).g-.51);
-        float line=smoothstep(.36,.71,.54*stain+.28*grain+.3*wear.r);
-        float patina=clamp(.5*damp+.38*line+.23*chip,0.,.82)*falloff;
-        diffuseColor.rgb*=.97+.38*(wear.r-.4)+.16*(wear.b-.41)-.41*seams;
-        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.55,.60,.53),patina);
-        diffuseColor.rgb=mix(diffuseColor.rgb,siteStain,.64*damp*line*falloff);
-
+        vec3 n=abs(facing);
+        vec2 uv=n.y>.69?objectPos.xz:vec2(n.x>n.z?objectPos.z:objectPos.x,objectPos.y);
+        float distToEye=length(workPos-lens);
+        float detail=1.-smoothstep(16.,61.,distToEye);
+        vec3 wear=texture2D(surfaceInk,uv*.219).rgb;
+        vec3 stains=texture2D(surfaceInk,uv*vec2(.122,.037)).rgb;
+        float damp=1.-smoothstep(-.2,3.3,workPos.y-siteBase+2.3*(stains.r-.46));
+        float chip=smoothstep(.48,.84,wear.b*stains.r+.4*wear.g);
+        float streak=smoothstep(.36,.75,.62*stains.g+.26*stains.r+.32*wear.r);
+        vec3 paint=diffuseColor.rgb;
+        if(surfaceKind<.5){
+          // Staggered ashlar with a broken sunlit lip above each mortar bed.
+          vec2 stone=uv*vec2(.615,1.53)+.047*(wear.gb-.5);
+          stone.x+=.5*mod(floor(stone.y),2.);
+          vec2 joint=fract(stone);
+          float edge=max(abs(joint.x-.5),abs(joint.y-.5));
+          float line=smoothstep(.445,.496,edge)*(1.-.68*chip);
+          float tone=fract(52.982*fract(dot(floor(stone),vec2(.06711,.005837))));
+          float course=(1.-smoothstep(.16,.4,n.y))*detail;
+          paint*=1.+.39*(wear.r-.46)+course*(.138*(tone-.5)-.41*line+.14*smoothstep(.895,.955,joint.y)*(1.-line));
+          paint=mix(paint,siteStain,.55*damp*streak*detail);
+          paint*=1.-detail*(.18*streak+.16*chip+.14*damp);
+        }else if(surfaceKind<1.5){
+          float grain=texture2D(surfaceInk,uv*vec2(.82,.055)+.045*wear.rg).g;
+          float grove=abs(fract(uv.x*1.88+.025*wear.r)-.5);
+          paint*=1.+detail*(.53*(grain-.52)+.16*(stains.r-.5)-.22*smoothstep(.458,.499,grove)-.27*damp);
+        }else if(abs(surfaceKind-3.)>.5){
+          float oxide=smoothstep(.54,.76,.74*stains.r+.41*wear.g+.15*damp);
+          vec3 bloom=surfaceKind<2.5?vec3(.085,.27,.209):vec3(.31,.096,.043);
+          paint=mix(paint,bloom,oxide*.74*detail);
+          paint*=1.+detail*(.26*(wear.g-.46)-.22*streak);
+        }else paint*=1.+detail*(.33*(wear.g-.48)-.16*damp);
+        diffuseColor.rgb=paint;
         // Reveal only the part directly between the lens and the goose.
         vec3 ray=walkEye.xyz-lens;
         float t=dot(workPos-lens,ray)/max(.01,dot(ray,ray));
         if(t>0. && t<.974 && walkEye.w>0.){
           float gap=length(workPos-lens-ray*t);
-          float hole=1.-smoothstep(.79,1.96,gap);
+          float hole=(1.-smoothstep(.79,1.96,gap))*smoothstep(-.74,-.36,workPos.y-walkEye.y);
           if(fract(dot(floor(gl_FragCoord.xy),vec2(.75487766,.5698403)))<hole*.77*walkEye.w) discard;
         }
       `);
@@ -665,13 +695,34 @@
           const path=[];
           for(let n=0;n<=k;n++){
             const t=n/k,a=t*1.94-.37;
-            path.push([s*r*(cos(a)+.05*(1-t)),h*(sin(a)+.36)/1.36,z+sin(t*PI)*1.72]);
+            const bow=sin(PI*t),lean=.56*sin(i*2.41+s*3);
+            path.push([s*r*(cos(a)+.05*(1-t))+lean*bow,h*(sin(a)+.36)/1.36,z+bow*(1.44+.63*cos(i*3.9+s))]);
           }
-          curve(i%2?ivory:bone,path,.68,1.08,9);
-          orb(trim,s*r*.976,1.2,z+.24,1.02,1.62,.96);
-          if(near)for(let n=0;n<4;n++){
-            const a=path[n+1];
-            orb(moss,a[0]+s*.62,a[1],a[2],.42,.74,.56,7);
+          // A fracture leaves a rooted stump and a suspended half-rib
+          // attached to its vertebra. The flight lane stays open between them.
+          const broken=i===2&&s<0||i===5&&s>0;
+          const joint=path[floor(.18*k)],cut=floor(.44*k);
+          if(broken){
+            curve(ivory,path.slice(0,cut),.96,.53,8);
+            curve(bone,path.slice(cut+2),.51,1.16,8);
+          }else{
+            curve(i%2?ivory:bone,path.slice(0,floor(.18*k)+1),1.07,.65,9);
+            curve(i%2?ivory:bone,path.slice(floor(.18*k)),.65,1.14,9);
+          }
+          orb(ivory,joint[0],joint[1],joint[2],.74,.85,.69,7);
+          if(near){
+            const u=s*r*.976;
+            for(let m=0;m<6;m++){
+              const a=m*2.4,dx=u+1.13*cos(a),dz=z+.94*sin(a);
+              orb(m%2?0x968266:0x7b7467,dx,.096,dz,.79,.42+.39*rand(),.77,6);
+              if((m+i)%2===0)orb(moss,dx,.53,dz,.54,.21,.41,6);
+            }
+            const contact=path[2];
+            for(let m=0;m<4;m++){
+              const a=path[m+1],b=path[m+2];
+              rod(0xb58b63,[a[0]-.62*s,a[1],a[2]+.31],[b[0]-.59*s,b[1],b[2]+.35],.048,.026,4);
+            }
+            orb(moss,contact[0]+s*.54,contact[1],contact[2],.27,.91,.39,6);
           }
         }
         orb(trim,0,h,z,1.82,1.61,2.91);
@@ -680,11 +731,21 @@
       // Hollow skull. Follow the water-smoothed jaw down either side, or
       // go between the tusks into the passage beneath the cranium.
       orb(bone,0,15.36,-15,8.76,6.3,6.32,18);
-      orb(trim,0,11.84,-10.21,4.83,3.8,3.84,16);
+      // Narrow, hollow nasal arch, with a recessed cavity between the
+      // two premaxillae. Long cheek bones taper into the upper jaw.
+      orb(bone,0,12.62,-10.72,3.96,3.13,3.55,14);
+      const nose=[[0,13.32,-6.64],[-1.31,10.27,-6.02],[-.67,9.61,-6.08],
+        [0,10.18,-6.02],[.67,9.61,-6.08],[1.31,10.27,-6.02],[0,13.32,-6.64]];
+      for(let i=1;i<nose.length;i++){
+        const a=nose[i-1],b=nose[i];
+        panel(0x392c29,a,b,[0,10.82,-6.84],[0,10.82,-6.84]);
+        rod(ivory,a,b,.15,.15,7);
+      }
       for(const s of [-1,1]){
         orb(bone,s*5.64,6.76,-15,2.16,7.15,3.94);
         orb(0x402e35,s*4.57,15.27,-9.94,2.39,3,1.45,14);
-        orb(inkwell,s*1.64,11.63,-6.67,.76,1.18,.62);
+        curve(ivory,[[s*3.12,14.88,-8.23],[s*2.44,12.38,-6.91],[s*1.52,10.34,-6.56],[s*.79,9.25,-6.9]],1.1,.64,10);
+        curve(bone,[[s*5.41,12.23,-9.36],[s*3.35,10.17,-8.84],[s*1.31,9.06,-7.26]],.94,.73,10);
         orb(trim,s*4.36,18.01,-9.93,3.39,.92,1.31);
         curve(ivory,[[s*4.45,11.2,-10],[s*5.69,8.9,-7.62],[s*5.93,6.17,-5.14],[s*4.92,4.3,-3.4]],1.01,.08,10);
         const horn=[[s*5,19,-15],[s*11,24,-17],[s*16,27,-17],[s*19,34,-15],[s*16,39,-13]];
@@ -694,10 +755,27 @@
           curve(trim,[a,[a[0]+s*4,a[1]+5,a[2]+.11],[a[0]+s*5,a[1]+10,a[2]+1]],1.14,.07,9);
         }
       }
-      for(let n=-3;n<=3;n++)rod(bone,[n,9,-9],[n,7.24+.69*cos(n),-8.7],.51,.26);
+      for(let n=-3;n<=3;n++){
+        if(n===-2)continue;
+        const x=n*.63;
+        rod(ivory,[x,9.36,-7.07],[x*.86,8.1+.51*cos(n),-6.79],.39,.119);
+      }
+      if(near){
+        for(const s of [-1,1]){
+          const cheek=[[s*1.14,14.51,-7.14],[s*2.47,13.43,-7.79],[s*4.27,12.26,-8.37],[s*6.11,13.48,-9.61]];
+          curve(ivory,cheek,.48,.81,9);
+          curve(bone,[[0,19.53,-9.47],[s*2.3,18.76,-8.91],[s*4,17.92,-8.29],[s*6.26,17.73,-9.09]],.74,.49,8);
+          for(let k=0;k<6;k++){
+            const a=k*.28;
+            curve(0xb58b63,[[s*(.45+a),18.71-a,-9.13],[s*(1.11+a),18.23-a,-8.77],[s*(1.42+a),17.95-a,-8.62]],.062,.018,4);
+          }
+        }
+      }
       flush();
     }
     T.heritageView(p,game,parent,near,mobile,{space,panel,block:B,turn,drum,rod,orb,curve,wheel,flush,arch,rose,roofPeak,lancet,wall,trim,roof,mat,batch});
+    space();flush();
+    T.wonderCraft(p,game,parent,near,mobile,{space,panel,block:B,turn,drum,rod,orb,curve,wheel,flush,arch,mat,batch});
     if(j===12){crossing();gallery();citadel();apse();nave();walks();}
     if(j===6)skeleton();
     return mat;

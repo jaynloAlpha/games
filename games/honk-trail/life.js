@@ -494,6 +494,7 @@
       g.x-=1.19*Math.cos(yaw);g.z+=1.19*Math.sin(yaw);
     }
     function ability(){
+      if(l.aerial?.mount())return;
       if(l.wonders?.fan()||l.sagas?.fan())return;
       if(l.rooms?.active){l.rooms.fan();return;}
       if(l.rooms?.ride)return;

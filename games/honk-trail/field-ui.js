@@ -26,7 +26,7 @@
   }
   function action(game,near,hit){
     const {trip:e,life:l,goose:g,cave}=game;
-    if(near?.yardAction||near?.wonderAct||game.rooms?.active||game.rooms?.ride||near?.saga||near?.roomAct||near?.localLife)return near?{word:near.word,object:near}:{};
+    if(near?.skyAct||near?.yardAction||near?.wonderAct||game.rooms?.active||game.rooms?.ride||near?.saga||near?.roomAct||near?.localLife)return near?{word:near.word,object:near}:{};
     const road=e.road.current,local=e.towns.active;
     // Mirror the order in simulation.use(). Only offer an extra peck when
     // it actually does something different from the main action.

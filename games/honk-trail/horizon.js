@@ -5,8 +5,7 @@
   const W=T.wild,{cos,sin,PI,abs,min,max,hypot,floor}=Math;
   const rgb=c=>new G.Color(c).convertSRGBToLinear();
   T.horizon=function(scene,kit,game,mobile){
-    const {node,cord,mesh,pole,stone,taper}=kit;
-    const tiles=new Map(),queue=[],landmarks=new Map();
+    const tiles=new Map(),queue=[];
     const grass=W.regions.map(r=>rgb(r.grass)),water=rgb(0x458d99),cliff=rgb(0x867e69);
     const colors=[0x588749,0xc46932,0x527f54,0x839346,0x9b6939,0x286353,0xa9c6d4,0x506688].map(rgb);
     const mat=new G.MeshLambertMaterial({vertexColors:true}),origin={value:new G.Vector2()};
@@ -34,89 +33,114 @@
       for(let k=0;k<(mobile?11:18);k++){
         const a=x+random()*72,b=z+random()*72,y=T.land(a,b);
         if(y<.08||W.front.at(a,b,73)||W.front.approach(a,b)||W.inTown(a,b)||W.passAt(a,b)||W.roadNet.on(a,b,3))continue;
+        // Interpolate the actual coarse triangle below the trunk. On a
+        // steep ridge the full-resolution height may sit metres above it.
+        const u=(a-x)/step,v=(b-z)/step,dx=u-floor(u),dz=v-floor(v);
+        const at=floor(u)+floor(v)*(n+1),height=k=>pos[3*(at+k)+1];
+        const ground=height(0)*(1-max(dx,dz))+height(n+2)*min(dx,dz)
+          +(dx>dz?height(1):height(n+1))*abs(dx-dz);
+        if(ground<-.65)continue;
         const region=W.sector(a,b),r=1.12+random()*1.42;
-        const leaf=colors[region],h=r*(region===6||region===5?1.54:1.14);
-        // Closed trunk and graduated crown. The skirt buries the trunk on slopes.
+        const leaf=colors[region],fir=region>=4&&region<=6;
+        const h=r*(fir?1.37:1.09),lean=sin(a*7+b)*.209,twist=cos(a+b);
         const j=pos.length/3;
-        const bands=[[.11,-3,.37],[.105,1.21,.5],[.72,1.25,.51],[1,1.76,.76],[.73,2.35,1.08],[.19,2.68,1.32]];
+        const bands=fir?[[.14,-1,.37],[.091,.59,.48],[.97,.54,.53],[.57,1.13,.84],
+          [.81,1.02,.6],[.35,1.69,.99],[.56,1.49,.69],[.04,2.47,1.29]]:
+          [[.15,-1,.37],[.125,.77,.5],[.71,.88,.53],[.95,1.45,.76],[.77,2.02,1.04],[.26,2.37,1.23]];
         for(let layer=0;layer<bands.length;layer++){
           const [w,v,light]=bands[layer];
           for(let u=0;u<6;u++){
-            const theta=u*PI/3+layer*.26;
-            put(a+w*r*cos(theta),y-1+v*h,b+w*r*sin(theta),layer<2?cliff:leaf,light);
+            const theta=u*PI/3+layer*.17+twist,t=sin(3*theta+b);
+            const width=w*r*(1+.125*t),tilt=layer<2?0:lean*v;
+            put(a+width*cos(theta)+tilt,ground+v*h+.12*w*t,b+width*sin(theta),
+              layer<2?cliff:leaf,light*(1+.081*t));
             if(layer){
               const m=j+6*layer+u,n=j+6*layer+(u+1)%6;
               tri.push(m-6,m,n,n,n-6,m-6);
             }
           }
         }
-        tri.push(j+30,j+35,j+34,j+30,j+34,j+33,j+30,j+33,j+32,j+30,j+32,j+31);
+        // A low, offset spray catches the sun on one shoulder of the tree.
+        // Two staggered rings share a single tip and sit inside the main crown.
+        if(!fir){
+          const angle=a*2.1+b*1.19,rx=a+.73*r*cos(angle),rz=b+.73*r*sin(angle);
+          const cy=ground+(1.25+.19*twist)*h,first=pos.length/3;
+          put(rx,cy-.62*h,rz,leaf,.44);
+          for(let i=0;i<5;i++){
+            const t=angle+i*PI*.4;
+            put(rx+r*.67*cos(t),cy+.1*h*sin(2*t),rz+r*.67*sin(t),leaf,.66+.08*sin(t));
+            put(rx+r*.43*cos(t),cy+.44*h,rz+r*.43*sin(t),leaf,.96+.13*sin(t));
+          }
+          put(rx-.09*r,cy+.64*h,rz,leaf,1.13);
+          for(let i=0;i<5;i++){
+            const m=first+1+2*i,n=first+1+2*((i+1)%5);
+            tri.push(first,m,n,m,m+1,n+1,n+1,n,m,m+1,first+11,n+1);
+          }
+        }
+        const top=j+(bands.length-1)*6;
+        for(let u=1;u<5;u++)tri.push(top,top+u+1,top+u);
       }
       const geo=new G.BufferGeometry();
       geo.setAttribute('position',new G.Float32BufferAttribute(pos,3));
       geo.setAttribute('color',new G.Float32BufferAttribute(tint,3));geo.setIndex(tri);
       geo.computeVertexNormals();const m=new G.Mesh(geo,mat);m.layers.set(2);scene.add(m);return m;
     }
-    const cube=new G.BoxGeometry(),egg=new G.SphereGeometry(1,7,5),roof=new G.ConeGeometry(1,1,6);
-    const hoop=new G.TorusGeometry(1,.086,5,23);
-    const cream=0xffe5af,red=0xa94934,iron=0x434552,oak=0x824835,leaf=0x56893d;
-    function vista(p){
-      const key=p.pass?p.i*3+p.j:-1,m=node(scene,p.x,p.base??T.land(p.x,p.z),p.z),o=node(m);
-      const put=(geo,c,x,h,z,w,b,d=w)=>mesh(o,geo,c,x,h,z,w,b,d);
-      let fan,steam;
-      const house=(x,z,h,r,c)=>{
-        put(cube,cream,x,h*.5-1,z,r*1.55,h+2,r*1.55);
-        put(roof,c,x,h+r*.54,z,r*1.47,r*1.31);
-        put(cube,iron,x+r*.42,h+r*.63,z,.68,r*1.34,.68);
-      };
-      if(key<0){
-        for(let j=-2;j<=2;j++)house(j*8,-5-6*(j%2),j?4.72:10.3,j?3:4.25,[red,0x286075,0x27716e,0xb77133,iron,0x497465,0x5e7397,0x6b5978][p.i]);
-      }else if(key===10){
-        for(const d of [-1,1])for(let j=0;j<4;j++)
-          put(stone,j%2?0xbb805b:0xd29667,(6-.23*j)*d,.49+1.51*j,-5,2.37-.09*j,1.74,2.28);
-        for(let j=-4;j<=4;j++){
-          const x=j*1.19,h=7.82-.077*x*x;
-          put(stone,j%2?0xca895c:0xda9d69,x,h,-5,1.65,1.69,1.86).rotation.z=-x*.151;
-          put(egg,leaf,x,h+1.08,-5,1.58,.67,1.62);
-        }
-      }else if([0,1,15,16].includes(key)){
-        for(const d of [-1,1]){
-          put(taper,oak,d*3.77,4,-4,1.73,11);
-          put(egg,leaf,d*3.77,9,-4,5.43,4.73);
-          if(key===16)house(4*d,-1,6,2.2,red);
-        }
-      }else if([3,7,8,14,17,20].includes(key)){
-        house(0,-7,key===17?12:8,4.3,key===14?red:0x335965);
-        if(key===17||key===14)house(-6,-8,14,2.4,iron);
-      }else if(key===9){
-        put(taper,cream,0,3,-5,2,8);put(roof,red,0,8,-5,2,2.5);
-        fan=node(m,0,6,-2.6);
-        for(let k=0;k<4;k++){
-          const wing=node(fan);wing.rotation.z=k*PI*.5;
-          mesh(wing,cube,cream,0,2.3,0,.96,4.6,.27);
-        }
-      }else if(key===22||key===23){
-        put(hoop,0xe2b659,0,6,-8,5,5,5);put(taper,iron,0,.5,-8,2.7,3.4);
-      }else if(key===19||key===11||key===2){
-        for(const d of [-1,1])for(let n=0;n<4;n++)
-          put(stone,key===19?0x97d6ec:0xbe825e,d*(6+n*.5),2,-3-n*3,2.63,3+n*1.65,3);
-      }else if([5,13,4,12].includes(key)){
-        for(const d of [-1,1]){
-          const x=d*5;
-          for(const f of [-1,1])cord(o,[x+f*2,-1,-5],[x,9,-5],.36,oak);
-        }
-        put(cube,oak,0,8.7,-5,13,.83,1.4);
-      }else if(key===18){
-        steam=new G.Group();m.add(steam);
-        for(let j=0;j<4;j++)mesh(steam,egg,0xd8eef3,sin(j*3)*2,j*2.5,-8,1.5,1.85,1.68);
-      }else{
-        for(let j=0;j<4;j++)put(egg,key===21?0x8d91d5:leaf,j*4-6,.34,-4,3,1.68);
+    // Cache in model space, once per architecture, rather than guessing
+    // a distant roof colour and shape from the district number.
+    const patterns=new Map();
+    function pattern(q,i,far){
+      const id=i+'/'+q.model+'/'+far;
+      if(!patterns.has(id)){
+        const house=kit.building(q.model,i);
+        patterns.set(id,T.survey.reduce(house,far?.46:.21));
       }
-      T.bakeScenery(o);
-      m.traverse(q=>{q.layers.set(2);q.castShadow=q.receiveShadow=false;});
-      return {m,fan,steam};
+      return patterns.get(id);
     }
-    const sites=[...W.ways,...W.havens];
+    const skylines=new Map();
+    const split=mobile?84:109;
+    function skyline(b,far){
+      const plots=[],pos=[],rgb=[],centres=[],indices=[],pt=new G.Vector3();
+      for(const q of [b.lodge,...b.houses]){
+        const level=q===b.lodge?b.y:T.floor(q.x,q.z);
+        const shape=pattern(q,b.i,far),{position,color}=shape.attributes;
+        const c=cos(q.yaw||0),s=sin(q.yaw||0),sy=q===b.lodge?.96:q.size;
+        const offset=pos.length/3,start=indices.length;
+        for(let i=0;i<position.count;i++){
+          pt.fromBufferAttribute(position,i);centres.push(q.x,q.z);
+          pos.push(q.x+q.size*(pt.x*c+pt.z*s),level+pt.y*sy,q.z+q.size*(pt.z*c-pt.x*s));
+          rgb.push(color.getX(i),color.getY(i),color.getZ(i));
+        }
+        for(const index of shape.index.array)indices.push(offset+index);
+        plots.push({q,start,end:indices.length});
+      }
+      const geo=new G.BufferGeometry();
+      geo.setAttribute('position',new G.Float32BufferAttribute(pos,3));
+      geo.setAttribute('color',new G.Float32BufferAttribute(rgb,3));
+      geo.setAttribute('plot',new G.Float32BufferAttribute(centres,2));
+      geo.setIndex(indices);geo.computeVertexNormals();
+      const m=new G.Mesh(geo,T.survey.townMaterial(origin,split,far)),idx=geo.index,all=idx.array.slice();
+      m.name='town-'+b.i+(far?'-skyline':'-middle');
+      m.layers.set(2);scene.add(m);
+      let last=-1;
+      return (p,near,radius)=>{
+        if(T.dist(p,b.p)>radius+88){m.visible=false;return;}
+        let mask=0;
+        for(let i=0;i<plots.length;i++){
+          const q=plots[i].q,d=T.dist(q,p);
+          if(d>radius||(far?d<split-9:d>split+9))continue;
+          const present=q===b.lodge?game.trip.towns.view?.i===b.i:near===b&&d<(mobile?43:57);
+          if(!present)mask|=1<<i;
+        }
+        m.visible=mask!==0;
+        if(mask===last)return;
+        last=mask;let offset=0;
+        for(let i=0;i<plots.length;i++)if(mask&(1<<i)){
+          const {start,end}=plots[i];
+          idx.array.set(all.subarray(start,end),offset);offset+=end-start;
+        }
+        geo.setDrawRange(0,offset);idx.needsUpdate=true;
+      };
+    }
     let prevI,prevJ,previous;
     return (p,t)=>{
       origin.value.set(p.x,p.z);
@@ -143,14 +167,14 @@
         m.cx=cx;m.cz=cz;tiles.set(k,m);
       }
       for(const m of tiles.values())m.visible=hypot(m.cx-p.x,m.cz-p.z)<radius+66;
-      for(const site of sites){
-        let q=landmarks.get(site);
-        const d=T.dist(site,p);
-        if(d>radius||d<(site.pass?(mobile?66:82):(mobile?43:57))){if(q)q.m.visible=false;continue;}
-        if(!q){q=vista(site);landmarks.set(site,q);}
-        q.m.visible=true;
-        if(q.fan)q.fan.rotation.z=t*.47;
-        if(q.steam)q.steam.position.x=sin(t*.68);
+      const near=W.inTown(p.x,p.z,43);
+      for(const b of W.towns){
+        const distance=T.dist(p,b.p);
+        if(!skylines.has(b)&&distance<radius+88)skylines.set(b,{far:skyline(b,true)});
+        const town=skylines.get(b);
+        if(!town)continue;
+        if(!town.middle&&distance<split+97)town.middle=skyline(b,false);
+        town.far(p,near,radius);town.middle?.(p,near,radius);
       }
     };
   };

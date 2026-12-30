@@ -95,9 +95,14 @@
       }
     }
     for(let i=0;i<4;i++)bank((i-1.5)*.57,3.22,-3.26,.46,.29,.51,palette[i%3]);
+    T.runoff(root,mobile,variant,motion,game,random);
+  };
+  // Shared hydraulic profile for the springs and the high mill sluice.
+  T.runoff=function(root,mobile,variant,motion,game,random){
     const ink={value:T.pigment()},clock={value:0},rain={value:0};
     const geo=new G.BufferGeometry(),xyz=[],uv=[],idx=[];
-    const lanes=variant===1?[[-.84,.21,.035],[.15,.72,.12],[1.09,.084,-.07]]:
+    const lanes=variant===4?[[0,.318,.014]]:variant===3?[[-1.04,.49,.03],[-.23,.36,.18],[.43,.31,.08],[1.07,.42,.15]]:
+      variant===1?[[-.84,.21,.035],[.15,.72,.12],[1.09,.084,-.07]]:
       variant===2?[[-.78,.32,.13],[-.11,.29,.058],[.63,.4,.06]]:
         [[-.79,.24,-.04],[-.04,.46,.16],[.76,.28,.018]];
     for(const [cx,width,offset] of lanes){
@@ -139,6 +144,11 @@
       `);
     };
     const curtain=new G.Mesh(geo,water);curtain.receiveShadow=true;root.add(curtain);
+    if(variant===4){
+      // The mill's side chute ends in the moving buckets, above the pool.
+      motion.push(t=>{clock.value=t;rain.value=game.street?.rain||0;});
+      return;
+    }
     // Broken crests spread over the real pool. The centre stirs faster
     // than the perimeter, with slower eddies breaking up the returning wave.
     const foam=new G.MeshBasicMaterial({transparent:true,depthWrite:false});

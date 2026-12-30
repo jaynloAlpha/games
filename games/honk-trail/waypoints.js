@@ -18,20 +18,21 @@
       const rock=(g,c,x,h,z,w,b=w,d=w)=>mesh(g,kit.stone,c,x,h,z,w,b,d);
       const link=(a,b,r,c=oak,g=o)=>cord(g,a,b,r,c);
       const set=(name,x,z,size=1,angle=0,offset=0)=>{
-        const m=prop(o,name,x,y(x,z)+offset,z,size);
+        const base=name.startsWith('Tree')?kit.seat(p.x+x,p.z+z,.38*size)-p.base:y(x,z);
+        const m=prop(o,name,x,base+offset,z,size);
         m.rotation.y=angle;
         if(name.startsWith('Tree'))kit.canopy(m,p.i);
         return m;
       };
       const ledge=T.crags(root,p.i===6,key);
       function boulder(x,z,r,color=stone,cap=0){
-        const h=y(x,z);rand(); // Preserve the seeded positions of neighbouring plants.
+        const h=kit.seat(p.x+x,p.z+z,.57*r)-p.base;rand(); // Preserve the seeded positions of neighbouring plants.
         ledge(x,h+.13*r,z,r,.71*r,r*.89,color,cap);
       }
       function fence(x,z,dx,dz,n){
         let last;
         for(let k=0;k<=n;k++){
-          const u=x+dx*k,v=z+dz*k,h=y(u,v);
+          const u=x+dx*k,v=z+dz*k,h=kit.seat(p.x+u,p.z+v,.09)-p.base;
           pole(o,bark,u,h+.39,v,.086,1.18);
           pole(o,oak,u,h+.98,v,.102,.086);
           if(last)for(const a of [.36,.77])link([last.x,last.y+a,last.z],[u,h+a,v],.069,oak);
@@ -67,9 +68,11 @@
       function rails(length,z=0){
         for(let j=-length;j<=length;j++){
           const x=j*.68;
-          box(o,j%3?bark:oak,x,y(x,z)+.043,z,.209,.14,2.22);
+          const lo=y(x,z-.71),hi=y(x,z+.71),slope=Math.atan2(hi-lo,1.42);
+          const tie=box(o,j%3?bark:oak,x,(lo+hi)*.5+.043,z,.209,.14,2.22/cos(slope));
+          tie.rotation.x=-slope;
           if(j<length)for(const d of [-.71,.71]){
-            link([x,y(x,z)+.15,z+d],[x+.68,y(x+.68,z)+.15,z+d],.071,iron);
+            link([x,y(x,z+d)+.15,z+d],[x+.68,y(x+.68,z+d)+.15,z+d],.071,iron);
           }
         }
       }
@@ -88,12 +91,29 @@
       // Only moving elements stay outside the baked static group.
       for(const h of p.houses){
         const m=kit.building(h.model,h.i),x=h.x-p.x,z=h.z-p.z;
-        m.position.set(x,y(x,z),z);m.scale.setScalar(h.size);root.add(m);
+        m.position.set(x,T.floor(h.x,h.z)-p.base,z);m.scale.setScalar(h.size);root.add(m);
         if(![8,14].includes(key))T.houseYard(kit,m,h.model,h.i,x<0?-1:1,key===20);
         if(m.userData.sails)steps.push(t=>m.userData.sails.rotation.z=t*.55+x);
         if(key===8){
-          for(const u of [-1.96,1.96])for(const v of [-1.65,1.72])
-            pole(o,bark,x+u*h.size,-1.11,z+v*h.size,.185,2.34);
+          const deck=h.stilts,n=14;
+          for(let j=0;j<n;j++){
+            const v=deck.v+deck.d*(2*(j+.5)/n-1);
+            box(o,j%3?oak:0x955339,deck.u,deck.top-.078,v,deck.w*2,.156,2*deck.d/n-.013);
+          }
+          for(const {u,posts,embed} of deck.rows){
+            box(o,bark,u,-.234,deck.v,.27,.24,2*deck.d);
+            let last;
+            for(const v of posts){
+              const foot=y(u,v)-embed;
+              pole(o,bark,u,(foot-.078)/2,v,.186,-.078-foot);
+              if(foot<-.86)pole(o,iron,u,-.44,v,.205,.119);
+              if(last){
+                link([u,last.h,last.v],[u,-.24,v],.091,bark);
+                link([u,-.24,last.v],[u,max(-1.42,foot),v],.09,oak);
+              }
+              last={h:max(-1.42,foot),v};
+            }
+          }
         }
       }
       switch(key){
@@ -220,12 +240,15 @@
             for(let j=0;j<13;j++){
               const z=2-j*.97,x=key===6?3.4*sin(z*.25)+d*(2.2+rand()*1.7):d*(2.98+rand()*.31);
               if(key===6&&W.cover(p.x+x,p.z+z)>-.34)continue;
-              if(key===8&&z< -3.2)continue;
+              if(key===8&&z< -1.14)continue;
               const h=y(x,z);
               if(h>-.93)prop(o,'Rush',x,h,z,1.19+rand()*.52).rotation.y=j;
             }
-            if(key===8)for(let k=0;k<9;k++)
-              box(o,k%3?oak:bark,d*(3.17+k*.46),.034,-2.25,.444,.11,1.53);
+            if(key===8){
+              const deck=p.decks.find(q=>q.top>0&&q.u*d>0),width=2*deck.w/9;
+              for(let k=0;k<9;k++)
+                box(o,k%3?oak:bark,deck.u+(k-4)*width,deck.top-.055,deck.v,width-.016,.11,2*deck.d);
+            }
           }
           if(key===8){
             const boat=prop(root,'Boat',.53,-.53,-6.9,.84);boat.rotation.y=.76;
@@ -355,10 +378,8 @@
                 link([x,6.21,z],[x-d*1.83,8.07,z],.16,oak);
               }
               for(let j=0;j<2;j++)for(const e of [-1,1])link([d*3,j*3.78,-6+e*3],[d*3,j*3.78+3.91,-6-e*3],.115,oak);
-              box(o,oak,0,8.09,-6+d*3,7.56,.51,.62);
-              box(o,red,d*3.15,8.62,-6,.86,.47,7.62);
             }
-            box(o,iron,0,8.92,-6,6.83,.23,.61);
+            for(const beam of p.beams)box(o,beam[1]>8.8?iron:beam[1]>8.5?red:oak,...beam);
             const hook=node(root,0,8.86,-6),ropeGroup=node(root,0,8.86,-6);
             for(const d of [-1,1])link([0,0,0],[d*.69,-3.55,0],.048,iron,ropeGroup);
             mesh(hook,taper,iron,0,-3.94,0,.831,1.06,.831).rotation.x=PI;
@@ -583,19 +604,18 @@
       ledge.finish();
       T.bakeOutside(o);
       root.traverse(m=>m.layers.set(2));
-      return {root,steps};
+      return {root,steps,show:T.survey.tiers(scene,root,mobile,'pass-'+key)};
     }
     return (g,t)=>{
       let veil=0;
-      for(const [p,a] of patches)a.root.visible=false;
-      for(const p of game.trip.near){
-        if(!p.pass)continue;
+      const limit=game.trip.flight?(mobile?297:354):142;
+      for(const p of W.ways){
         const d=T.dist(p,g);
-        if(d>(mobile?66:82))continue;
-        if(!patches.has(p))patches.set(p,build(p));
-        const a=patches.get(p);
-        a.root.visible=true;
+        let a=patches.get(p);
+        if(d>limit){a?.show(Infinity);continue;}
+        if(!a){a=build(p);patches.set(p,a);}
         for(const step of a.steps)step(t);
+        a.show(d);
         if(d<21)veil=1;
       }
       return veil;

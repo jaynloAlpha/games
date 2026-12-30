@@ -21,7 +21,7 @@
     return Math.min(throat,pond);
   }
   function wet(x,z){
-    if(Math.abs(z)>32||Math.abs(x)>48)return !root.Trail.wild.onArch?.(x,z)&&land(x,z)<-.27&&root.Trail.wild.roadNet?.deck(x,z)==null;
+    if(Math.abs(z)>32||Math.abs(x)>48)return root.Trail.wild.crossing?.(x,z)==null&&land(x,z)<-.27&&root.Trail.wild.roadNet?.deck(x,z)==null;
     if(x>5||x< -13)return false;
     if(Math.abs(z)>24&&Math.abs(x-stream(z))<6.2)return land(x,z)<-.27;
     return !dock(x,z)&&!bridge(x,z)&&(Math.abs(x-stream(z))<1.91||lake(x,z)<1);
@@ -78,7 +78,8 @@
       const raw=shoulder(x,z,rim);
       const y=w.roadNet?w.roadNet.grade(x,z,raw):raw;
       const bed=w.plotGrade?w.plotGrade(x,z,y):y;
-      return w.yards?w.yards.grade(x,z,bed):bed;
+      const terrace=w.yards?w.yards.grade(x,z,bed):bed;
+      return w.skyRoutes?w.skyRoutes.grade(x,z,terrace):terrace;
     }
     const raw=shoulder(x,z,natural(x,z));
     for(const o of pads){

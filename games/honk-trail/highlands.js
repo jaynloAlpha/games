@@ -90,6 +90,7 @@
     const poolFish={value:Array.from({length:4},()=>new G.Vector4(10000,10000,0,1))};
     const lake=kit.lake=new G.MeshLambertMaterial();
     lake.onBeforeCompile=s=>{
+      T.softLight(s);
       Object.assign(s.uniforms,{pondTime:tide,poolFish,brush:{value:T.pigment()}});
       s.vertexShader='varying vec2 pond;\n'+s.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n pond=(modelMatrix*vec4(position,1.)).xz;');
@@ -153,10 +154,22 @@
     }
     function inlet(x,z){
       if(W.yards.at(x+16,z+16,19)?.wet)return true;
+      const pool=W.skyRoutes.race;
+      if(abs(pool.x-x-16)<21&&abs(pool.z-z-16)<21)return true;
       if(W.front.at(x+16,z+16,39)?.water)return true;
       if(W.trailLocal(x+16,z+16).some(p=>p.kind==='spring'&&abs(p.x-x-16)<22&&abs(p.z-z-16)<24))return true;
       const p=W.passAt(x+16,z+16);
       return p?.water&&abs(x+16-p.x)<=32&&abs(z+23-p.z)<=32;
+    }
+    function vertex(x,z,fine,u,v){
+      let y=T.land(u,v);
+      if(fine){
+        if(!Number.isInteger(u)&&(v===z||v===z+32)&&!inlet(x,v===z?z-32:z+32))
+          y=(T.land(u-.5,v)+T.land(u+.5,v))*.5;
+        if(!Number.isInteger(v)&&(u===x||u===x+32)&&!inlet(u===x?x-32:x+32,z))
+          y=(T.land(u,v-.5)+T.land(u,v+.5))*.5;
+      }
+      return Math.fround(y);
     }
     function add(x,z){
       // Only refine the banks of narrow channels and pools. At the outer
@@ -167,13 +180,7 @@
       let low=Infinity;
       for(let n=0;n<attr.count;n++){
         const u=attr.getX(n),v=attr.getZ(n);
-        let y=T.land(u,v);
-        if(fine){
-          if(!Number.isInteger(u)&&(v===z||v===z+32)&&!inlet(x,v===z?z-32:z+32))
-            y=(T.land(u-.5,v)+T.land(u+.5,v))*.5;
-          if(!Number.isInteger(v)&&(u===x||u===x+32)&&!inlet(u===x?x-32:x+32,z))
-            y=(T.land(u,v-.5)+T.land(u,v+.5))*.5;
-        }
+        const y=vertex(x,z,fine,u,v);
         attr.setY(n,y);low=min(low,y);
       }
       geo.computeVertexNormals();
@@ -195,13 +202,25 @@
     // Interpolate the triangle actually rendered under an anchor. A sample
     // of the analytic terrain can be well above a coarse triangle on a ridge.
     kit.groundAt=(x,z)=>{
-      const a=chunks.get(W.code(W.ix(x),W.iz(z)));
-      if(!a)return T.land(x,z);
-      const u=(x-a.x)*a.size/32,v=(z-a.z)*a.size/32,i=Math.floor(u),j=Math.floor(v);
-      const w=a.size+1,k=j*w+i,dx=u-i,dz=v-j,h=a.ground.geometry.attributes.position;
-      const b=h.getY(k+1),c=h.getY(k+w);
-      return dx+dz<=1?h.getY(k)*(1-dx-dz)+b*dx+c*dz:
-        h.getY(k+w+1)*(dx+dz-1)+b*(1-dz)+c*(1-dx);
+      const cx=W.ix(x),cz=W.iz(z),a=chunks.get(W.code(cx,cz));
+      if(!a&&cx>=0&&cx<3&&cz>=0&&cz<2)return T.land(x,z);
+      // Distant landmarks are sometimes requested before the terrain tile.
+      // Reproduce its exact diagonal and stitched border even on a cold load.
+      const left=W.originX(cx),back=W.originZ(cz),size=a?.size??(inlet(left,back)?64:32);
+      const u=(x-left)*size/32,v=(z-back)*size/32,i=Math.floor(u),j=Math.floor(v);
+      const w=size+1,k=j*w+i,dx=u-i,dz=v-j,h=a?.ground.geometry.attributes.position;
+      const sample=(du,dv)=>h?h.getY(k+du+w*dv):
+        vertex(left,back,size===64,left+(i+du)*32/size,back+(j+dv)*32/size);
+      const b=sample(1,0),c=sample(0,1);
+      return dx+dz<=1?sample(0,0)*(1-dx-dz)+b*dx+c*dz:
+        sample(1,1)*(dx+dz-1)+b*(1-dz)+c*(1-dx);
+    };
+    kit.seat=(x,z,r)=>{
+      const level=kit.groundAt(x,z);
+      if(!r)return level;
+      const low=min(level,kit.groundAt(x-r,z),kit.groundAt(x+r,z),
+        kit.groundAt(x,z-r),kit.groundAt(x,z+r));
+      return level-min(.52*r,.83*(level-low));
     };
     let lastX,lastZ,lastRadius;
     const pending=[],quality=game.quality;
@@ -525,17 +544,6 @@
           }
           break;
         }
-        case 'gate':{
-          const arc=mesh(o,ring,gold,0,0,0,2.43,2.43,2.43);
-          arc.castShadow=false;
-          for(let j=0;j<8;j++){
-            const m=node(o);m.rotation.z=j*PI/4;
-            ball(m,j%2?cream:gold,0,2.426,0,.214,.217,.216);
-            if(j%2===0)ball(m,red,0,2.73,0,.085,.239,.082);
-          }
-          const charm=node(o);feather(charm,gold);charm.rotation.x=-.92;charm.scale.setScalar(2.8);
-          break;
-        }
         case 'pond':
           for(let j=0;j<6;j++)ball(o,green,.53*cos(j*1.04),.032,.53*sin(j*1.04),.38,.061,.39);
           ball(o,cream,0,.39,0,.279);hoop(o,cream,.06,1.19);break;
@@ -569,6 +577,7 @@
     const kit=workshop(spawn,game),draw=landTiles(scene,mobile,surface,game,kit),{build,tie}=kit;
     kit.canopy=canopy;
     const outposts=T.outpostView(scene,kit,game,mobile);
+    const skyView=T.aerialView(scene,kit,game,mobile);
     const roadside=T.roadside(scene,kit,mobile);
     const horizon=T.horizon(scene,kit,game,mobile);
     const wonders=T.wonderView(scene,kit,game,mobile);
@@ -587,7 +596,7 @@
     }
     const e=game.trip,g=game.goose,pools=new Map(),a=new G.Vector3(),b=new G.Vector3();
     let veil,u,v,p;
-    function take(kind,x,z,y=0,size=1,yaw=0,region=-1){
+    function take(kind,x,z,y=0,size=1,yaw=0,region=-1,footprint=size){
       const key=kind+region;
       if(!pools.has(key))pools.set(key,{used:0,list:[]});
       const pool=pools.get(key),n=pool.used++;
@@ -600,8 +609,9 @@
       }
       const {obj,base}=pool.list[n];
       if(obj.position.x!==x||obj.position.z!==z||obj.userData.level==null){
-        obj.userData.level=/^(Tree|Hedge|rock|Hay|Lantern|Crate|Posy|Verge|Mushroom|Rush|Basket)/.test(kind)?
-          kit.groundAt(x,z):T.floor(x,z);
+        const r=kind.startsWith('Stratum')?.59:/^(Tree|Hedge)/.test(kind)?.37:/^(Beacon|lamp|Fence|Post)/.test(kind)?.14:0;
+        obj.userData.level=r||/^(rock|Hay|Lantern|Crate|Posy|Verge|Mushroom|Rush|Basket)/.test(kind)?
+          kit.seat(x,z,r*footprint):T.floor(x,z);
       }
       obj.visible=true;obj.position.set(x,obj.userData.level+y,z);
       obj.rotation.set(0,yaw,0);obj.scale.copy(base).multiplyScalar(size);
@@ -632,7 +642,12 @@
 
             if(zone===7)rgb.setXYZ(i,.42*k,.95*k,1.22*k);
             if(coat){
-              const u=coat*.25,v=1-u;
+              const u=coat*.25*(source.userData.fir?source.attributes.uv.getY(i):1),v=1-u;
+              if(source.userData.fir){
+                const ice=.71+.23*k;
+                rgb.setXYZ(i,v*rgb.getX(i)+u*ice*.82,v*rgb.getY(i)+u*ice*.97,v*rgb.getZ(i)+u*ice*1.1);
+                continue;
+              }
               rgb.setXYZ(i,v*rgb.getX(i)+u*1.15*k,v*rgb.getY(i)+u*1.63*k,v*rgb.getZ(i)+u*1.88*k);
             }
           }
@@ -669,7 +684,7 @@
           const tree=list===trees,far=tree?min(range+14,52):22*Math.sqrt(game.quality.density);
           if(d>far)continue;
           const scale=size*(1-T.smooth(far-6,far,d)),hit=1-T.smooth(.32,1.62,d);
-          const o=take(variety(model,x,z,q.zone??W.sector(x,z)),x,z,tree?-.157:-.035,scale,yaw);
+          const o=take(variety(model,x,z,q.zone??W.sector(x,z)),x,z,tree?-.157:-.035,scale,yaw,-1,size);
           if(tree){
             const zone=q.zone??W.sector(x,z);
             const bare=game.nature.bare&&T.dist(q,game.nature.bare)<.05;
@@ -690,7 +705,7 @@
         for(const house of districtPlan.houses){
           const d=T.dist(house,p),far=mobile?43:57;
           if(d>=far)continue;
-          const m=take(house.model,house.x,house.z,0,house.size*(1-T.smooth(far-6,far,d)),house.yaw,districtPlan.i);
+          const m=take(house.model,house.x,house.z,0,house.size,house.yaw,districtPlan.i);
           if(m.userData.sails)m.userData.sails.rotation.z=time*.69;
           if(!m.userData.court){
             const yard=T.houseYard(kit,m,house.model,districtPlan.i,house.model==='Workshop'?-1:1);
@@ -705,7 +720,7 @@
         for(const q of districtPlan.props){
           const d=T.dist(q,p),tree=q.model.startsWith('Tree'),far=tree?41:mobile?19:26;
           if(d>=far)continue;
-          const o=take(variety(q.model,q.x,q.z,districtPlan.i),q.x,q.z,tree?-.14:0,q.size*(1-T.smooth(far-4,far,d)),q.yaw);
+          const o=take(variety(q.model,q.x,q.z,districtPlan.i),q.x,q.z,tree?-.14:0,q.size*(1-T.smooth(far-4,far,d)),q.yaw,-1,q.size);
           if(tree&&o.userData.season!==districtPlan.i){
             canopy(o,districtPlan.i);o.userData.season=districtPlan.i;
           }
@@ -714,14 +729,6 @@
             if(!o.userData.glow)T.lamp(o);
             if(o.userData.glow)o.userData.glow.visible=game.life.clock>328;
           }
-        }
-      }
-      for(const gate of e.rings){
-        const d=T.dist(gate,g);
-        if(d<64){
-          const m=take('gate',gate.x,gate.z,5.01,1-T.smooth(46,64,d),gate.yaw);
-          m.rotation.order='YXZ';m.rotation.x=-.42*cos(gate.yaw-p.yaw);
-          m.rotation.z=.41*time;
         }
       }
       const scatter=e.road.scatter,roost=e.road.roost;
@@ -735,7 +742,7 @@
       }
       horizon(p,time);
       veil=max(veil,wonders(p,time));
-      roadside(p);outposts(p,time);
+      roadside(p);outposts(p,time);skyView(p,time);
       drawRoad(p,time);
       veil=max(veil,ruins(p,time));
       veil=max(veil,passes(p,time));

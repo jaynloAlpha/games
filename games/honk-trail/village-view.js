@@ -161,6 +161,10 @@
     if(roof.checkpoint){roof.restore(roof.checkpoint.x,roof.checkpoint.z,roof.checkpoint.level);delete roof.checkpoint;}
     const models=new Map();
     library.traverse(node=>{if(node.name&&!models.has(node.name))models.set(node.name,node);});
+    for(const [age,name] of ['TreeFir','TreeFirYoung','TreeFirElder'].entries()){
+      const fir=models.get(name+'Paint');
+      if(fir)fir.geometry=T.firGeometry(age);
+    }
     const keepsakePaint=new G.MeshLambertMaterial({vertexColors:true,side:G.DoubleSide});
     for(const {shape} of T.caveRelics){
       const original=ruins.scene.getObjectByName(shape);
@@ -187,7 +191,7 @@
     const street=T.streetWeather(scene,game,low);
     // The scarf wraps over the neck as well as the two moving ends.
     // Repaint just those vertices, retaining the folds and the original red.
-    const cloth=[],dyes=[null,0x24aa83,0x2684d4,0xf6a324,0xa462c6].map(c=>c&&new G.Color(c).convertSRGBToLinear());
+    const cloth=[],dyes=[null,0x24aa83,0x2684d4,0xf6a324,0xa462c6,0xef6f22,0x46d2df].map(c=>c&&new G.Color(c).convertSRGBToLinear());
     hero.traverse(m=>{
       if(!m.isMesh||!m.geometry.attributes.color)return;
       const src=m.geometry.attributes.color,rows=[];
@@ -715,6 +719,10 @@
       peekX+=((peek?(sight.x-g.x)*peek:0)-peekX)*drift;
       peekZ+=((peek?(sight.z-g.z)*peek:0)-peekZ)*drift;
       x+=peekX;z+=peekZ;
+      const scan=game.aerial.scan*(.65+.35*autoFrame),subject=game.aerial.subject;
+      if(scan&&subject&&T.dist(g,subject)<32){
+        x+=(subject.x-x)*scan*.61;z+=(subject.z-z)*scan*.61;
+      }
       const normal=cover?3.06:intro?(narrow?2.82/aspect:4.38):Math.min(21,Math.max(3.94,(3.74+.22*aim.run)/aspect)*zoom+open*1.78+plaza*(narrow?3.75:.62)+vistaWeight*(narrow?3.83:2.21)+altitude*6.21+vista*(summit.i===6?4.36:3.12));
       const sceneWidth=relic?6.36:4.94;
       const panorama=game.trip.explore.panorama;
@@ -783,8 +791,8 @@
       // A rising bank and the bell gate can both obscure a swimmer after draining.
       const basin=game.stories.basin;
       const deepStreet=(1-T.smooth(6.8,13,T.dist(g,basin.jam)))*basin.drain*(1-altitude);
-      const elev=intro?(narrow?.692:.475):(narrow?.69:.567)+deepStreet*(narrow?.22:.34)+.14*(zoom-1)+.044*forest-.123*crest-.133*gorge-(narrow?.492:.467)*skyline*(1-altitude)-.162*hallFrame-.126*summitView-(narrow?.407:.334)*altitude+.111*plaza+(relic?.047:.298)*survey-.167*reveal-(narrow?.33:.253)*overlook;
-      if(!intro&&game.trip.flight&&game.trip.pin&&g.route.length&&!manualFor&&dt){
+      const elev=intro?(narrow?.692:.475):(narrow?.69:.567)+scan*.74+deepStreet*(narrow?.22:.34)+.14*(zoom-1)+.044*forest-.123*crest-.133*gorge-(narrow?.492:.467)*skyline*(1-altitude)-.162*hallFrame-.126*summitView-(narrow?.407:.334)*altitude+.111*plaza+(relic?.047:.298)*survey-.167*reveal-(narrow?.33:.253)*overlook;
+      if(!intro&&game.trip.flight&&(game.aerial.follow||game.trip.pin&&g.route.length)&&!game.trip.air.orbit&&!manualFor&&dt){
         const delta=g.yaw+Math.PI-T.bearing;
         T.bearing+=Math.atan2(sin(delta),cos(delta))*(1-Math.exp(-dt*1.6))*altitude;
         previousYaw=T.bearing;
@@ -836,7 +844,7 @@
       scene.fog.far=distance+36+skyline*36*(1-altitude)-18*game.nature.mist+open*(low?37:53)+altitude*(low?197:239)*(1-.23*haze)+crest*15-dawn*7-haze*6;
       // Snap the light in its own texel grid. Moving one metre at a time
       // made high-contrast leaf shadows crawl each time the camera followed.
-      const span=half*aspect>20?72:half*aspect>11?46:low&&half<8?21:28;
+      const span=half*aspect>20?72:skyline>.2||half*aspect>11?46:low&&half<8?21:28;
       const shadow=sun.shadow.camera;
       if(shadow.right!==span*.5){
         Object.assign(shadow,{left:-span*.5,right:span*.5,top:span*.5,bottom:-span*.5});

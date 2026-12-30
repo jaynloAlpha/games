@@ -155,11 +155,29 @@
           }
         }
         break;
-      case 8:house('PorchLog',-6,-6,.91);house('PorchBay',6,-6,.8);break;
+      case 8:
+        house('PorchLog',-6,-6,.91);house('PorchBay',6,-6,.8);
+        // Half-widths of the two timber decks, including the doorstep
+        // and the fixed end of the winch bridge.
+        p.decks=p.houses.map(h=>{
+          const deck={u:h.x-p.x,v:-5.39,w:3*h.size,d:3.18,top:0};
+          deck.rows=[-1,1].map(s=>({u:deck.u+s*(deck.w-.32),
+            posts:[-1,0,1].map(d=>deck.v+d*(deck.d-.31)),embed:.31}));
+          h.stilts=deck;
+          return deck;
+        });
+        for(const s of [-1,1])p.decks.push({u:5.01*s,v:-2.25,w:2.07,d:.765,top:.089});
+        break;
       case 9:house('WatchMill',0,-7,1.12);house('WatchMill',-8,-4,.71);house('WatchMill',8,-5,.83);break;
       case 10:for(const d of [-1,1])wall(d*6,-5,2.15,2.1);break;
       case 11:house('PorchBay',-6,-6,.92);break;
-      case 13:for(const x of [-3,3])for(const z of [-3,-9])wall(x,z,.35);break;
+      case 13:
+        p.beams=[[0,8.92,-6,6.83,.23,.61]];
+        for(const s of [-1,1]){
+          for(const z of [-3,-9])wall(s*3,z,.35);
+          p.beams.push([0,8.09,-6+3*s,7.56,.51,.62],[s*3.15,8.62,-6,.86,.47,7.62]);
+        }
+        break;
       case 14:
         house('Workshop',-3,-6,1);wall(3,-6,1.88);
         wall(-5.45,.67,1.683,1.91);wall(6.21,-5.96,1.04,3.14);
@@ -194,7 +212,7 @@
       const channel=n===6?abs(u-3.4*sin(.25*v)):0;
       const wet=n===6?smooth(1.4,2.6,channel)*(.28+.72*smooth(4,6.3,channel))*smooth(14,9,a):
         n===18?1-smooth(.73,1.1,hypot((u-1)/6,(v+8)/5)):
-        n===8?smooth(2,5,-v)*smooth(4,2.6,a):
+        n===8?smooth(1.81,4.4,-v+.25*sin(u*1.36))*smooth(11.65,7.76,a+.59*sin(.83*v))*smooth(17,11,-v+.65*sin(.68*u)):
         n===23?1-smooth(.67,1.06,hypot((abs(u+.96*sin(v*.33))-7.3)/6.26,(v+9.1+1.23*sin(u*.27))/8.7)):
         smooth(1.45,4.5,-v+sin(u*.72)*.52)*smooth(16,10,abs(u+bend)+.013*(v+8)**2);
       h-=wet*(n===18?1.25:n===7?4.48:2.45);
@@ -222,6 +240,7 @@
     let ground=y+(h+.51*lip*sin(.45*u)*cos(.61*v)-y)*(1-smooth(16,43,d));
     // Flatten the footprint and front steps, then blend the uphill cut
     // back into the slope. The channel between the fishing huts stays open.
+    if(n===8)return ground;
     for(const q of p.houses){
       const tower=q.model.startsWith('Watch'),dx=abs(x-q.x),dz=z-q.z;
       const edge=max(dx-(tower?2.15:3.16)*q.size,-dz-2.34*q.size,dz-3.82*q.size);
@@ -232,6 +251,13 @@
   // Deck is above the ravine. Match its sag and the two uphill approaches.
   function crossing(x,z){
     if(W.onArch(x,z))return W.archHeight(z-W.reedBridge.z);
+    const bay=ways[8];
+    if(abs(x-bay.x)<10&&abs(z-bay.z+5)<5){
+      let deck=null;
+      for(const q of bay.decks)if(abs(x-bay.x-q.u)<=q.w&&abs(z-bay.z-q.v)<=q.d)
+        deck=max(deck??-Infinity,bay.base+q.top);
+      if(deck!==null)return deck;
+    }
     const p=ways[4],u=abs(x-p.x);
     if(u>9.8||abs(z-p.z+5)>1.27)return null;
     return p.base+3.72+1.35*(u/9.8)**2;
@@ -240,6 +266,7 @@
     const p=passAt(x,z);
     if(!p)return;
     const u=x-p.x,v=z-p.z;
+    if(p.decks&&p.decks.some(q=>abs(u-q.u)<q.w+.49&&abs(v-q.v)<q.d+.55))return 0;
     if(p.i===6&&p.j===0&&hypot(u-1,v+8)<16)return 0;
     if(p.i===2&&!p.j&&abs(v)<15&&abs(u)<14&&abs(u-3.4*sin(v*.25))>1.6){
       return -.96*smooth(-.83,.42,sin(.58*v+.25*u)+.64*sin(.65*u-.4*v));
@@ -332,6 +359,7 @@
     return W.trailHeight?W.trailHeight(x,z,y):y;
   }
   function reserve(x,z,m){
+    if(W.skyRoutes?.reserved(x,z,m))return true;
     const site=W.front?.at(x,z,92);
     if(W.trailAt?.(x,z,7+m)||site&&abs(x-site.x)<44+m&&z-site.z> -70-m&&z-site.z<21+m)return true;
     const pass=passAt(x,z);

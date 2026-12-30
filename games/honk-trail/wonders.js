@@ -44,6 +44,14 @@ if(typeof module==='object'&&module.exports)require('./vaults.js');
       range:2.6,h:.36,wonderAct:true}));
     let current,entered,held=0,flight=0,trace=0,remaining=0;
     const a={seen,seals,stage,points,age:0,active:null};
+    // Keep the restored deck local to this save. A second game should
+    // still be able to approach the hive before the bees arrive.
+    const hive=W.front.list[1],span=hive.comb;
+    e.roof.combAt=(x,z)=>{
+      if(stage[1]!==2||abs(z-hive.z)>span.half)return null;
+      const k=Math.round(abs(x-hive.x)/span.step);
+      return k<=span.last?hive.base+span.top(k)+.018:null;
+    };
     const free=()=>!g.holding&&!g.minnow&&!l.ride&&!l.rooms?.active&&!e.cave.active;
     const vaults=a.vaults=T.vaults({g,e,l,send,map},free);
     function near(){

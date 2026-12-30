@@ -160,19 +160,33 @@
     };
     function altitude(dt){
       air.skim=false;
-      if(!e.flight){air.reserve=air.draft=air.boost=air.lift=0;air.height=4.32;return;}
+      if(!e.flight){air.reserve=air.draft=air.boost=air.lift=air.pitch=0;air.prior=air.diveTop=null;air.height=4.32;return;}
       const {x,z,yaw}=g;
       const rise=map.floor(x+sin(yaw)*4,z+cos(yaw)*4)-map.floor(x,z);
       const thermal=road.hearths.some(p=>!p.doused&&dist(g,p)<4.5);
       // Descending stores a short pull-up. Sustained fast, level flight cannot charge it.
       const diving=g.rush&&!air.orbit&&!air.hold;
-      if(diving)air.reserve=min(1,(air.reserve||0)+dt*air.low*1.46);
-      else if(air.reserve){air.boost=air.reserve;air.reserve=0;}
+      const y=roof.y??map.floor(x,z)+4.32;
+      const drop=clamp((air.prior??y)-y,0,dt*11);
+      air.prior=y;
+      if(diving){
+        // Do not bank every downward half of an oscillation at a ledge.
+        // Keep the best single descent, ignoring small clearance adjustments.
+        if(roof.y!=null){
+          air.diveTop=max(air.diveTop??y,y);
+          air.reserve=max(air.reserve,T.smooth(.45,1.39,air.diveTop-y));
+        }
+      }else{
+        air.diveTop=null;
+        if(air.reserve){air.boost=air.reserve;air.reserve=0;}
+      }
+      air.pitch=air.pitch||0;
+      air.pitch+=((diving?min(.36,drop/max(dt,.0001)*.04):-air.boost*.26)-air.pitch)*(1-Math.exp(-dt*8));
       air.boost=max(0,(air.boost||0)-dt*.63);
-      const aligned=fauna.flock.some(b=>b.cruise&&b.visibility>.52&&dist(g,b)<6&&cos(b.yaw-yaw)>.88);
+      const aligned=e.aerial?.follow||fauna.flock.some(b=>b.cruise&&b.visibility>.52&&dist(g,b)<6&&cos(b.yaw-yaw)>.88);
       air.draft=(air.draft||0)+((aligned?1:0)-(air.draft||0))*(1-Math.exp(-dt*2.6));
       const mist=(1-T.smooth(5,21,dist(g,W.relics[0])))*(2.8+.6*sin(e.age*2));
-      const up=max(thermal?3.8:0,mist,clamp((rise-.45)*1.8,0,4),air.boost*3.51,air.draft*1.19);
+      const up=max(e.aerial?.gust(x,z)||0,thermal?3.8:0,mist,clamp((rise-.45)*1.8,0,4),air.boost*3.51,air.draft*1.19);
       air.lift+=(up-air.lift)*(1-Math.exp(-dt*(up>air.lift?7:1.65)));
       air.height=.2+(4.12+air.lift-.53*l.rain)*(1-air.low);
     }
@@ -234,23 +248,23 @@
           const ring={x:x+d*u+side*v,z:z+d*v-side*u,yaw:Math.atan2(u,v),n:i};
           if(W.inside(ring.x,ring.z))e.rings.push(ring);
         }
-        course.next+=231;course.banked=false;e.streak=0;
+        course.next+=380+min(4,e.chains)*64;course.banked=false;e.streak=0;
       }
       const ring=e.rings[0];if(!ring)return false;
       const d=dist(g,ring);
       if(!taught&&d<55){
-        taught=true;notify('金环旁嘎一声 · 借风穿环');
+        taught=true;notify('燕群旁嘎一声 · 随风加速');
       }
       if(call&&d<60&&!course.banked){
         course.banked=true;g.route=[...e.rings,pos(p.x,p.z)];
         send('sound','chirp');return true;
       }
       if(d<2.41){
-        e.rings.shift();e.streak++;send('burst', {...ring,h:4.91},'gold',10);
+        e.rings.shift();e.streak++;send('burst', {...ring,h:4.91},'leaf',10);
         send('reward','ring',e.streak===3?(e.chains?2:3):1,{step:e.streak});
         if(e.streak===3){
           e.surge=has(1)?9.2:6.2;e.chains++;e.wind=max(e.wind,14);
-          if(e.chains===1)notify('三环连穿 · 疾风加速');
+          if(e.chains===1)notify('跟上三阵风 · 疾风加速');
           send('save');
         }
       }else if((g.x-ring.x)*u+(g.z-ring.z)*v>4){e.rings.shift();e.streak=0;}
@@ -260,7 +274,7 @@
       if(!e.flight)return;
       e.flight=false;e.detour=null;clearCourse();
       missed=null;air.orbit=air.hold=air.skim=air.back=false;air.low=0;
-      if(!roof.land()&&map.blocked(g.x,g.z))Object.assign(g,map.near(g,false)||pos(6.7,4.93));
+      if(!roof.land()&&!roof.under&&map.blocked(g.x,g.z))Object.assign(g,map.near(g,false)||pos(6.7,4.93));
       if(g.route.length)g.route=[];
     }
     function refresh(){
@@ -274,6 +288,7 @@
     let refX,refZ,age=0,lastTrack=0,wet=map.wet(g.x,g.z),lastSplash=-10,zoneTime=0;
     let arrival=null;
     function prepare(p){
+      if(e.aerial?.ride||e.aerial?.follow)e.aerial.detach();
       arrival=null;missed=e.detour=null;air.back=false;
       if(e.pin&&p!==e.pin)e.pin=null;
       if(roof.on&&dist(g,p)>6){
@@ -308,9 +323,11 @@
       }
     }
     function jump(p){
-      if(l.ride||!p||(p!==W.home&&(!(post(p)||p.haven||p.stop||p.pass)||!lit.has(p.id))))return false;
+      const roost=p&&e.aerial?.flown.has(p.i)&&W.skyRoutes.regions[p.i]?.end===p;
+      if(l.ride||!p||(!roost&&p!==W.home&&(!(post(p)||p.haven||p.stop||p.pass)||!lit.has(p.id))))return false;
+      if(e.aerial?.ride||e.aerial?.follow)e.aerial.detach();
       land();roof.reset();e.pin=null;e.returnTo=null;
-      const q=p===W.home?pos(6.7,4.93):pos(p.x,p.z+1.38);
+      const q=p===W.home?pos(6.7,4.93):pos(p.x,p.z+(roost?0:1.38));
       Object.assign(g,q,{speed:0,route:[],yaw:PI});
       go(q);g.route=[];l.dive=0;l.flap=.65;
       refresh();send('sound','chime');send('save');return true;
@@ -548,7 +565,7 @@
           l.journeys.visit=plan.visit;
       }else go(pos(plan.x,plan.z),false);
     }
-    function save(){return {flightPlan:flightPlan(),road:road.snapshot(),cave:cave.save(),rooftop:roof.on&&!roof.lift,roofLevel:roof.on&&!roof.lift?roof.y:null,fauna:[...fauna.seen],finds:explore.save(),towns:towns.save(),chains:e.chains,pin:e.pin?.id||null,resume:e.returnTo?.id||null,lit:[...lit],plumes:[...plumes],visited:[...visited]};}
+    function save(){return {flightPlan:flightPlan(),road:road.snapshot(),cave:cave.save(),rooftop:roof.on&&!roof.lift&&!e.aerial?.ride,roofLevel:roof.on&&!roof.lift&&!e.aerial?.ride?roof.y:null,fauna:[...fauna.seen],finds:explore.save(),towns:towns.save(),chains:e.chains,pin:e.pin?.id||null,resume:e.returnTo?.id||null,lit:[...lit],plumes:[...plumes],visited:[...visited]};}
     function restore(data){
       if(!data)return;
       e.pin=W.index.get(data.pin)||W.yards.byId.get(data.pin)||null;e.returnTo=W.index.get(data.resume)||W.yards.byId.get(data.resume)||null;

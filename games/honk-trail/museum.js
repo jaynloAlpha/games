@@ -36,11 +36,11 @@
       }
     }
     const goals=[4,6,16,8],names=['湖鱼','昆虫','草木','古物'];
-    const hatNames=['不戴帽子','芦苇草帽','调查员便帽','月桂花冠'],scarfNames=['山茶红','苇叶青','海盐蓝','蜂蜜黄','暮紫'];
+    const hatNames=['不戴帽子','芦苇草帽','调查员便帽','月桂花冠'],scarfNames=['山茶红','苇叶青','海盐蓝','蜂蜜黄','暮紫','枫糖橙','冰川青'];
     function usable(type,i){
       if(i===0)return true;
       if(type==='hat')return [true,full(),m.specimens!==0,m.relics!==0][i];
-      return type==='scarf'&&[true,count(2)>0,count(0)>0,j.done(0)||h.repaired,j.done(7)||!!m.specimens][i];
+      return type==='scarf'&&[true,count(2)>0,count(0)>0,j.done(0)||h.repaired,j.done(7)||!!m.specimens,l.aerial?.lore.done.has(1),l.aerial?.lore.done.has(6)][i];
     }
     function wear(type,i){
       if(!usable(type,i))return;

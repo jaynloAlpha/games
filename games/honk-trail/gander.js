@@ -205,7 +205,7 @@
       const curl=Math.max(preen,sleep);
       // Follow the same surface as the foot contacts, including front steps.
       const roof=l.trip?.roof,inside=l.trip?.cave?.active;
-      const surface=l.rooms?.active?()=>0:inside?(x,z)=>{const c=l.trip.cave;return c.travel||!c.pass(x,z)?c.ground():c.floor(x,z);}:roof?.on?(x,z)=>T.roofs.at(x,z)??roof.y:flying?game.map.floor:game.map.footing;
+      const surface=l.rooms?.active?()=>0:inside?(x,z)=>{const c=l.trip.cave;return c.travel||!c.pass(x,z)?c.ground():c.floor(x,z);}:game.aerial?.ride?(x,z)=>T.wild.skyRoutes.deckHeight(game.aerial.ride,x,z):roof?.on?(x,z)=>T.roofs.at(x,z)??roof.y:flying?game.map.floor:game.map.footing;
       const ground=l.rooms?.ride?surface(g.x,g.z)+.48:inside?l.trip.cave.ground():roof?.y??surface(g.x,g.z);
       if(l.rooms?.active||l.rooms?.ride||inside||roof?.y!=null||floorY===undefined||!dt||l.ride||abs(ground-floorY)>4)floorY=ground;
       else if(flying)floorY=smooth(floorY,ground,6.67);
@@ -215,7 +215,7 @@
       hero.rotation.set(1.09*dip,g.yaw+drag*PI,0,'YXZ');
       if(react.leap)hero.position.y+=react.leap;
       body.position.set(-.034*sway,.614-.052*ready-.113*pull+.133*release+.014*sin(t*2.2)+stepRise+.061*call-.106*quiet-.215*sleep-.093*tuck+.045*stop+.065*strut+.149*startle-.052*push+.019*spread*sin(phase-.71),.063*stop-.086*startle);
-      body.rotation.set(.092*glide+.206*pull-.21*release+.177*liftOff+.022*walk+.08*run+.114*push+.034*spread*sin(phase-.47)-.195*stop-.163*strut-.14*startle+.081*peck-.137*drag,.075*shake,-.27*airState.bank+.056*sway-.133*lean+.074*shake);
+      body.rotation.set((flying?airState.pitch||0:0)+.092*glide+.206*pull-.21*release+.177*liftOff+.022*walk+.08*run+.114*push+.034*spread*sin(phase-.47)-.195*stop-.163*strut-.14*startle+.081*peck-.137*drag,.075*shake,-.27*airState.bank+.056*sway-.133*lean+.074*shake);
       body.position.y-=impact*.119+.034*brace;
       body.position.x+=lean*.059*walk*(1-water);
       body.rotation.x+=impact*.148;

@@ -84,9 +84,16 @@
       ${disk}
       shadow=coverage/12.;
     `);
+  // Feather the perimeter of the directional shadow map. A tall tower
+  // can project well beyond its edge, even on a small walking camera.
+  const feather=s=>s.replace('return shadow;',`
+    vec2 margin=min(shadowCoord.xy,vec2(1.)-shadowCoord.xy);
+    return mix(1.,shadow,smoothstep(.004,.15,min(margin.x,margin.y)));
+  `);
+  const softEdge=feather(softened),plainEdge=feather(G.ShaderChunk.shadowmap_pars_fragment);
   T.softLight=s=>{
-    if(!matchMedia('(pointer:coarse)').matches && innerWidth>=620)
-      s.fragmentShader=s.fragmentShader.replace('#include <shadowmap_pars_fragment>',softened);
+    const soft=!matchMedia('(pointer:coarse)').matches&&innerWidth>=620;
+    s.fragmentShader=s.fragmentShader.replace('#include <shadowmap_pars_fragment>',soft?softEdge:plainEdge);
   };
   let glow;
   T.lamp=function(model){
@@ -163,6 +170,14 @@
           }else{
             transformed.z+=.024*gust*smoothstep(.25,.84,abs(position.z));
           }
+        }
+        if(finish==6.0&&uv.x<=-14.){
+          float tip=-uv.x-14.;
+          vec3 p=modelMatrix[3].xyz;
+          float phase=artClock*1.56-dot(p.xz,vec2(.43,.21));
+          float breeze=.026+.062*clothWind;
+          transformed.xz+=tip*breeze*sin(phase+position.y*.41)*vec2(1.,.34);
+          transformed.y+=tip*tip*breeze*.45*sin(phase*1.51+position.x+position.z);
         }
         if(finish==6.0&&uv.x>=3.&&uv.x<=5.&&uv.y>=0.&&uv.y<=1.){
           vec3 pivot=modelMatrix[3].xyz;

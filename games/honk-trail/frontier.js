@@ -46,13 +46,23 @@ if(typeof module==='object'&&module.exports)require('./monuments.js');
     const base=water?.36:max(4,T.land(x,z));
     const p={j,i:j>>1,x,z,label,base,hint,story,water,blocks:[],towers:[]};
     const block=(u,v,w,d,h,bottom=0)=>p.blocks.push({u,v,w,d,h,bottom});
+    // A roof is a surface above the wall, not a solid column extending
+    // through the walkway below it. The renderer reads these same profiles.
     const tower=(u,v,w,d,h)=>{
-      p.towers.push({u,v,w,d,h});block(u,v,w,d,h+min(w,d)*.78);
-      p.blocks.at(-1).eave=h;
+      const peak=min(w,d)*.78,round=j===12||j===4||j===14;
+      const roof=round?{kind:'spire',w:w*1.54,d:d*1.54,crest:h+peak*1.115,rise:peak*1.19}:
+        {kind:'ridge',w:w*1.13,d:d+.47,crest:h+peak+.19,rise:peak*1.13};
+      p.towers.push({u,v,w,d,h,roof});block(u,v,w,d,roof.crest);
+      p.blocks.at(-1).roof=roof;
     };
     switch(j){
       case 0:tower(-8,-5,4,3.4,5.2);tower(7,-6,3.4,3.3,6);block(0,-8,3.8,3,21);break;
-      case 1:for(let k=-2;k<=2;k++)block(k*5,-7+abs(k)*1.1,2.45,2.7,20-2*abs(k));break;
+      case 1:
+        for(let k=-2;k<=2;k++)block(k*5,-7+abs(k)*1.1,2.45,2.7,20-2*abs(k));
+        // Both cantilevers remain when the bees have yet to make the span.
+        p.comb={step:1.39,half:1.28,last:7,top:k=>8.34-.027*k*k};
+        for(const s of [-1,1])block(10.83*s,-.79,1.83,2.18,p.comb.top(7));
+        break;
       case 2:for(const u of [-15,-6,6,15])block(u,-3,1.43,2,11);block(0,-3,18,1.83,11.4,9);
         tower(-11,5,2.7,2,3.3);break;
       case 3:for(let n=-2;n<=2;n++)tower(6.6*n,-10+1.4*abs(n),2.8,2.7,n?7+abs(n%2)*3:15);
@@ -63,8 +73,18 @@ if(typeof module==='object'&&module.exports)require('./monuments.js');
       case 7:for(let k=-2;k<=2;k++)for(const d of [-1,1])block(10*d,k*5,.25,.25,5);break;
       case 8:block(7,-2,2.5,2.4,16);for(const u of [-14,14])tower(u,-11,2,2,4);break;
       case 9:for(const d of [-1,1])tower(7.5*d,-6,3.5,3.5,d<0?11:15);break;
-      case 10:for(const u of [-11,0,11]){block(u,-6,2.44,2.6,24);block(u,-6,5.66,5.59,11,10.4);}
+      case 10:{
+        p.cabins=[];
+        for(const x of [-11,0,11]){
+          block(x,-6,1.76,1.8,20);block(x,-6,5.66,5.59,11,10.4);
+          for(const side of [-1,1]){
+            const roof={kind:'hip',w:1.94,d:2.94,crest:16.82,rise:2.13};
+            block(x+side*3.2,-6,1.55,2.56,roof.crest,11);
+            const hut=p.blocks.at(-1);hut.roof=roof;p.cabins.push(hut);
+          }
+        }
         block(0,-1,5,2,11,10.4);break;
+      }
       case 11:for(const d of [-1,1])for(let k=0;k<3;k++)block((6.5+k*2.4)*d,5-k*7,2.65,2.21,12+3*k);break;
       case 12:break;
       case 13:for(const d of [-1,1]){tower(d*11,-5,3,3,5.3);tower(d*11,5,3,3,3.6);}tower(0,-13,4,2.7,7);break;
@@ -95,16 +115,23 @@ if(typeof module==='object'&&module.exports)require('./monuments.js');
     if(p.j===12&&abs(abs(u)-30)<2.65+m&&v>p.hall.z+3-m&&v<p.hall.z+24.1)return true;
     return p.blocks.some(b=>!b.bottom&&abs(u-b.u)<b.w+m&&abs(v-b.v)<b.d+m);
   }
+  function roofTop(r,dx,dz){
+    const x=abs(dx)/r.w,z=abs(dz)/r.d;
+    if(max(x,z)>1)return -Infinity;
+    // An octagonal cone has a flat bevel between successive radii.
+    const slope=r.kind==='ridge'?x:r.kind==='hip'?max(x,z):max(x,z)+(Math.SQRT2-1)*min(x,z);
+    return slope>1?-Infinity:r.crest-slope*r.rise;
+  }
   function top(x,z){
     const p=at(x,z,92);if(!p)return -Infinity;
     let h=W.heritage.level(p,x-p.x,z-p.z)??-Infinity;
     for(const b of p.blocks){
       const dx=abs(x-p.x-b.u),dz=abs(z-p.z-b.v);
+      if(b.roof){h=max(h,roofTop(b.roof,dx,dz));continue;}
       if(dx>b.w||dz>b.d)continue;
       if(b.shaft&&dx+dz>1.414*b.shaft.r)continue;
       if(b.stair){h=max(h,W.monuments.stairs(p,x-p.x,z-p.z)??0);continue;}
-      const slope=b.eave?([4,12,14].includes(p.j)?hypot(dx/b.w,dz/b.d)/1.44:dx/b.w):0;
-      h=max(h,b.h-slope*(b.h-(b.eave||b.h)));
+      h=max(h,b.h);
     }
     return p.base+h;
   }
@@ -144,5 +171,5 @@ if(typeof module==='object'&&module.exports)require('./monuments.js');
     }
     return y+max(i===2?-y-2:-y+.1,change)*reach*W.climate(x,z,i)*transition(x,z);
   }
-  W.front={list,at,approach,solid,top,landform,relief};
+  W.front={list,at,approach,solid,top,roofTop,landform,relief};
 })(globalThis.Trail);

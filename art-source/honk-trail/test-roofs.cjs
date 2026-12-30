@@ -56,4 +56,13 @@ for(const q of T.wild.ways[7].street){
     }
   }
 }
-console.log('OK',count,'solid roofs, drop, walk, restore and takeoff');
+{
+  const p=W.skyRoutes.regions[1],s=T.newGame();
+  Object.assign(s.goose,{x:p.x+.46,z:p.z+1.61});
+  s.trip.flight=true;s.life.ability();advance(s,1.25);
+  assert(s.trip.roof.on);assert.equal(s.nearest()?.word,'拆信');
+  s.use();assert(s.aerial.lore.done.has(1));s.museum.wear('scarf',5);
+  const save=s.save(),next=T.newGame();next.restore(save);
+  assert.equal(next.museum.scarf,5);assert(next.trip.roof.on);assert(!next.aerial.near());
+}
+console.log('OK',count,'solid roofs, drop, walk, restore, rooftop letter and takeoff');

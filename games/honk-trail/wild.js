@@ -267,6 +267,7 @@
   function cover(x,z,y=T.land(x,z)){
     if(edge(x,z)<8||y<-.54||!inside(x,z))return 0;
     if(T.wild.roadNet?.on(x,z,.54))return 0;
+    if(T.wild.skyRoutes?.reserved(x,z,0))return 0;
     const site=T.wild.front?.at(x,z,85);
     if(site&&abs(x-site.x)<42&&z-site.z<19&&z-site.z> -69)return 0;
     const marsh=T.wild.border?.(x,z);

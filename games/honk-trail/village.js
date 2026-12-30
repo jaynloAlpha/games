@@ -685,7 +685,7 @@
         game.notebook.style=i;save();yard(tab);
       }));
       const m=game.museum;
-      for(const [k,label,names,locks] of [['hat','帽子',m.hatNames,['','开馆','观察珍稀访客','修复古物']],['scarf','围巾',m.scarfNames,['','采集植物','抓鱼','修水车或唤醒蜂后','记录珍稀访客或点亮星台']]]){
+      for(const [k,label,names,locks] of [['hat','帽子',m.hatNames,['','开馆','观察珍稀访客','修复古物']],['scarf','围巾',m.scarfNames,['','采集植物','抓鱼','修水车或唤醒蜂后','记录珍稀访客或点亮星台','拆开屋脊来信','奏响蓝冰琴湖']]]){
         line(label);
         for(const [i,name] of names.entries()){
           const ok=m.usable(k,i),b=button((m[k]===i?'✓ ':'')+name+(ok?'':' · '+locks[i]),()=>{
@@ -819,6 +819,32 @@
     }
     if(!puzzles&&!stories){
       button('八方长卷',adventureBook,'way');
+      const sky=game.aerial,book=sky.lore;
+      function routes(){
+        menu.replaceChildren();
+        button('返回远行地图',()=>worldAtlas());
+        const intro=document.createElement('small');
+        intro.textContent='找盘旋的候鸟，靠近后按伴飞。中途转向就能离队。飞完全程，可从这里直接回到栖息地。';
+        menu.append(intro);
+        for(const p of W.skyRoutes.regions){
+          const i=p.i,seen=sky.seen.has(i),fly=sky.flown.has(i),done=book.done.has(i);
+          button(W.regions[i].name+' · '+(fly?'归巢':seen?'重访':'去找候鸟')+(seen?'　'+p.title:''),()=>travel(fly||seen?p.end:p.start),fly?'gold':'way');
+          if(seen){
+            const clue=document.createElement('small');
+            clue.textContent=done?'已发现 · '+p.gift:p.hint+(i===7?'　'+book.days+'/3':'');
+            menu.append(clue);
+            if(!fly)button('去找这群候鸟',()=>travel(p.start));
+          }
+        }
+        if(book.done.has(0))button('嘎叫时的空芯哨　'+(book.echo?'开':'关'),()=>{book.echo=!book.echo;save();routes();});
+        const note=document.createElement('small');
+        note.textContent='已穿过 '+sky.crossed.size+' 处 · 低飞穿过岩门、古树、悬桥与水帘。靠近行进中的车可搭车。';
+        menu.append(note);
+        for(const c of sky.cars)button((sky.tickets.has(c.line.j)?'✓ ':'')+c.line.label+' · 去始发站',()=>travel(c.line.stop));
+        menu.scrollTop=0;
+      }
+      button('乘风拾遗　归巢 '+sky.flown.size+'/8　秘闻 '+book.done.size+'/8',routes,'way');
+
       if(game.encounters.seen.size)button('旷野人家　'+game.encounters.seen.size+'/24　帮忙 '+game.encounters.helped.size+'　捣乱 '+game.encounters.pranks.size,()=>{
         menu.replaceChildren();button('返回大地图',()=>worldAtlas());
         for(const p of W.yards.list){
@@ -896,7 +922,7 @@
       b.title=r.name+' · '+r.gift+' · '+r.benefit;
     }
     const note=document.createElement('small');
-    note.innerText='已点亮 '+ports+' 座驿灯　拾取 '+trip.plumes.size+' 枚风羽　穿环 '+trip.chains+' 组\n点地图出发，点亮后可直接飞回。';
+    note.innerText='已点亮 '+ports+' 座驿灯　拾取 '+trip.plumes.size+' 枚风羽　逐风 '+trip.chains+' 组\n点地图出发，点亮后可直接飞回。';
     menu.append(note);
     button('回石泉广场',()=>travel(W.home));button('七区地图',villageAtlas);
     }
@@ -1173,7 +1199,7 @@
       ['农场后门','低身钻过围板，或咬住绳结再往后拉。坐到蛋窝里保持安静，有动物靠近就叫一声护巢。'],
       ['石泉合照','靠近石泉南边的三脚架互动。找邮差、奶奶和孩子，长鸣邀请他们，或带来他们喜欢的物品。闪光后到珍藏里的明信片看照片。'],
       ['水殿与旧驿','沉钟水殿的闸后在冒泡，水獭也在听。雪埋旧驿两侧的岩壁会回应嘎叫，比较声音和雪粉的方向。'],
-      ['乘风与收翅','野外借风起飞，金环旁嘎叫加速。轻点低飞可掠水，按住不动会盘旋，松开续飞。冲刺俯冲，收翅落地。错过景点后几秒内还能折返。'],
+      ['乘风与收翅','旋叶处能升高，燕群旁嘎叫可加速。冲刺俯冲，松开拉升。低飞可掠水，按住低飞并松开方向可盘旋。候鸟与车队可在远行地图「乘风拾遗」寻找。'],
       ['山路上的发现','衔住藤蔓往后拉，试着向回音拱长鸣。地热能融冰，湿羽能浇花，叼鱼靠近火堆可以烤熟。坐船时展翅能加速，轻步靠近认得的鸟再长鸣会学它叫。'],
       ['解谜与洞穴','靠近机关看动作，在线索处听提示。解过的山道谜题可从地图重玩。洞内地图的实线是能走的路，虚线是未通的路。'],
       ['探索与珍藏','轻步靠近动物，停下记录。遗迹开箱可得胸针，在珍藏里佩戴。村内纪念品收进芦苇收藏册，可带回鹅窝布置。'],
@@ -1416,7 +1442,7 @@
     const road=trip.road;
     const gust=trip.explore.local?.j===13&&!trip.explore.unlocked(trip.explore.local)
       ||close?.findable&&close.k===2&&!close.wet;
-    label('skill',game.wonders.near()?.word==='扇风'?'扇风':game.rooms.active?'扇风':L.ride?'鼓风':game.cave.active?close?.key==='wing'?close.word:'展翅':trip.roof.on?'起飞':trip.flight?'收翅':road.heat&&!road.current?'扑火':road.snow&&!road.current?'抖雪':(g.quiet||road.current?.k===2)&&!game.map.wet(g.x,g.z)&&road.drip?'甩水':(road.current||gust||game.journeys.canFan()||g.quiet)&&!game.map.wet(g.x,g.z)?'扇风':trip.inside&&!g.holding&&!game.map.wet(g.x,g.z)?'借风':game.map.wet(g.x,g.z)&&!L.ride?'潜水':L.braced?'威慑':'展翅');
+    label('skill',game.aerial.ride?'离车':game.aerial.lore.done.has(2)&&game.map.wet(g.x,g.z)&&g.speed>1.4&&W.edge(g.x,g.z)>0&&!trip.flight?'起飞':game.wonders.near()?.word==='扇风'?'扇风':game.rooms.active?'扇风':L.ride?'鼓风':game.cave.active?close?.key==='wing'?close.word:'展翅':trip.roof.on?'起飞':trip.flight?'收翅':road.heat&&!road.current?'扑火':road.snow&&!road.current?'抖雪':(g.quiet||road.current?.k===2)&&!game.map.wet(g.x,g.z)&&road.drip?'甩水':(road.current||gust||game.journeys.canFan()||g.quiet)&&!game.map.wet(g.x,g.z)?'扇风':trip.inside&&!g.holding&&!game.map.wet(g.x,g.z)?'借风':game.map.wet(g.x,g.z)&&!L.ride?'潜水':L.braced?'威慑':'展翅');
     if(wing.getAttribute('aria-label')!==wing.textContent){
       wing.setAttribute('aria-label',wing.textContent);
       wing.title=game.rooms.active?'扇风 · F':L.ride?'扇动翅膀，给小船加速':game.cave.active?wing.textContent:trip.roof.on?'从屋顶再次起飞':road.current?'在地面扇风，离开谜题后可借风飞行':trip.flight?'收翅落地':trip.inside?'借风飞行，F 收翅':'按住展翅，嘎叫威慑';
