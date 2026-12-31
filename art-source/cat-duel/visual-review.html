@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="../../games/cat-duel/">
+<title>猫爪对决 · 招式回放与画面优化方案</title>
+<style>
+* {box-sizing:border-box} body {margin:0;background:#1a111d;color:#fff2dc;font:16px/1.72 "Microsoft YaHei",sans-serif}
+main {max-width:1190px;margin:auto;padding:38px 5% 70px} h1,h2,h3,p {margin:0}
+h1 {font-size:clamp(32px,4.5vw,60px);letter-spacing:-.04em;line-height:1.25;margin:.2em 0}
+h2 {font-size:clamp(24px,3vw,33px);margin-bottom:.6em} h3 {font-size:20px}
+header {margin-bottom:24px} p,td {color:#e6d7d4} b,a {color:#ffda66} a {text-underline-offset:4px}
+small {font:bold 13px/1.5 Arial,sans-serif;letter-spacing:.14em;color:#ff9979}
+section {margin-top:40px;border-top:1px solid #593745;padding-top:24px}
+.lab {display:grid;grid-template-columns:1fr 290px;gap:20px}
+.viewer {min-width:0;align-self:center} canvas {display:block;width:100%;border-radius:12px;background:#27152a}
+aside {display:flex;flex-direction:column;justify-content:center;gap:14px}
+#choose {display:grid;grid-template-columns:repeat(4,1fr);gap:6px} .row {display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+button,select {appearance:none;color:inherit;font:700 15px/1.2 "Microsoft YaHei",sans-serif;background:#352031;border:1px solid #714351;border-radius:7px;min-height:40px;padding:6px 10px;cursor:pointer}
+button[aria-pressed=true],#run {background:#ffdb59;color:#231226;border-color:#ffdb59} button:hover,select:hover {border-color:#ffe4a8}
+#moves {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))} #trait {color:#f1cac2;min-height:1.7em}
+#title {font-size:26px;color:#ffdc61} #info {font-variant-numeric:tabular-nums;color:#d1e9ef;font-size:15px;white-space:pre-line}
+input {width:100%;accent-color:#ffbb48;margin:16px 0;cursor:ew-resize}
+#stamp {margin-left:auto;font:700 15px monospace;color:#ffd76a} #state {font-size:14px;color:#ffc1b0}
+#memo {margin-top:14px;font-size:15px;color:#ddbfb9}
+.grid {display:grid;grid-template-columns:repeat(2,1fr);gap:24px;margin:22px 0 5px}
+article {border-left:3px solid #ca604e;padding:0 0 0 18px} article h3{margin-bottom:6px;color:#ffe48d}
+article p + p {margin-top:6px} .plan {display:grid;grid-template-columns:64px 1fr;gap:14px;margin:20px 0}
+.plan strong {font:bold italic 30px Arial;color:#ff9477} .plan h3 {margin-bottom:4px}
+table {width:100%;min-width:555px;border-collapse:collapse;margin-top:18px;font-variant-numeric:tabular-nums}
+td,th {padding:8px 6px;text-align:left;border-bottom:1px solid #472f3f;font-size:14px} td:first-child,th {color:#ffda66}
+footer {margin-top:24px;font-size:14px;color:#d8b9ba}
+@media(max-width:920px){.lab,.grid{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr;align-items:center}
+#choose{grid-row:1/3}main{padding:26px 4%}}
+@media(max-width:620px){aside{display:flex;align-items:stretch}#choose{grid-template-columns:repeat(6,1fr)}button,select{font-size:14px;padding:5px 6px}
+#stamp{font-size:13px}#state{display:block;width:100%}#memo{font-size:14px}.plan{grid-template-columns:42px 1fr}}
+@media(max-width:360px){#choose{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<small>猫爪对决　/　12 位斗士　·　60 HZ</small>
+<h1>十二猫动作回放</h1>
+<p>选择角色和招式，切到「角色特写」观察肩胯发力，切到「对手特写」看受击动作。拖动进度条可以逐帧看。</p>
+</header>
+<div class="lab">
+  <div class="viewer">
+    <canvas id="screen" width="1280" height="720" aria-label="招式实机回放"></canvas>
+    <input type="range" min="0" max="100" value="0" id="frame" aria-label="拖动逐帧查看">
+    <div class="row">
+      <button id="run">重播</button>
+      <select id="speed" aria-label="回放速度"><option value=".25">¼ 倍速</option><option value=".5">½ 倍速</option><option value="1">原速</option></select>
+      <select id="venue" aria-label="场地"></select>
+      <select id="lens" aria-label="切换回放镜头"><option value="stage">实战镜头</option><option value="0">角色特写</option><option value="1">对手特写</option></select>
+      <button id="contact">首个命中帧</button>
+      <span id="stamp"></span><span id="state"></span>
+    </div>
+  </div>
+  <aside>
+    <div id="choose" role="group" aria-label="选择角色"></div>
+    <div class="row" id="moves"><button>J 快爪</button><button>K 重招</button><button>L 必杀</button><button>S+K 绝技</button><button>前＋K 突进</button><button>突进接 J 追击</button><button>U 投技</button><button>S+J 扫腿</button><button style="grid-column:1/-1">↓ → ↓ → J　专属</button><button>↓ → J　抢攻</button><button>↓ ← J　回避</button><button>↓ ↓ K　对空</button><button>→ ↓ → K　跃袭</button></div>
+    <button id="stance">走步、站防、蹲防与庆祝</button>
+    <div><h3 id="title"></h3><p id="trait"></p><p id="info"></p></div>
+  </aside>
+</div>
+<p id="memo">特写跟随单只猫的水平位置，同一段回放固定比例，隐藏舞台和打击特效。回到实战镜头可查看招式位移和接触位置。重招、突进、绝技和必杀的段位随角色变化。上段要站防，下段要蹲防，普通攻击两种防法都有效。乌龙第一击是下段，第二击是普通。投技无法格挡。攻击回放包含命中停顿。选中进度条后，可用左右键逐帧查看。双方最远可相距 1400 个游戏单位，开局间距为 590。镜头随双方距离调整。</p>
+<section>
+<small>01　/　视觉对照</small>
+<h2>从动作里看出力量和方向</h2>
+<p>《街头霸王 6》把肌肉发力、电影式必杀和随角色运动的花瓣放在同一个画面里。这版猫咪通过肩胛前送、后腿蹬地、尾巴惯性和镜头跟随来表达力量。<a href="https://news.capcomusa.com/2022/06/02/street-fighter-6-redefines-the-genre-in-2023/" target="_blank" rel="noopener">Capcom 官方画面介绍与演示</a></p>
+<div class="grid">
+<article><h3>发力与体积</h3>
+<p>背线从后胯经过腰部和肩胛，延伸到后颈。乌龙待机时四足站立，出爪时再压低胸口。雪团坐姿时后腿折叠，赤豆抬膝后再伸展脚踝。</p>
+<p><b>回放看点</b>　对比赤豆和米粒的 K，检查蹬地到腾空是否连续，留意着地时哪只脚先支撑。</p></article>
+<article><h3>接触与反馈</h3>
+<p>普通爪击的火花跟随前足，震地的落点接近地板。指令技的大块冰棱和速度线在角色身后，前景只留下短暂的刃口和碎屑。不同体型共用主要受击范围，外轮廓和判定在极限距离仍有偏差。</p>
+<p><b>回放看点</b>　对比刀疤的一记重压和桃酥的六拳，观察火花退去后，双方肩膀和头的运动是否还能说明打击方向。</p></article>
+<article><h3>必杀镜头</h3>
+<p>起手会展示面部特写、招式名和攻击段位。跟拍根据招式方向移动。只有末击打中才会切换到专属背景，格挡和挥空时保留擂台视角。</p>
+<p><b>回放看点</b>　雪团向上挑飞时镜头跟随，霹雳从高处落下时镜头短促推近。</p></article>
+<article><h3>舞台和光</h3>
+<p>木地板和远景有不同的横移速度。漂浮的花瓣会被冲刺与落地的气流带动。脚掌接近地面时会出现接触阴影，跃起后只剩下柔和的投影。</p>
+<p><b>回放看点</b>　观察乌龙滑行和花卷翻滚时脚下的阴影，以及黑色毛发与木地板的边界。</p></article>
+</div>
+</section>
+<section>
+<small>02　/　制作与验证</small>
+<h2>从三个样板到全阵容</h2>
+<div class="plan"><strong>P0</strong><div><h3>刀疤、米粒、花卷的动作与判定</h3>
+<p>刀疤从宽立姿起掌，米粒用后腿蹬地，花卷收爪后再进入 16 帧翻滚。每只猫有自己的步长，支撑期按场地位移反向移动脚掌。</p>
+<p><b>验证范围</b>　按游戏 60 Hz 的时间步采样待机、前进和后退。步态与呼吸按玩法设计，尚未对照真实猫科动物的运动捕捉数据。</p></div></div>
+<div class="plan"><strong>P1</strong><div><h3>扩大三渲二试验，给命中后的镜头分工</h3>
+<p>12 个 Blender 模型共渲染了 96 个头部状态与 24 个脚掌视图。新增的蓄力、侧转和格挡表情跟随招式切换。实时关节带动肘、腕、后腿和尾巴，花卷团身时使用整只猫的翻滚序列。</p>
+<p><b>后续空间</b>　目前仍使用侧视镜头。可为终结动作增加独立的全身转面动画，验证背部斑纹、衣饰和毛发在透视变化中的连续性。</p></div></div>
+<div class="plan"><strong>P2</strong><div><h3>拆开舞台层次，控制移动端开销</h3>
+<p>新场景把远景、护栏、地面和前景分开移动。试着在同一帧切换场地，观察晴海栈桥的船影、听竹涧的瀑布和雪灯温泉的灯笼。触屏模式隐藏下沿的虚化景物。</p>
+<p><b>验收目标</b>　在目标手机上连续录制 60 秒对战，争取 95% 的帧在 16.7 毫秒内完成。性能不足时先减残影和花瓣，保留 60 Hz 的判定与输入。这里列的是测试目标，手机实测仍待完成。</p></div></div>
+</section>
+<section>
+<small>03　/　阵容与平衡</small>
+<h2>66 组对手，26,400 个模拟回合</h2>
+<p>每组使用 200 个随机种子，每个种子交换左右位置各打一次。双方遵循相同的决策规则，可使用投技、扫腿、方向防御、突进和空中追击。双方会在合适的距离尝试输入指令技，近身有半格能量时会尝试绝技，平局各记半胜。表中伤害为双下前专属技全部命中时的基础伤害。</p>
+<div style="overflow:auto"><table>
+<thead><tr><th>角色</th><th>↓→ J 抢攻</th><th>↓← J 回避</th><th>↓↓ K 对空</th><th>→↓→ K 跃袭</th><th>↓→↓→ J 专属</th><th>伤害</th><th>综合胜率</th></tr></thead>
+<tbody id="stats"></tbody></table></div>
+<footer>脚本中各角色综合胜率为 46.3% 至 55.4%。单组对局仍有差距，比如乌龙对赤豆的胜率是 34.8%。脚本不会学习对手习惯，真人对战可能得出不同结果。</footer>
+</section>
+</main>
+<script src="roster.js"></script>
+<script src="stances.js"></script>
+<script src="combat.js"></script>
+<script src="cats.js"></script>
+<script src="cinema.js"></script>
+<script src="fx.js"></script>
+<script src="scenery.js"></script>
+<script src="arena.js"></script>
+<script>
+const el = id => document.getElementById(id);
+const arena = new Arena(el('screen'));
+arena.resize(1280,720,1/devicePixelRatio);
+const rates = [55.4,46.3,51.7,51.2,46.6,52.1,52.7,47.5,53.1,46.8,47.5,49.1];
+const movesByIndex=[Duel.commands.at(-1),...Duel.commands.slice(0,-1)];
+let slot=1, move=0, frames=[], current=0, contact=0, playback=0;
+// A scale chosen once per clip keeps takeoff, apex and landing comparable.
+let closeScale=[];
+function closeUp(actor,clock,side){
+  if(!closeScale[side]){
+    let crown=320, extent=345;
+    for(const snap of frames){
+      const cat=snap.game.cats[side],p=Cats.pose(cat,snap.view.motion);
+      const width=cat.style.width,height=cat.style.height;
+      crown=Math.max(crown,cat.y+cat.lift+Math.max(-p.head.y*height+110,
+        ...p.paws.map(pt=>-pt.y*height+38)));
+      extent=Math.max(extent,Math.abs(p.hip.x*width)+cat.style.tail*207*width+37,
+        ...p.paws.map(pt=>Math.abs(pt.x)*width+45));
+    }
+    closeScale[side]=Math.min(1.78,610/crown,612/extent);
+  }
+  const c=arena.ctx,scale=closeScale[side];
+  c.save();c.setTransform(1,0,0,1,0,0);
+  const sky=c.createLinearGradient(0,0,0,720);
+  sky.addColorStop(0,'#c7cce4');sky.addColorStop(.89,'#fbefee');
+  sky.addColorStop(.893,'#b8bed6');sky.addColorStop(1,'#e6e4ed');
+  c.fillStyle=sky;c.fillRect(0,0,1280,720);
+  c.translate(640,642);c.scale(scale,scale);
+  c.translate(-actor.x,0);
+  const pose=Cats.pose(actor,clock);
+  arena.shadow(actor,1,pose);
+  c.translate(actor.x,-actor.y-actor.lift);
+  Cats.draw(c,actor,clock,1,false,pose);
+  c.restore();
+}
+function draw(n) {
+  current=Math.min(frames.length-1,Math.max(0,n));
+  const { view, game }=frames[current];
+  Object.assign(arena,view);
+  arena.venue=Number(el("venue").value);
+  const lens=el('lens').value;
+  if(lens==='stage') arena.draw(game);
+  else closeUp(game.cats[Number(lens)],view.motion,Number(lens));
+  const a=game.cats[0];
+  el('frame').value=current;
+  el('stamp').textContent='F '+current+' / '+(frames.length-1);
+  el('state').textContent=move<0?(a.state==='win'?'庆祝':a.state==='guard'?Duel.guardBand(a):a.walk>.03?'走步':'待机'):
+    arena.cue?.phase==='open'?'必杀起手':arena.cue?.phase==='impact'?'终结特写':game.pair?'投技':game.freeze?'命中停顿':a.pass?'穿身换位':a.state==='chase'?'空中追击':!a.locked?'就绪':current<contact?'起手':Duel.strike(a)?.active?'有效判定':'收招或衔接';
+}
+function stop(){
+  cancelAnimationFrame(playback);
+  playback=0;
+  el('run').textContent='重播';
+}
+function play(){
+  if (playback) return stop();
+  el('run').textContent='暂停';
+  const start=performance.now();
+  function advance(t){
+    const n=Math.floor((t-start)*.06*Number(el('speed').value));
+    if (current!==n) draw(n);
+    if (n>=frames.length-1) return stop();
+    playback=requestAnimationFrame(advance);
+  }
+  playback=requestAnimationFrame(advance);
+}
+function prepare(){
+  closeScale=[];
+  stop();
+  const style=Roster[slot];
+  const stance = move<0;
+  const game=new Duel.Match((...args)=>arena.event(...args),[slot,stance?(slot===2?3:2):(slot+5)%12]);
+  game.phase='fight';game.solo=false;game.tick=75;game.time-=75;
+  arena.reset();
+  const a=game.cats[0], b=game.cats[1];
+  const spec=movesByIndex[move-8];
+  const motion=spec?[...spec.path].map(k=>k==='D'?'down':k==='F'?'right':'left').concat(spec.button):[];
+  a.x=spec?640-spec.gap/2:move===6?490:move===7?451:stance||move>=4?345:move===2||move===3?388:move===1?412:465;b.x=1280-a.x;a.meter=100;
+  let travel=0, lastX=a.x, height=0, hits=0, follow=false;
+  const skill=spec?style.commands[spec.id]:[a.moves.jab,style.heavy,style.ultimate,style.art,style.rush,style.rush,{...style.toss,start:6},{...a.moves.sweep,name:'扫腿'}][move];
+  if(move===3||move===7) game.input(0,'down',true);
+  if(move===4||move===5) game.input(0,'right',true);
+  if(!stance && !spec) {
+    const key=['light','heavy','super','heavy','heavy','heavy','throw','light'][move];
+    game.input(0,key,true);
+    game.input(0,key,false);
+  }
+  if(move===4||move===5) game.input(0,'right',false);
+  if(move===3||move===7) game.input(0,'down',false);
+  frames=[];
+  contact=stance?0:-1;
+  for(let i=0;i<(stance?324:198);i++) {
+    if(stance) {
+      if (i===60 || i===96) game.input(0,'right',i===60);
+      if (i===108 || i===156) game.input(0,'left',i===108);
+      if (i===173 || i===202) game.input(0,'left',i===173);
+      if (i===186 || i===202) game.input(0,'down',i===186);
+      if (i===224) Object.assign(a,{state:'win',frame:0,locked:120});
+    }
+    if(motion[i/5]) {
+      const key=motion[i/5];
+      game.input(0,key,true);
+      game.input(0,key,false);
+    }
+    if(move===5 && !follow && Duel.canChase(a) && !game.freeze) {
+      follow=true;
+      game.input(0,'light',true);
+      game.input(0,'light',false);
+    }
+    const health=b.hp;
+    game.step();arena.step(game);
+    if(b.hp<health) hits++;
+    travel+=Math.abs(a.x-lastX);lastX=a.x;
+    height=Math.max(height,a.lift+a.y);
+    if (contact===-1 && b.hp<100) contact=i;
+    // Reuse rendering surfaces when scrubbing. Only snapshot animated state.
+    const {ctx,canvas,backdrop,petals,mask,rim,...view}=arena;
+    frames.push(structuredClone({game:{...game,emit:null},view}));
+    if(!stance && i>skill.end+16 && a.state==='ready' && b.state==='ready') break;
+  }
+  if (contact===-1) throw new Error('未命中 '+style.name+' '+move);
+  el('frame').max=frames.length-1;
+  el('stance').setAttribute('aria-pressed',String(stance));
+  el('contact').textContent=stance?'回到站姿':'首个命中帧';
+  el('title').textContent=style.name+' · '+(move===5?style.chaseName:stance?'架势':skill.name||'快爪');
+  el('trait').textContent=spec?skill.band+' · '+skill.tip:move===6?'投技 · '+style.toss.tip:move===7?'下段 · 斜后下防住扫腿':move===0?'普通 · 站防和蹲防都有效':move===5?'前进＋重爪，打中后快爪追击':move===4?'前进＋重爪 · 扑空后收招更慢':move===3?'绝技 · '+style.art.tip:style.band+'　'+style.trait;
+  el('info').textContent=stance?'前进　后退　站防　蹲防　庆祝':'起手 '+skill.start+' 帧　'+hits+' 段　伤害 '+(100-b.hp)+
+    '\n水平路程 '+Math.round(travel)+'　最高离地 '+Math.round(height);
+  [...el('choose').children].forEach((button,i)=>button.setAttribute('aria-pressed',String(slot===i)));
+  [...el('moves').children].forEach((button,i)=>button.setAttribute('aria-pressed',String(move===i)));
+  draw(move===2?frames.findIndex(f=>f.view.cue?.phase==='impact' && f.view.cue.age===11):contact);
+}
+Promise.all([...arena.scenery.load(),Cats.roll.decode(),Cats.studio.decode()]).then(()=>{
+  Roster.forEach((style,i)=>{
+    const button=document.createElement('button');
+    button.textContent=style.name;
+    button.onclick=()=>{slot=i;prepare();play()};
+    el('choose').append(button);
+    const row=el('stats').insertRow();
+    for(const value of [style.name,...Duel.commands.map(c=>style.commands[c.id].name),style.skill.beats.reduce((a,b)=>a+b[1],0),rates[i].toFixed(1)+'%']) row.insertCell().textContent=value;
+  });
+  [...el('moves').children].forEach((button,i)=>button.onclick=()=>{move=i;prepare();play()});
+  el('frame').oninput=e=>{stop();draw(Number(e.target.value))};
+  el('run').onclick=play;
+  for(const [idx,name] of Scenery.names.entries())el('venue').add(new Option(name,idx));
+  el('venue').onchange=()=>draw(current);
+  el('lens').onchange=()=>draw(current);
+  el('contact').onclick=()=>{stop();draw(contact)};
+  el('stance').onclick=()=>{move=-1;prepare()};
+  el('speed').value='1';
+  el('speed').onchange=()=>{stop();play()};
+  prepare();
+});
+</script>
+</body>
+</html>

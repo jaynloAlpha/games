@@ -16,7 +16,7 @@
   const menu = byId("toolsMenu");
   const originalTitle = document.title;
   const landscapeGames = new Set([
-    "draw-road", "fruit-drift", "fruit-ninja", "hide-and-seek",
+    "cat-duel", "draw-road", "fruit-drift", "fruit-ninja", "hide-and-seek",
     "rolling-lab", "rope-bridge", "tide-creek", "whack-a-mole"
   ]);
   const mobile = matchMedia("(pointer: coarse)").matches ||

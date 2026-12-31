@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <title>猫爪对决</title>
+  <link rel="stylesheet" href="duel.css">
+</head>
+<body>
+  <script src="/assets/js/game-load.js?v=1"></script>
+  <main id="stage" aria-label="猫爪对决">
+    <canvas id="arena" aria-label="落樱擂台"></canvas>
+    <svg class="symbols" aria-hidden="true">
+      <defs>
+        <symbol id="paw" viewBox="0 0 48 48" fill="currentColor">
+          <ellipse cx="17" cy="10" rx="5.6" ry="8" transform="rotate(-11 17 10)"/>
+          <ellipse cx="31" cy="10" rx="5.6" ry="8" transform="rotate(11 31 10)"/>
+          <ellipse cx="6.5" cy="21" rx="5" ry="7.4" transform="rotate(-26 6.5 21)"/>
+          <ellipse cx="41.5" cy="21" rx="5" ry="7.4" transform="rotate(26 41.5 21)"/>
+          <path d="M24 20C16 20 14 27 9 33C3 42 11 47 18 44Q24 41 30 44C37 47 45 42 39 33C34 27 32 20 24 20"/>
+        </symbol>
+        <symbol id="target" viewBox="0 0 48 48" stroke="currentColor" fill="none" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M27 6A18.6 18.6 0 1 0 42 21M23 16a8.5 8.5 0 1 0 9 9M24 24L38 10M34 14V8L40 2V8H46L40 14Z"/>
+        </symbol>
+        <symbol id="shield" viewBox="0 0 32 32">
+          <path d="M16 3L28 8V14Q27 24 16 29Q5 24 4 14V8Z"/><path d="M10 13L16 19L22 13"/>
+        </symbol>
+        <symbol id="swords" viewBox="0 0 48 48" fill="currentColor">
+          <path d="M3 3L13 5L34 28L29 33L5 13ZM8 36L13 41L7 47L2 42ZM36 8L45 3L43 13L30 25L24 19ZM15 26L22 32L18 36L11 29ZM28 35L38 24L42 28L31 39ZM35 37L39 32L47 41L42 46Z"/>
+          <path d="M6 28L10 24L21 35L17 39Z"/>
+        </symbol>
+        <symbol id="wifi" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round">
+          <path d="M3 14Q20 0 37 14M9 21Q20 11 31 21M15 27Q20 22 25 27"/>
+          <circle cx="20" cy="33" r="2.7" fill="currentColor" stroke="none"/>
+        </symbol>
+        <symbol id="volume" viewBox="0 0 32 32">
+          <path d="M3 11H9L16 5V27L9 21H3Z" fill="currentColor"/>
+          <path d="M21 11Q26 16 21 21M25 6Q34 16 25 26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        </symbol>
+        <symbol id="muted" viewBox="0 0 32 32">
+          <path d="M3 11H9L16 5V27L9 21H3Z" fill="currentColor"/>
+          <path d="M21 12L29 20M29 12L21 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        </symbol>
+      </defs>
+    </svg>
+    <section id="menu" aria-label="选择模式">
+      <img id="title" src="title.webp" alt="猫爪对决" draggable="false">
+      <div class="options">
+        <button class="action gold" id="solo"><span><svg><use href="#paw"/></svg>单人对战</span></button>
+        <button class="action" id="duo"><span><svg><use href="#swords"/></svg>同屏双人</span></button>
+        <button class="action" id="lan"><span><svg><use href="#wifi"/></svg>局域网对战</span></button>
+        <button class="action" id="practice"><span><svg><use href="#target"/></svg>练习场</span></button>
+      </div>
+      <button id="guide" class="tool" aria-label="操作说明" title="操作说明">?</button>
+    </section>
+    <section id="lobby" hidden aria-labelledby="roomTitle" role="dialog" aria-modal="true">
+      <div class="paper">
+        <button class="tool" id="leave" aria-label="退出房间">×</button>
+        <h1 id="roomTitle">局域网对战</h1>
+        <p id="roomStatus" role="status"></p>
+        <div id="entry">
+          <button class="action gold" id="create"><span><svg><use href="#wifi"/></svg>创建房间</span></button>
+          <div class="divider">或加入朋友的房间</div>
+          <form id="join">
+            <input id="code" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="4 位房号" aria-label="四位房号" required>
+            <button class="action" disabled id="enter"><span>加入</span></button>
+          </form>
+        </div>
+        <div id="invite" hidden>
+          <canvas id="qr" aria-label="朋友扫码加入房间"></canvas>
+          <div>
+            <div class="roomNumber">房号 <b id="number"></b></div>
+            <p id="scan">连接同一局域网，扫码加入</p>
+            <input id="address" readonly aria-label="邀请链接">
+            <div class="inviteTools">
+              <button id="copy">复制链接</button>
+              <button id="cycle">切换地址</button>
+            </div>
+          </div>
+        </div>
+        <div id="launcher" hidden>
+          <p>请在房主电脑上双击 <b>cat-lan.exe</b>，<br>然后用自动打开的页面邀请朋友。</p>
+          <a href="http://127.0.0.1:8790/#host" target="_blank" rel="noopener">已启动，打开联机版 ↗</a>
+        </div>
+      </div>
+    </section>
+    <section id="select" aria-label="选择角色" hidden>
+      <button class="tool" id="back" aria-label="返回标题">←</button>
+      <h1>选择角色</h1>
+      <div id="connected" role="status" hidden></div>
+      <div id="venue" role="group" aria-label="选择场地">
+        <button id="prevVenue" title="上一个场地 (Q)" aria-label="上一个场地">‹</button>
+        <span id="venueName" aria-live="polite"></span>
+        <button id="nextVenue" title="下一个场地 (E)" aria-label="下一个场地">›</button>
+      </div>
+      <div id="lineup">
+        <button class="side" data-side="0"></button>
+        <button class="side" data-side="1"></button>
+      </div>
+      <div class="bench">
+        <aside id="leftSkill"></aside>
+        <div id="portraits"></div>
+        <aside id="rightSkill"></aside>
+      </div>
+      <footer>
+        <button id="switch"></button>
+        <span class="readiness" hidden></span>
+        <button id="fight" class="action gold"><span><svg><use href="#swords"/></svg>开始对战</span></button>
+        <span class="readiness" hidden></span>
+        <button id="random">随机对手</button>
+      </footer>
+    </section>
+    <button id="sound" class="tool" aria-label="关闭声音" title="关闭声音"><svg><use href="#volume"/></svg></button>
+    <section id="controls" hidden aria-label="对战操作">
+      <button id="pause" class="tool" title="暂停 (Esc)" aria-label="暂停">
+        <svg viewBox="0 0 32 32" fill="currentColor"><path d="M6 5H13V27H6ZM19 5H26V27H19Z"/></svg>
+      </button>
+      <div id="hints"></div>
+      <div id="pads"></div>
+      <div id="dojo" hidden>
+        <button id="openBook" title="招式单 (Q)" aria-haspopup="dialog">
+          <span><svg><use href="#target"/></svg>招式单 ▾</span>
+          <small id="mastery"></small>
+        </button>
+        <div id="objective">
+          <div><strong id="moveTitle"></strong><span id="command"></span><b id="coachTag"></b></div>
+          <p id="coach" role="status"></p>
+        </div>
+        <div id="score"><div><b id="hitCount">0</b>连击</div><div><b id="damage">0</b>伤害</div></div>
+        <button id="demo" title="半速演示 (V)">
+          <svg viewBox="0 0 32 32"><path d="M10 5L27 16 10 27Z"/></svg><span>演示</span>
+        </button>
+        <button id="reverse" title="换边 (F)">
+          <svg viewBox="0 0 32 32"><path d="M4 10H28L21 3M28 22H4L11 29"/></svg><span>换边</span>
+        </button>
+        <button id="resetPose" title="重置 (R)">
+          <svg viewBox="0 0 32 32"><path d="M5 14A11.5 11.5 0 1 1 7 23M4 5V14H13"/></svg><span>重置</span>
+        </button>
+        <button id="nextMove" title="下一招 (E)">
+          <svg viewBox="0 0 32 32"><path d="M6 6L16 16 6 26M17 6L27 16 17 26"/></svg><span>下一招</span>
+        </button>
+      </div>
+    </section>
+    <section id="book" hidden role="dialog" aria-modal="true" aria-labelledby="bookTitle">
+      <div class="paper">
+        <header>
+          <h1 id="bookTitle">练习场</h1><span id="bookProgress"></span>
+          <button id="slow" aria-pressed="false">半速练习</button>
+          <button class="tool" id="closeBook" aria-label="关闭招式单">×</button>
+        </header>
+        <div id="lessons"></div>
+        <div id="dummies"><b>自由练习陪练</b></div>
+        <p>首排为指令技　·　＋ 同时按　→ 依次按　·　按 V 看演示</p>
+      </div>
+    </section>
+    <section id="overlay" hidden>
+      <div class="paper" role="dialog" aria-modal="true" aria-labelledby="heading">
+        <h1 id="heading"></h1>
+        <p id="netMessage" role="status" hidden></p>
+        <div id="manual">
+          <table>
+            <thead><tr><th></th><th>移动</th><th>跳跃</th><th>下蹲</th><th>快爪</th><th>重爪</th><th>必杀</th><th>投技</th></tr></thead>
+            <tbody>
+              <tr><th>1P</th><td>A D</td><td>W</td><td>S</td><td>J</td><td>K</td><td>L</td><td>U</td></tr>
+              <tr><th>2P</th><td>← →</td><td>↑</td><td>↓</td><td>1</td><td>2</td><td>3</td><td>4</td></tr>
+            </tbody>
+          </table>
+          <p><b>后退站防</b>亮青光，挡跳攻。<b>后退＋下蹲</b>亮金光，挡下段。触屏可按盾牌蹲防。</p>
+          <p>蹲＋快爪扫下段，跳起出爪打上段。普通攻击两种防法都有效。</p>
+          <p>近身投技克制防御。被抓立刻按投拆解，也可以提前跳开。</p>
+          <p>前＋重爪突进，命中接快爪追击。蹲＋重爪放半格绝技。</p>
+          <p><b>指令技</b> 前是朝向对手，换边后反向按。下前快、下后快、下下重、前下前重、下前下前快。</p>
+          <p id="ruleHint">双击方向冲刺。满格放必杀。每回合 60 秒，先赢两局获胜。</p>
+          <p id="moveNames"></p>
+        </div>
+        <div class="choices">
+          <button class="action gold" id="resume"><span>继续对战</span></button>
+          <button class="action" id="restart"><span>重新对战</span></button>
+          <button class="action" id="repick"><span>重新选猫</span></button>
+          <button class="action" id="exit"><span>返回标题</span></button>
+        </div>
+      </div>
+    </section>
+    <div id="reconnecting" role="alert" hidden>网络不稳定 · 正在等待同步</div>
+    <div id="announce" aria-live="polite"></div>
+  </main>
+  <script src="roster.js"></script>
+  <script src="stances.js"></script>
+  <script src="combat.js"></script>
+  <script src="cats.js"></script>
+  <script src="sound.js"></script>
+  <script src="cinema.js"></script>
+  <script src="fx.js"></script>
+  <script src="scenery.js"></script>
+  <script src="arena.js"></script>
+  <script src="lan.js"></script>
+  <script src="practice.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

@@ -11,6 +11,7 @@ mod store;
 mod util;
 mod web;
 
+use axum::serve::ListenerExt;
 use std::time::Duration;
 
 use tracing_subscriber::EnvFilter;
@@ -53,13 +54,19 @@ async fn main() -> anyhow::Result<()> {
 
     banner(&config, &store).await;
 
-    let app = server::router(state);
     let listener = tokio::net::TcpListener::bind(&config.bind).await?;
+    let app = server::router(state).merge(clayplay::lan::router(listener.local_addr()?));
     tracing::info!(addr = %config.bind, "Clay Play 已启动");
 
-    axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
-        .await?;
+    let listener = listener.tap_io(|tcp| {
+        let _ = tcp.set_nodelay(true);
+    });
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await?;
 
     tracing::info!("已退出");
     Ok(())

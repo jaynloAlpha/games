@@ -10,6 +10,7 @@ fn main() {
     println!("cargo:rustc-env=CLAY_ASSET_VERSION={hash:016x}");
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=web");
+    println!("cargo:rerun-if-changed=games/cat-duel");
 }
 
 fn walk(root: &Path, dir: &Path, hash: &mut u64) {
