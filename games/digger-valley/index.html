@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#c6efe4">
+  <title>移山填谷：蕉力大峡谷</title>
+  <meta name="description" content="绘本水粉风 3D 自由破坏群岛：开着大眼小挖机挖穿山洞、轰碎红岩硬壁、堆筑卵石陆桥、发掘深埋黄金晶石与筑坝引水！">
+  <link rel="stylesheet" href="game.css?v=9">
+</head>
+<body>
+<script src="/assets/js/game-load.js?v=1"></script>
+  <main id="app" class="app" data-atmos="meadow" aria-label="移山填谷：蕉力大峡谷">
+    <canvas id="glCanvas" class="gl-canvas" aria-label="3D 自由破坏热带峡谷：点击或按住拖动岩壁挖洞、建桥、轰碎硬岩"></canvas>
+    <div class="mist-vignette" aria-hidden="true"></div>
+
+    <!-- Minimal Corner HUD (Zero obstruction over the 3D Tropical Island!) -->
+    <header id="hud" class="hud" hidden>
+      <div class="hud-left">
+        <button id="btnIslands" class="clay-pill island-pill" type="button" aria-label="选择探险岛屿">
+          <span class="pill-ico" aria-hidden="true">🗺️</span>
+          <span id="hudIslandTitle">1/18 · 穿山通车峡谷</span>
+        </button>
+        <div id="hudCrystalPill" class="clay-pill crystal-pill" aria-live="polite" title="深埋黄金晶石">
+          <span aria-hidden="true">💎</span>
+          <span id="hudCrystalText">0/3</span>
+        </div>
+        <div id="hudHopperPill" class="clay-pill hopper-pill" aria-live="polite" title="料斗储备土方">
+          <span aria-hidden="true">🪨</span>
+          <span id="hudHopperText">6</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btnCodex" class="clay-icon-btn codex-btn" type="button" title="远古化石与奇石图鉴 (F)" aria-label="打开远古化石图鉴">
+          <span aria-hidden="true">🦴</span>
+          <span id="codexBadge" class="codex-badge">0/16</span>
+        </button>
+        <button id="btnCamLeft" class="clay-icon-btn" type="button" title="向左旋转视角 (Q)" aria-label="向左旋转视角">⟲</button>
+        <button id="btnCamRight" class="clay-icon-btn" type="button" title="向右旋转视角 (E)" aria-label="向右旋转视角">⟳</button>
+        <button id="btnOverview" class="clay-icon-btn overview-btn" type="button" title="切换全景鸟瞰 / 近景挖土 (V)" aria-label="切换全景鸟瞰视角">🔭</button>
+        <button id="btnAtmos" class="clay-icon-btn atmos-btn" type="button" title="切换光影与天气 (T)" aria-label="切换光影与天气">☀️</button>
+        <button id="btnUndo" class="clay-icon-btn" type="button" title="撤销一步" aria-label="撤销一步">↩</button>
+        <button id="btnReset" class="clay-icon-btn" type="button" title="重置岛屿" aria-label="重置岛屿">↺</button>
+        <button id="btnMute" class="clay-icon-btn" type="button" title="切换声音" aria-label="切换声音">🔊</button>
+      </div>
+    </header>
+
+    <!-- Compact Non-Blocking Hint / Feedback Toast -->
+    <div id="toastBanner" class="toast-banner" hidden aria-live="polite">
+      <span id="toastText"></span>
+    </div>
+
+    <!-- Non-Blocking Paleontology Fossil Discovery Ribbon (Tap to inspect Field Guide!) -->
+    <button id="fossilCardToast" class="fossil-toast" type="button" hidden aria-live="polite">
+      <span id="fossilToastIcon" class="fossil-toast-ico" aria-hidden="true">🐚</span>
+      <span class="fossil-toast-body">
+        <strong id="fossilToastTitle">发现远古化石！</strong>
+        <span id="fossilToastFact"></span>
+      </span>
+      <span class="fossil-toast-cta">图鉴 ▶</span>
+    </button>
+
+    <!-- Bottom-Left Floating Virtual Thumbstick for Free-Roam 3D Driving (Touch & Mouse) -->
+    <div id="driveStick" class="drive-stick" hidden aria-label="拖动摇杆驾驶小挖机自由探索">
+      <div class="stick-ring">
+        <div id="stickKnob" class="stick-knob">🚜</div>
+      </div>
+    </div>
+
+    <!-- Floating Sandbox Blueprint & Random Island Toolbar (Visible ONLY on Island 8 Sandbox!) -->
+    <div id="sandboxBar" class="sandbox-bar" hidden aria-label="自由沙盘蓝图存档与随机造岛">
+      <button id="btnSaveBlueprint" class="sandbox-pill" type="button" title="保存当前 3D 海岛蓝图">💾 保存海岛</button>
+      <button id="btnLoadBlueprint" class="sandbox-pill" type="button" title="读取已保存的 3D 海岛蓝图">📂 读取存档</button>
+      <button id="btnRandSandbox" class="sandbox-pill is-gold" type="button" title="随机生成全新 3D 岛屿地形">🎲 随机造岛</button>
+    </div>
+
+    <!-- Bottom Tactile Action Dock: Carve / Build / Dozer Grade / Bananza Drill-Smash / Dispatch -->
+    <footer id="dock" class="dock" hidden>
+      <div class="tool-group" role="group" aria-label="切换挖凿、堆筑或推土找平模式">
+        <button id="btnModeDig" class="tool-btn is-active" type="button" aria-pressed="true">
+          <span class="tool-ico" aria-hidden="true">⛏️</span>
+          <span>挖凿</span>
+        </button>
+        <button id="btnModeBuild" class="tool-btn" type="button" aria-pressed="false">
+          <span class="tool-ico" aria-hidden="true">🧱</span>
+          <span>堆筑</span>
+        </button>
+        <button id="btnModeGrade" class="tool-btn" type="button" aria-pressed="false">
+          <span class="tool-ico" aria-hidden="true">🚜</span>
+          <span>推平</span>
+        </button>
+      </div>
+
+      <button id="btnSmash" class="smash-btn" type="button" aria-label="蕉力钻头大砸蓄力技能">
+        <span id="smashFill" class="smash-fill"></span>
+        <span class="smash-inner">
+          <span class="tool-ico" aria-hidden="true">💥</span>
+          <span id="smashLabel">蕉力大砸 0%</span>
+        </span>
+      </button>
+
+      <button id="btnAction" class="dispatch-btn" type="button">
+        <span id="btnActionIco" aria-hidden="true">🚂</span>
+        <span id="btnActionText">发车检验</span>
+      </button>
+    </footer>
+
+    <!-- Clean Lower Start Plaque (Leaves Live 3D Tropical Volcano Island & Excavator in full view!) -->
+    <section id="startScreen" class="start-wrap">
+      <div class="clay-card start-card">
+        <span class="card-tag">CLAY PLAY · 3D 自由破坏远征群岛</span>
+        <h1>移山填谷</h1>
+        <p class="start-sub">18 座 1×–8× 宏大群岛 · 16 件恐龙化石 · 四季天气 · 沙盘存档</p>
+        <div class="start-actions">
+          <button id="btnPlay" class="clay-cta primary" type="button">🚜 开挖探险</button>
+          <button id="btnStartSandbox" class="clay-cta ghost" type="button">🌋 自由沙盘</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Victory Discovery Plaque -->
+    <section id="winModal" class="modal-backdrop" hidden aria-modal="true" role="dialog" aria-labelledby="winTitle">
+      <div class="clay-card win-card">
+        <span id="winConceptTag" class="card-tag">💡 工程小发现</span>
+        <h2 id="winTitle">峡谷贯通！</h2>
+        <p id="winDiscovery" class="win-discovery"></p>
+        <div class="win-stats">
+          <span id="winCrystalBadge" class="stat-chip is-gold">💎 黄金晶石 3/3</span>
+          <span id="winFossilBadge" class="stat-chip is-teal">🦴 化石图鉴 0/16</span>
+          <span id="winProgressBadge" class="stat-chip">已通关 1/18 岛</span>
+        </div>
+        <div class="win-actions">
+          <button id="btnNextIsland" class="clay-cta primary" type="button">下一座峡谷岛 ▶</button>
+          <button id="btnReplayWin" class="clay-cta ghost" type="button">继续畅挖 ⛏️</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 18-Island Expedition Map Drawer (1x Classic + 2x-8x Mega Continents) -->
+    <section id="islandsModal" class="modal-backdrop" hidden aria-modal="true" role="dialog" aria-labelledby="islandsTitle">
+      <div class="clay-card islands-card">
+        <div class="islands-head">
+          <h2 id="islandsTitle">🗺️ 蕉力群岛探险图（18 岛）</h2>
+          <button id="btnCloseIslands" class="clay-icon-btn is-sm" type="button" aria-label="关闭地图">✕</button>
+        </div>
+        <div id="islandsGrid" class="islands-grid"></div>
+      </div>
+    </section>
+
+    <!-- Prehistoric Fossil & Mineral Field Guide Modal -->
+    <section id="codexModal" class="modal-backdrop" hidden aria-modal="true" role="dialog" aria-labelledby="codexTitle">
+      <div class="clay-card codex-card">
+        <div class="islands-head">
+          <div>
+            <h2 id="codexTitle">🦕 远古化石与奇石图鉴</h2>
+            <p id="codexSub" class="codex-sub">挖开不同地质岩层，收集全部 16 件远古自然遗珍！</p>
+          </div>
+          <button id="btnCloseCodex" class="clay-icon-btn is-sm" type="button" aria-label="关闭化石图鉴">✕</button>
+        </div>
+        <div id="codexGrid" class="codex-grid"></div>
+      </div>
+    </section>
+
+    <p id="srStatus" class="sr-only" role="status" aria-live="polite"></p>
+  </main>
+
+  <script src="vendor/three-0.149.0.min.js" defer></script>
+  <script src="voxel3d.js?v=9" defer></script>
+  <script src="sound.js?v=9" defer></script>
+  <script src="world3d.js?v=9" defer></script>
+  <script src="game.js?v=9" defer></script>
+</body>
+</html>

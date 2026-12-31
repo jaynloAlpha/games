@@ -1,0 +1,9 @@
+{
+  "style": "绘本水粉风微缩群岛 3D 体素沙盘（《怪物的远征》风金盏花草甸、手工切削赭石岩壁、普鲁士青绿水彩海面、自然礁石威尼斯砖红灯塔、蓬松水粉树冠与木作车站 × 实时 3D 穿山隧道/夯土卵石陆桥体素破坏）",
+  "generatedWith": "Three.js 0.149.0 Linear-sRGB Gouache Cel Shader & 52x20x40 Chunked Surface Nets Voxel Engine",
+  "assets": [
+    "cover.jpg",
+    "assets/tex-bananza-rock.jpg",
+    "assets/tex-water.jpg"
+  ]
+}

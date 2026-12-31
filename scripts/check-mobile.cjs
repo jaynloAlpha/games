@@ -87,7 +87,7 @@ async function checkTouch(browser, fromCatalog) {
       const page = await browser.newPage({viewport:tablet,hasTouch:true,isMobile:true});
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
-      const landscape = !["bucket-captain","snow-tracks"].includes(slug);
+      const landscape = !["bucket-captain","snow-tracks","honk-trail","digger-valley"].includes(slug);
       await page.goto(base+"/play/"+slug);
       await ready(page,slug);
       for (const size of [tablet,{width:1024,height:768},phone,{width:667,height:320}]) {
